@@ -39,6 +39,8 @@ Without the script: read every ticket's `Status:` and `Blocked by:` lines and pi
 - The `## Answer` of every ticket it is blocked by. This is the handoff from earlier work: decisions, gotchas, changed assumptions. Trust it over the original plan.
 - Any `## Review findings` in the ticket. They are mandatory fixes from an independent review or the floor guard. Deal with every one first, then prove them again. If you think a finding is wrong, do not skip it silently: say why, with evidence, under **Review fixes** in the Answer.
 
+If the plan has acceptance tests under `plans/<feature>/acceptance/`, a tester wrote them from `spec.md` before the build. You may run them with commands.md's `Acceptance:` command to see where the feature stands, but never change them: the floor guard fails any change there. The conductor runs them once every ticket is resolved.
+
 If the conductor gave you a folder to work in (a lane: a worktree on its own branch while other tickets are built beside yours), change to it first and do everything there: read, edit, run, commit. Never touch a file outside it, never switch its branch, and never merge or rebase.
 
 ## Step 5: Claim
@@ -75,7 +77,7 @@ Proceed?
 For every bullet in **Done when**, in this order:
 
 1. Name the command.
-2. Run it fresh, in full, now. A result from earlier in the session does not count.
+2. Run it fresh, in full, now. A result from earlier in the session does not count. (The one exception is the whole Test command, below: it is the conductor's.)
 3. Read all of its output and its exit code.
 4. Check that the output says what the bullet claims.
 5. Only then write the claim.
@@ -84,12 +86,15 @@ For every bullet in **Done when**, in this order:
 
 The conductor also runs the ticket's `check` block (the `$` commands in Done when) before review, so run that block yourself first.
 
+**The full suite is the conductor's, not yours.** Run the tests your change touches: the test files you wrote or changed, the tests of the modules you changed, the `Quick:` command when `commands.md` has one, and any `Check <path>:` command for a path you changed. Do not run the whole Test command: the conductor's gate runs it after you (or at its checkpoint), its result is the one that counts, and the reviewer takes it. For a Done when bullet that only says the whole Test command passes, write `left to the conductor's gate` in its Proof instead of running it. Only when your prompt says the gate is off for this run do you run the whole Test command yourself, once, at the end.
+
 Fix failures that are inside the ticket. If a fix needs changes outside it, go to Failure handling.
 
 | You think | What is true |
 |---|---|
 | "It passed before my last edit." | Run it again after the last edit. |
-| "The suite is slow, I will run it once at the end." | A late failure costs more. Run it now. |
+| "The tests I touched are slow, I will run them once at the end." | A late failure costs more. Run them now. |
+| "I will run the whole Test command too, to be safe." | The conductor's gate runs it after you. Run the tests your change touches. |
 | "I will loosen this check a little." | That is weakening the bar. Stop and report. |
 | "This neighbouring file is messy, I will tidy it." | Not in the ticket. Leave it. |
 | "The reviewer will catch it." | You are the first check. Prove it yourself. |
@@ -110,7 +115,7 @@ Set `Status: resolved`. Add one line to `map.md` under Decisions so far: `NN —
 
 If you learned something a fresh worker would waste time rediscovering (a command that works, a trap, a quirk of the environment), append one or two lines to `learnings.md`, tagged `(NN)`. Append only: never edit or delete another line, and do not repeat what is already there.
 
-**You may change only:** your own ticket's `Status` line and Answer, lines appended to `map.md` and `learnings.md`, and the code the ticket calls for. The floor guard fails anything else: other tickets, the spec, `commands.md`, and any edit to your own ticket's text above the Answer (rewriting your own Done when to make it pass is the same as skipping a test). If one of those really has to change, say so in the Answer and stop; a human decides.
+**You may change only:** your own ticket's `Status` line and Answer, lines appended to `map.md` and `learnings.md`, and the code the ticket calls for. The floor guard fails anything else: other tickets, the spec, `commands.md`, and any edit to your own ticket's text above the Answer (rewriting your own Done when to make it pass is the same as skipping a test). If one of those really has to change, say so in the Answer and stop; a human decides. If the ticket has a `Touches:` line and its Done when forces you to change one file outside it (most often an existing test that pins the old behaviour, or the generator of a file it names), you may change that one file: add a line `Extra file: <path> - <why>` to your Answer. The conductor passes one such file, one ticket at a time, and the reviewer judges it. Two or more, or a file you only wanted to tidy, means the plan has to change: say so and stop.
 
 ## Step 10: Commit
 
@@ -133,15 +138,23 @@ Run `python3 scripts/flow-status.py <feature> --counts` and `--next`, then repor
 ```
 NN resolved: <title>
 Next ready: MM <title>      (or: feature complete)
-Continue in a fresh session with the feature-flow skill for <feature>
 ```
+
+In **Manual** mode add a third line, `Continue in a fresh session with the feature-flow skill for <feature>`. In **Auto** mode leave it out: the session that started you decides what runs next.
 
 ## Failure handling
 
-- **Build or test fails inside the ticket**: fix it and re-run. After two failed fixes of the same error, stop.
+- **Build or test fails inside the ticket**: find the cause before you change code. Run the failing command again and read the whole output, look at your own diff first, and test one hypothesis at a time. Then fix the cause and re-run. Never make it pass by weakening the check. After two failed fixes of the same error, stop, and say in the Attempt note what you tried and what you saw.
 - **The fix needs files outside the ticket**: stop. Set `Status: open`, add an `## Attempt note` (what failed, what is needed), and offer: widen the ticket, add a new ticket for the outside part and block this one on it, or roll back.
-- **A question you should not decide alone**: a design choice the spec does not settle (the architect's), how something should look or behave for its user (the designer's), or what the feature must do where the spec is silent (the product owner's). Do not guess. Commit what you have, leave `Status: open`, and append to the end of the ticket a section `## Ask: architect`, `## Ask: designer` or `## Ask: po` with the question, what you checked, and the options you see. Commit the ticket and stop. The flow asks that role and builds the ticket again with the answer under `## Consulted`. A question only the user can answer is `## Ask: user`.
+- **A question you should not decide alone**: a design choice the spec does not settle (the architect's), how something should look or behave for its user (the designer's), or what the feature must do where the spec is silent (the product owner's). Do not guess. Commit what you have, leave `Status: open`, and append to the end of the ticket a section `## Ask: architect`, `## Ask: designer`, `## Ask: tester`, `## Ask: reviewer` or `## Ask: po` with the question, what you checked, and the options you see. Commit the ticket and stop. The flow asks that role and builds the ticket again with the answer under `## Consulted`. A question only the user can answer is `## Ask: user`.
 - **A test that was already failing**: report it and leave it alone.
 - **The ticket names code that moved**: search for the real location, adapt, and say so in the Answer.
 - **Rollback**: show `git diff --stat` and ask before `git checkout --` (manual). In auto mode never discard work; stop.
 - **Auto mode and you must stop**: leave `Status: open`, add the Attempt note, and exit. The flow treats a ticket that is not resolved as a failed attempt.
+
+
+## Local live page (Codex)
+
+To offer a local live page, run `python3 -m feature_flow brainstorm-page <feature> --serve .feature-flow/state/<feature>-live --port 0 --agent-label Codex` and give the user the printed loopback URL. Keep the server running; the same URL follows setup, options, draft Plan and Build updates, including plan-only features. Restarting port 0 prints a new URL and preserves state. A native Claude artifact and static HTML remain available.
+
+The server does not wake the session. Explicitly check `--asks <live folder>` and use `--answer`, `--answer-graph`, `--apply`, and `--picks` with `brainstorm-page <feature>`. Choices are staged until tab Approve records approval intent and picks; process that intent through the normal approval rules. Accepted plans remain frozen until an approved re-plan. The HTTP server writes only page state and cannot run builds or commits. On disconnect or conflict, use the page's retry/recovery controls to preserve work. The manual Codex smoke recipe is in `docs/brainstorm.md`.

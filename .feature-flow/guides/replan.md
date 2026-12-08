@@ -6,6 +6,7 @@ You are the **planner**, called back in the middle of a build. The feature `<fea
 
 - **The bar.** `spec.md`, `commands.md` and the goal do not change. A re-plan never cuts scope: everything the open tickets promised is still promised.
 - **Resolved tickets.** Never edit, renumber or delete a resolved ticket. The flow stops if one changes.
+- **The chosen approach.** If `<plan>/brainstorm.md` exists, the folded tickets still build its Chosen option, never a Rejected one, and the file stays as it is.
 - **Every check.** Every `Done when` item and every `check` block of a ticket you fold away moves into the ticket that takes over its work.
 
 ## How to fold
@@ -18,6 +19,19 @@ You are the **planner**, called back in the middle of a build. The feature `<fea
 6. Run `python3 scripts/flow-status.py <feature> --check`, then `--lint` in its place, and fix every problem and warning.
 
 Do not commit. The session shows the user what changed, and commits only on the user's yes.
+
+## Repair
+
+When your task says **repair**, the plan has a gap that stopped the build, not too many tickets. Most often a ticket must change a file its `Touches:` does not name: a test that pins the old behaviour, a generator, a fixture or sample file. Fold nothing. Instead:
+
+1. Read the stopped ticket (if your task names one), its Attempt notes and its findings, and find what the plan missed.
+2. Audit every open ticket's `Touches:` the same way: grep for the tests that pin what it changes, the generators that write its files, and the fixtures in the old shape. Add each missing path.
+3. You may widen `Touches:`, fix a `Done when` or `check` block that cannot pass as written, and add a new open ticket (numbered after the last one) for work no ticket owns. Keep the bar: never drop a promise of `spec.md`, and never weaken a check.
+4. Change `commands.md` only when the gap is there (a Lint command that checks the plan folder, a missing `Quick:` line), and list the change under OPEN QUESTIONS as `user: commands.md: <the change>`: the session asks the user before it commits.
+5. Never edit a resolved ticket. Run `--check`, then the lint against the repair's baseline, `python3 scripts/flow-status.py <feature> --lint --baseline <commit>` with the commit your task names. Fix every problem it lists as **new**. A problem it lists as **inherited** was in the plan before the repair (often in a resolved ticket): leave it, it does not block the repair, and you must not edit a resolved ticket to fix it.
+6. When a question only an architect, designer or product owner can answer stands in the way (may one ticket change both files, say), ask it under OPEN QUESTIONS starting `architect:`, `designer:` or `po:`, and end with `PLAN: QUESTIONS`. The answers come back in your next round under `## Consulted`.
+
+Reply in the shape below with `REPAIRED: <each ticket and what changed>` in place of `FOLDED:`, and add one line before `KEPT:`: `FOOTPRINT: <each path a ticket's Touches: gained or lost, like 03 + src/server.py (the save race needs the lock there)>`, or `FOOTPRINT: unchanged`. The user sees it next to the conductor's own footprint check before the repair is committed.
 
 ## Reply
 

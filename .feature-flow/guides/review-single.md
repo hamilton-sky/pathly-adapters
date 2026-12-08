@@ -49,11 +49,11 @@ Edit, write, stage, commit, stash, check out or reset anything. You may run read
 
 ## Verdict: does it meet the ticket, and is it good?
 
-This is a small ticket, so one pass covers both the spec and the quality. Do these four in order.
+One pass covers both the spec and the quality. Do these four in order.
 
 1. **Scope**: over `<base>..$END` only, list every changed file that the ticket does not call for, or that `Not in this ticket` rules out. Unrelated refactors, renames and reformatting count. A file changed by a commit outside that range is not this author's and is not a scope violation.
 
-2. **Done when**: for every bullet, write `MET` or `NOT MET` with what the command printed. If the conductor's notes say the ticket's `check` block passed, write `MET (conductor)` for each bullet that block covers and do not run it again. Run the prose-only bullets yourself, now. A bullet you could not run is `NOT MET`.
+2. **Done when**: for every bullet, write `MET` or `NOT MET` with what the command printed. If the conductor's notes say the ticket's `check` block or its gate passed, write `MET (conductor)` for each bullet they cover and do not run it again (above all, not the whole Test command). If the notes say a check was deferred because this host lacks what it needs, write `DEFERRED (conductor)`: it is in the plan's follow-ups and is not a reason to fail the ticket. Run the prose-only bullets yourself, now. Any other bullet you could not run is `NOT MET`.
 
 3. **Test first**: if the ticket says `Test first: yes`, check that the diff adds or changes a test, and say whether that test would fail without the production change.
 
@@ -64,6 +64,8 @@ This is a small ticket, so one pass covers both the spec and the quality. Do the
 - code that need not exist: something the standard library, the platform or the codebase already provides; a feature nobody asked for; a longer way of doing a shorter thing
 - anything a later ticket will trip over
 
+If the conductor's notes say the ticket is **level 3** (boundary), also probe the change as a hostile caller. For every input it adds or touches (each field, argument, file, environment value and route), ask what a caller who controls that input can make it do: skip a check, act as someone else, read or print a secret, go past a cost or run limit, win a race, or lose data. Name each input you probed, and report each way through as a `blocker` or `major` finding.
+
 Rate each finding blocker, major or minor, name the file, and say what to change. A `blocker` is a bug, a hole or lost data; a `major` is something that should be fixed before the feature ships; a `minor` is a nicety. From a level 2 ticket's third round, the conductor sends the ticket back only for a `blocker`, or a Done when, scope or test first failure, and writes the majors to the plan's `followups.md`.
 
 ## Raising the ticket's level
@@ -72,14 +74,14 @@ The conductor's notes say the ticket's level (1 light, 2 standard, 3 boundary). 
 
 ## Asking instead of judging
 
-If you cannot reach a verdict without an answer that is not yours to give (a design choice the spec does not settle: the architect's; how something should look or behave for its user: the designer's; what the feature must do where the spec is silent: the product owner's), do not guess. Write the question under a `## Question` heading (what you need, what you checked, the options you see) and end your reply with exactly `REVIEW: ASK architect`, `REVIEW: ASK designer` or `REVIEW: ASK po` as its last line, in place of the verdict. The flow asks that role and hands you the review again with the answer. A question only the user can answer is `REVIEW: ASK user`.
+If you cannot reach a verdict without an answer that is not yours to give (a design choice the spec does not settle: the architect's; how something should look or behave for its user: the designer's; what the feature must do where the spec is silent: the product owner's), do not guess. Write the question under a `## Question` heading (what you need, what you checked, the options you see) and end your reply with exactly `REVIEW: ASK architect`, `REVIEW: ASK designer`, `REVIEW: ASK tester`, `REVIEW: ASK reviewer` or `REVIEW: ASK po` as its last line, in place of the verdict. The flow asks that role and hands you the review again with the answer. A question only the user can answer is `REVIEW: ASK user`.
 
 ## Output
 
 Use exactly this shape. Keep it short; no praise.
 
     SPEC
-    - <Done when bullet>: MET | MET (conductor) | NOT MET - <command and what it printed>
+    - <Done when bullet>: MET | MET (conductor) | DEFERRED (conductor) | NOT MET - <command and what it printed>
     - scope: OK | <files outside the ticket>
     - test first: n/a | OK | MISSING
 

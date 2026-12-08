@@ -49,7 +49,7 @@ Edit, write, stage, commit, stash, check out or reset anything. You may run read
 
 ## Verdict 1: does it meet the ticket?
 
-For every bullet under **Done when**: run its command yourself, now, and write `MET` or `NOT MET` with what the command printed. A bullet you could not run is `NOT MET`.
+For every bullet under **Done when**: run its command yourself, now, and write `MET` or `NOT MET` with what the command printed. If the conductor's notes say a check already passed (its gate, or the ticket's `check` block), write `MET (conductor)` for that bullet and do not run it again: above all, do not run the whole Test command a second time. If the notes say a check was deferred because this host lacks what it needs, write `DEFERRED (conductor)`: it is in the plan's follow-ups and is not a reason to fail the ticket. Any other bullet you could not run is `NOT MET`.
 
 Then scope: over `<base>..$END` only, list every changed file that the ticket does not call for, or that `Not in this ticket` rules out. Unrelated refactors, renames and reformatting count. A file changed by a commit outside that range is not this author's and is not a scope violation.
 
@@ -61,14 +61,14 @@ The conductor's notes say the ticket's level (1 light, 2 standard, 3 boundary). 
 
 ## Asking instead of judging
 
-If you cannot reach a verdict without an answer that is not yours to give (a design choice the spec does not settle: the architect's; how something should look or behave for its user: the designer's; what the feature must do where the spec is silent: the product owner's), do not guess. Write the question under a `## Question` heading (what you need, what you checked, the options you see) and end your reply with exactly `REVIEW: ASK architect`, `REVIEW: ASK designer` or `REVIEW: ASK po` as its last line, in place of the verdict. The flow asks that role and hands you the review again with the answer. A question only the user can answer is `REVIEW: ASK user`.
+If you cannot reach a verdict without an answer that is not yours to give (a design choice the spec does not settle: the architect's; how something should look or behave for its user: the designer's; what the feature must do where the spec is silent: the product owner's), do not guess. Write the question under a `## Question` heading (what you need, what you checked, the options you see) and end your reply with exactly `REVIEW: ASK architect`, `REVIEW: ASK designer`, `REVIEW: ASK tester`, `REVIEW: ASK reviewer` or `REVIEW: ASK po` as its last line, in place of the verdict. The flow asks that role and hands you the review again with the answer. A question only the user can answer is `REVIEW: ASK user`.
 
 ## Output
 
 Use exactly this shape. Keep it short; no praise.
 
     SPEC
-    - <Done when bullet>: MET | NOT MET - <command and what it printed>
+    - <Done when bullet>: MET | MET (conductor) | DEFERRED (conductor) | NOT MET - <command and what it printed>
     - scope: OK | <files outside the ticket>
     - test first: n/a | OK | MISSING
 
