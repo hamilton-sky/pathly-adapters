@@ -12,6 +12,10 @@
 
 Typing `/pathly` commands into a single CLI by hand is a **secondary** mode — handy, but not the design center. **New here? Read [docs/WHAT_IS_PATHLY.md](docs/WHAT_IS_PATHLY.md) first** — it explains the board concept and how a headless run works, with diagrams.
 
+![Pathly Studio's Command Center: the project's feature boards on the left, the selected feature board with its artifacts and composer on the right](docs/images/studio-command-center.png)
+
+*Pathly Studio's Command Center — every feature board in the project on the left, the selected board (messages, goals & tasks, artifacts) on the right.*
+
 ## Why Pathly?
 
 Pathly exists to make multi-agent coding **supervised, not babysat** — and **auditable, not a black box**. Instead of hand-feeding one CLI prompt after another and watching context evaporate between steps, you set a goal on the board and let the app run the agents for you.
@@ -240,11 +244,15 @@ driving Pathly workflows:
 The panels live in the sidebar **PANELS** nav:
 
 - **Command Center**: the board — goals, task-DAGs, artifacts, decisions, and questions. The primary supervisory surface; goal and per-task runs start here.
-- **Pipeline**: a **global live engine board** (every running CLI engine — board runs, editor one-shots, and manual REPLs alike) as the main content, with a **collapsible right-side flow dock** beside it — the selected flow rendered as a vertical stepper (any built-in *or* user-created flow shows its real phases, current stage highlighted), the runner controls (pause / resume / reroute / abort), and tabs to switch between concurrently-running flows. Click a stage to reconfigure its host/agent/skill.
+- **Pipeline**: a **global engine board** (every CLI engine — board runs, editor one-shots, and manual REPLs alike) with a **Live / Runs** toggle: Live shows running, queued and recently finished engines with their tokens and cost; Runs lists every run, with a **New run** launcher. Open a run for its detail page (stages, phases, logs, board posts, cost) and its controls (stop, plus pause / resume / advance / reroute / retry for a flow). While a run is active the runner controls sit in a slim bar at the top.
 - **DB Explorer**: telemetry — per-feature and per-flow cost/token rollups, the event stream, and OpenTelemetry traces.
 - **Markdown Editor**: edit project markdown with one-shot AI actions (Split, Analyze, Diagram) that spawn CLI agents against the open file.
 - **Canvas**: visual flow editor — graph + raw YAML for `.flow.yaml` definitions, synced bidirectionally; Save writes via `PUT /flows/<name>`; export targets `pathly-package` / `claude-code` / `codex`.
 - **Settings**: app + runtime configuration.
+
+![Pathly Studio's Pipeline panel: recent flow and single-agent runs as cards, each with its engine, tokens and cost](docs/images/studio-pipeline.png)
+
+*The Pipeline panel — every run as a card, filterable by kind (flow / loop / single / consult) and engine, with real tokens and cost per run.*
 
 A floating **Engines** dock (`CliMonitorBar`) monitors every live CLI engine. A full **Terminal** hosts the PTY tabs — mini and full views share one xterm instance per `tabId` through `xtermRegistry` (hiding a view preserves the process; the bin action kills and removes the instance).
 
