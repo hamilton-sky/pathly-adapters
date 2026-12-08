@@ -3,6 +3,8 @@
 
 import { runLocal, stopChat } from './localModelQueue'
 
+export { chatStopSignal } from './localModelQueue'
+
 // ── node-llama-cpp (local GGUF, requires Electron 33+) ───────────────────────
 
 export async function getEngine(
@@ -81,7 +83,9 @@ async function selectedModel(): Promise<string> {
   return useModelStore.getState().selectedModelId
 }
 
-/** HQ's answer on the built-in runtime (queued behind any running summary). */
+/** HQ's answer on the built-in runtime (queued behind any running summary). It is
+ *  queued synchronously — nothing awaits before runLocal — so a Stop after this
+ *  call always finds it to drop or abort. */
 export async function askLlm(
   prompt: string,
   systemPrompt: string,
@@ -92,8 +96,7 @@ export async function askLlm(
    *  spend the whole maxTokens and truncate the answer. */
   opts?: { maxTokens?: number; contextSize?: number; thoughtBudget?: number; showReasoning?: boolean }
 ): Promise<string> {
-  const modelId = await selectedModel()
-  return runLocal('chat', async () => (await chatOnce(prompt, systemPrompt, modelId, onChunk, opts)).text, '')
+  return runLocal('chat', async () => (await chatOnce(prompt, systemPrompt, await selectedModel(), onChunk, opts)).text, '')
 }
 
 /** HQ operator turn on the built-in runtime: like askLlm, but the model is
@@ -105,8 +108,7 @@ export async function askLlmWithTools(
   onChunk: (text: string) => void,
   opts: ChatOpts & { tools: HqToolSpec[] }
 ): Promise<{ text: string; proposals: HqToolProposal[] }> {
-  const modelId = await selectedModel()
-  return runLocal('chat', () => chatOnce(prompt, systemPrompt, modelId, onChunk, opts), { text: '', proposals: [] })
+  return runLocal('chat', async () => chatOnce(prompt, systemPrompt, await selectedModel(), onChunk, opts), { text: '', proposals: [] })
 }
 
 /** A background one-shot (artifact summaries) on *modelId* — not the HQ picker's
@@ -115,7 +117,8 @@ export async function askLlmBackground(prompt: string, modelId: string, opts: Ch
   return runLocal('background', async () => (await chatOnce(prompt, '', modelId, () => {}, opts)).text, '')
 }
 
-/** HQ's Stop: ends HQ's answer (running or still queued); never a summary. */
+/** HQ's Stop: ends HQ's answer (running or still queued, on either runtime);
+ *  never a summary. */
 export function abortLlm(): void {
   stopChat(() => { window.pathly.llm.abort().catch(() => {}) })
 }
@@ -144,6 +147,9 @@ export async function deleteOllamaModel(ollamaId: string): Promise<void> {
   await window.pathly.llm.ollamaDelete(ollamaId)
 }
 
+/** HQ's answer on Ollama. Queued as HQ's 'chat' call like the built-in one: it
+ *  streams on the same untagged events, and Stop reaches it only through the
+ *  queue (llm:abort while it runs, dropped while it waits). */
 export async function askOllama(
   prompt: string,
   systemPrompt: string,
@@ -155,7 +161,7 @@ export async function askOllama(
    *  silently drops the START of a longer prompt (an HQ board packet). */
   numCtx?: number
 ): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
+  return runLocal('chat', () => new Promise<string>((resolve, reject) => {
     const removeToken = window.pathly.llm.onToken(onChunk)
     const removeDone = window.pathly.llm.onDone((fullText) => {
       removeToken(); removeDone(); removeError()
@@ -169,5 +175,5 @@ export async function askOllama(
       removeToken(); removeDone(); removeError()
       reject(err)
     })
-  })
+  }), '')
 }

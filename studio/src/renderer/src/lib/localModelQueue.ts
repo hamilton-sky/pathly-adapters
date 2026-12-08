@@ -1,8 +1,9 @@
-// One local-model call at a time. The built-in runtime streams every answer on the
-// same untagged llm:token / llm:done events, so two calls in flight would read each
-// other's text (an HQ answer swallowing a dropped artifact's summary, or the reverse)
-// — and each holds its own multi-GB context. Every built-in call (HQ chat, the
-// operator turn, artifact summaries) goes through runLocal, FIFO.
+// One local-model call at a time. The built-in runtime and Ollama stream every answer
+// on the same untagged llm:token / llm:done events (and share main's one abort
+// controller), so two calls in flight would read each other's text (an HQ answer
+// swallowing a dropped artifact's summary, or the reverse) — and each built-in call
+// holds its own multi-GB context. Every streamed call (HQ chat on either runtime, the
+// operator turn, built-in artifact summaries) goes through runLocal, FIFO.
 //
 // Owners: 'chat' is HQ's answer — Stop ends it (llm:abort while it runs, or drops it
 // while it waits). 'background' (summaries) is never stopped by HQ's Stop.
@@ -12,6 +13,7 @@ export type LocalOwner = 'chat' | 'background'
 let tail: Promise<unknown> = Promise.resolve()
 let running: LocalOwner | null = null
 const waitingChat = new Set<() => void>()
+let stops = 0
 
 /** Queue *fn*; it starts when every earlier call has finished. A queued chat call
  *  that Stop drops resolves with *dropped* without ever reaching the model. */
@@ -37,9 +39,19 @@ export function runLocal<T>(owner: LocalOwner, fn: () => Promise<T>, dropped: T)
 
 /** HQ's Stop: end the chat answer — the running one, or one still waiting. */
 export function stopChat(abortRunning: () => void): void {
+  stops++
   for (const drop of [...waitingChat]) drop()
   waitingChat.clear()
   if (running === 'chat') abortRunning()
+}
+
+/** Taken when an HQ answer begins: reads true once Stop has fired since. Stop can
+ *  land before the answer's call is queued here (while it fetches the board turn
+ *  or loads a model), where it has nothing to drop — the sender checks this after
+ *  each such wait. */
+export function chatStopSignal(): () => boolean {
+  const at = stops
+  return () => stops !== at
 }
 
 /** Test seam: what is running now. */

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { runLocal, runningOwner, stopChat } from './localModelQueue'
+import { chatStopSignal, runLocal, runningOwner, stopChat } from './localModelQueue'
 
 function deferred(): { promise: Promise<string>; resolve: (v: string) => void } {
   let resolve: (v: string) => void = () => {}
@@ -46,6 +46,15 @@ describe('localModelQueue', () => {
     stopChat(abort)
     expect(abort).toHaveBeenCalledTimes(1)
     expect(await chat).toBe('partial')
+  })
+
+  it('a stop signal reads true once Stop fires, with nothing queued to drop', () => {
+    const stopped = chatStopSignal()
+    expect(stopped()).toBe(false)
+    stopChat(vi.fn())
+    expect(stopped()).toBe(true)
+    // A send that begins after the Stop is not stopped by it.
+    expect(chatStopSignal()()).toBe(false)
   })
 
   it('a failing call does not block the next', async () => {

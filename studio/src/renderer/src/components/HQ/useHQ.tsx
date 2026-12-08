@@ -15,10 +15,11 @@ import { buildPathlyContext, subscribeToMenuUpdates, type PushedMenu } from '../
 import { useToastStore } from '../../store/toastStore'
 import type { PushOpts } from '../../store/toastStore'
 import { hasEmbeddedSkills, matchIntent, matchIntentByName, preEmbedSkills } from '../../lib/embedRouter'
-import { getEngine, askOllama, abortLlm } from '../../lib/llmBridge'
+import { abortLlm, chatStopSignal } from '../../lib/llmBridge'
 import { useAssistantStream } from './useAssistantStream'
-import { fetchHqTurn, resolveHqBoard, shouldUseHqCopilot, localGeneration } from './hqCopilot'
-import { askLocalTurn, operatorActions, operatorTurn, PROPOSED_ONLY_NOTE } from './hqOperator'
+import { resolveHqBoard, shouldUseHqCopilot } from './hqCopilot'
+import { answerHq } from './hqAnswer'
+import { operatorActions, PROPOSED_ONLY_NOTE } from './hqOperator'
 import { useModelStore } from '../../store/modelStore'
 import { WEB_LLM_MODELS } from '../../data/models'
 import { ollamaHasTag } from '../../lib/ollamaTag'
@@ -503,46 +504,33 @@ export function useHQ() {
         ? `Skill: ${topMatch.command}\nDescription: ${topMatch.description}\n\nBased only on the description above, explain this skill in one sentence, then say "Click **Run** to execute."`
         : text
 
-      // Board open → the server-built board packet IS the turn (hq-copilot); an
-      // action request gets the read-only redirect and never reaches the model.
-      const hqBoard = ollamaHasModel || localAvailable ? resolveHqBoard(activeTopic, projectPath) : null
-      const hq = hqBoard && shouldUseHqCopilot(true, text, topMatch?.confidence ?? null, operatorActions(!ollamaHasModel).length > 0)
-        ? await fetchHqTurn(text, hqBoard.board, hqBoard.projectRoot, selectedModelId, undefined, operatorActions(!ollamaHasModel))
-        : null
-      if (hq?.redirect) {
-        useChatStore.getState().updateMessage(assistantMsg.id, { content: hq.redirect, status: 'done' })
-        setLoading(false)
-        return
-      }
-      if (hq?.manifest) useChatStore.getState().updateMessage(assistantMsg.id, { contextManifest: hq.manifest })
-      const [turnPrompt, turnSystem] = [hq?.prompt ?? llmPrompt, hq?.systemPrompt ?? systemPrompt]
-
-      if (ollamaHasModel) {
+      if (ollamaHasModel || localAvailable) {
+        // Board open → the server-built board packet IS the turn (hq-copilot).
+        const hqBoard = resolveHqBoard(activeTopic, projectPath)
+        const actions = operatorActions(!ollamaHasModel)
         try {
-          let fullText = ''
-          await askOllama(turnPrompt, turnSystem, ollamaTag, (chunk) => {
-            fullText += chunk
-            queueAssistantStream(fullText)
-          }, selectedModel?.thinking ? responseMode === 'deep' : undefined, hq?.contextTokens || undefined)
-          finishAssistantStream(fullText, '_(empty response - try a different model)_')
+          const answer = await answerHq({
+            text, messageId: assistantMsg.id, modelId: selectedModelId, actions, mode: responseMode,
+            backend: ollamaHasModel
+              ? { kind: 'ollama', tag: ollamaTag, think: selectedModel?.thinking ? responseMode === 'deep' : undefined }
+              : { kind: 'local', modelId: selectedModelId },
+            board: hqBoard && shouldUseHqCopilot(true, text, topMatch?.confidence ?? null, actions.length > 0) ? hqBoard : null,
+            fallback: { prompt: llmPrompt, system: systemPrompt },
+            onManifest: (m) => useChatStore.getState().updateMessage(assistantMsg.id, { contextManifest: m }),
+            onText: queueAssistantStream,
+            stopped: chatStopSignal(), // taken before the first wait, so a Stop during it counts
+          })
+          if (answer.kind === 'stopped') return // handleStop closed the message; nothing more lands
+          if (answer.kind === 'redirect') {
+            useChatStore.getState().updateMessage(assistantMsg.id, { content: answer.text, status: 'done' })
+            return
+          }
+          finishAssistantStream(answer.text, ollamaHasModel ? '_(empty response - try a different model)_'
+            : answer.proposed ? PROPOSED_ONLY_NOTE : 'The model returned an empty response. Try re-downloading or switching to Phi-4 Mini.')
         } catch (err) {
-          console.error('[Ollama] chat error:', err)
-          showSkillFallback('\n\n_(Ollama error — is Ollama still running?)_')
-        } finally {
-          setLoading(false)
-        }
-      } else if (localAvailable) {
-        try {
-          await getEngine(selectedModelId)
-          let fullText = ''
-          const proposed = await askLocalTurn(turnPrompt, turnSystem, (chunk) => {
-            fullText += chunk
-            queueAssistantStream(fullText)
-          }, localGeneration(responseMode, hq?.prompt ? hq.contextTokens : undefined), operatorTurn(hq, hqBoard, assistantMsg.id))
-          finishAssistantStream(fullText, proposed ? PROPOSED_ONLY_NOTE : 'The model returned an empty response. Try re-downloading or switching to Phi-4 Mini.')
-        } catch (err) {
-          console.error('[LLM] chat error:', err)
-          showSkillFallback('\n\n_(Local AI unavailable — upgrade Electron to 33+ for local inference.)_')
+          console.error(ollamaHasModel ? '[Ollama] chat error:' : '[LLM] chat error:', err)
+          showSkillFallback(ollamaHasModel ? '\n\n_(Ollama error — is Ollama still running?)_'
+            : '\n\n_(Local AI unavailable — upgrade Electron to 33+ for local inference.)_')
         } finally {
           setLoading(false)
         }

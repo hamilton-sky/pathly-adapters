@@ -186,11 +186,13 @@ the main board tab if its section is open, else any open feature board — then 
 when it names a known feature board: it can hold a goal run's slug), then the last main board; never the runner's topic, which can be a goal run's slug rather than a board),
 HQ's free local model (node-llama-cpp in `main/ipc/llm.ts`, or Ollama) answers from a live board
 packet the **server** builds — Studio never assembles it.
-`useHQ.handleSend` calls `fetchHqTurn` → `POST /hq/prompt`, which returns either a read-only
+`useHQ.handleSend` hands the model half of a send to `HQ/hqAnswer.ts::answerHq`, which calls
+`fetchHqTurn` → `POST /hq/prompt`; that returns either a read-only
 `redirect` (an action request — shown as-is, the model is never called) or the exact
 `system_prompt` + `prompt` to send, the `manifest` of what the packet holds, and
-`context_tokens`. The manifest is attached to the answer BEFORE streaming, so the collapsible
-context line (`HQ/ContextManifest/`) shows what the model actually saw. Routing
+`context_tokens`. The manifest is attached once the model is about to be asked (after a built-in
+model load) and BEFORE streaming, so the collapsible context line (`HQ/ContextManifest/`) shows
+what the model actually saw. Routing
 (`shouldUseHqCopilot`): no board → the old Conductor prompt; a confident skill match (≥ 0.65), or a
 ≥ 0.4 match not phrased as a question → the skill flow (with operator actions enabled, that plain
 match goes to the copilot too: "pause the builder" is an action to propose); everything else → the
@@ -264,12 +266,19 @@ node-llama-cpp otherwise saves `hf_<user>_<file>.gguf`, which `getModelPath`/`ll
 find, so the download "succeeds" and the model can never load. Measured on a 24 GB M-series Mac
 (Metal): Qwen3 8B answers a real board in 16–23 s.
 
-**One local call at a time (`lib/localModelQueue.ts`).** The built-in runtime streams every answer
-on the same untagged `llm:token`/`llm:done` events, so two calls in flight would read each other's
-text. Every built-in call — HQ's answer (`askLlm`), the operator turn (`askLlmWithTools`) and
-background one-shots (`askLlmBackground`: artifact summaries) — goes through `runLocal`, FIFO.
+**One local call at a time (`lib/localModelQueue.ts`).** The built-in runtime and Ollama stream
+every answer on the same untagged `llm:token`/`llm:done` events (and share main's one abort
+controller), so two calls in flight would read each other's text. Every streamed call — HQ's answer
+on either runtime (`askLlm`, `askOllama`), the operator turn (`askLlmWithTools`) and built-in
+background one-shots (`askLlmBackground`: artifact summaries) — goes through `runLocal`, FIFO,
+queued synchronously (nothing is awaited before it). Ollama summaries are a plain non-streaming
+`fetch` (`transports/ollama.ts`) and skip it.
 `abortLlm` (HQ's Stop) ends only HQ's answer: the running one via `llm:abort`, or a queued one
-before it starts; a summary in progress is never stopped by it. Main strips literal `<think>` /
+before it starts; a summary in progress is never stopped by it. Stop can also land BEFORE the answer
+is queued — while `answerHq` waits on the board fetch or a multi-GB model load — so each send takes
+`chatStopSignal()` when it begins and `answerHq` checks it after each wait: a stopped send never
+reaches the model, nothing it streams after Stop is written, and `handleSend` skips the auto-run of
+a matched skill. Main strips literal `<think>` /
 `</think>` from ANSWER text (`main/ipc/llmText.ts`): real reasoning arrives as thought segments,
 and Qwen3 sometimes ends an answer after a function call with a bare `</think>` (seen in-app).
 
