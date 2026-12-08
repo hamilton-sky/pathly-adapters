@@ -85,3 +85,19 @@ pathly/board-artifacts/
 
 # Python virtualenv — local, machine-specific (~1.1 GB); never commit
 .venv/
+
+# feature-flow run state — the conductor writes prompts, reviews and run state here on every
+# command; the install itself is tracked (above), its transient state is not
+.feature-flow/state/
+
+# codeintel C4 export — regenerated on demand by `codeintel`
+/codeintel-c4/
+
+# electron-vite writes a timestamped temp config beside the real one on every dev start
+studio/electron.vite.config.*.mjs
+
+# macOS Finder metadata
+.DS_Store
+
+# screenshots pasted into the repo root
+/*.tiff
