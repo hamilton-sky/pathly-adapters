@@ -18,7 +18,7 @@ import { useTerminalStore } from '../../../store/terminalStore'
 import { useEditorAgentActions } from './hooks/useEditorAgentActions'
 import { useEditorAnalysisAction } from './hooks/useEditorAnalysisAction'
 import { apiFetch } from '../../../lib/config'
-import { STORAGE_KEY_SPLIT, STORAGE_KEY_ANALYZE, getEffectivePrompt, buildSplitPrompt } from '../../Editor/commentUtils'
+import { STORAGE_KEY_SPLIT, STORAGE_KEY_ANALYZE } from '../../Editor/commentUtils'
 import PromptPeekModal from './PromptPeekModal/PromptPeekModal'
 import ExportMenu from './ExportMenu/ExportMenu'
 import ActionPill from '../../shared/ActionPill/ActionPill'
@@ -31,6 +31,7 @@ import SendPreviewModal from '../../shared/SendPreviewModal/SendPreviewModal'
 import { useEditorDiagramAction } from './hooks/useEditorDiagramAction'
 import { DIAGRAM_PRESETS, CLI_KEY_DIAGRAM, PRESET_KEY_DIAGRAM, STORAGE_KEY_DIAGRAM } from './diagramPresets'
 import { resolvePrompt } from '../../shared/PromptActionConfig/presetTypes'
+import { buildAnalyzePreviewPrompt, buildDiagramPreviewPrompt, buildSplitPreviewPrompt } from './previewPrompt'
 import { sidecarPathFor } from '../diagramTypes'
 import { analysisSidecarPathFor } from '../analysisTypes'
 import styles from './EditorHeader.module.css'
@@ -120,58 +121,28 @@ export default function EditorHeader({ viewMode, onToggleViewMode }: Props) {
     diagramPreset,
   )
 
-  // Resolve the diagram prompt for the preview: stored override > selected preset, with
-  // {{FILE}} and {{SIDECAR}} substituted. (The peek modal only pre-fills {{FILE}}.)
-  const buildDiagramPreviewPrompt = (filePath: string): string => {
-    const norm = filePath.replace(/\\/g, '/')
-    const vars = { FILE: norm, SIDECAR: sidecarPathFor(norm) }
-    let template: string
-    try {
-      template = localStorage.getItem(STORAGE_KEY_DIAGRAM) ?? ''
-    } catch {
-      template = ''
-    }
-    if (!template) {
-      template = (DIAGRAM_PRESETS.find((p) => p.name === diagramPreset) ?? DIAGRAM_PRESETS[0]).prompt
-    }
-    return resolvePrompt(template, vars)
-  }
-
-  // Resolve the analyze prompt for the preview: stored override > selected lens, with
-  // {{FILE}} and {{SIDECAR}} substituted (mirrors buildDiagramPreviewPrompt).
-  const buildAnalyzePreviewPrompt = (filePath: string): string => {
-    const norm = filePath.replace(/\\/g, '/')
-    const vars = { FILE: norm, SIDECAR: analysisSidecarPathFor(norm) }
-    let template: string
-    try {
-      template = localStorage.getItem(STORAGE_KEY_ANALYZE) ?? ''
-    } catch {
-      template = ''
-    }
-    if (!template) {
-      template = (ANALYZE_LENSES.find((l) => l.name === analyzePreset) ?? ANALYZE_LENSES[0]).prompt
-    }
-    return resolvePrompt(template, vars)
-  }
+  // Preview prompts live in previewPrompt.ts (pure, and this file is over the size ratchet).
 
   // Open the confirm-preview for a run; the actual spawn fires only on submit.
   const openSplitPreview = () => {
     if (!mdEditorPath) return
-    const prompt = splitOncePrompt ?? getEffectivePrompt(buildSplitPrompt, STORAGE_KEY_SPLIT, mdEditorPath)
+    const prompt = splitOncePrompt
+      ? resolvePrompt(splitOncePrompt, { FILE: mdEditorPath.replace(/\\/g, '/') })
+      : buildSplitPreviewPrompt(mdEditorPath)
     setPendingRun({ kind: 'split', prompt, engine: cliLabel(splitCli), engineSlug: splitCli, action: splitTitle })
   }
   const openAnalyzePreview = () => {
     if (!mdEditorPath) return
     const norm = mdEditorPath.replace(/\\/g, '/')
     const vars = { FILE: norm, SIDECAR: analysisSidecarPathFor(norm) }
-    const prompt = analyzeOncePrompt ? resolvePrompt(analyzeOncePrompt, vars) : buildAnalyzePreviewPrompt(mdEditorPath)
+    const prompt = analyzeOncePrompt ? resolvePrompt(analyzeOncePrompt, vars) : buildAnalyzePreviewPrompt(mdEditorPath, analyzePreset)
     setPendingRun({ kind: 'analyze', prompt, engine: cliLabel(analyzeCli), engineSlug: analyzeCli, action: analyzeTitle })
   }
   const openDiagramPreview = () => {
     if (!mdEditorPath) return
     const norm = mdEditorPath.replace(/\\/g, '/')
     const vars = { FILE: norm, SIDECAR: sidecarPathFor(norm) }
-    const prompt = diagramOncePrompt ? resolvePrompt(diagramOncePrompt, vars) : buildDiagramPreviewPrompt(mdEditorPath)
+    const prompt = diagramOncePrompt ? resolvePrompt(diagramOncePrompt, vars) : buildDiagramPreviewPrompt(mdEditorPath, diagramPreset)
     setPendingRun({ kind: 'diagram', prompt, engine: cliLabel(diagramCli), engineSlug: diagramCli, action: diagramTitle })
   }
   const submitPendingRun = (prompt: string) => {

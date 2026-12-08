@@ -65,19 +65,6 @@ export function getSpawnCwd(filePath: string): string {
 export const STORAGE_KEY_SPLIT   = 'pathly:prompt_override_split'
 export const STORAGE_KEY_ANALYZE = 'pathly:prompt_override_analyze'
 
-export function getEffectivePrompt(
-  builder: (path: string) => string,
-  storageKey: string,
-  filePath: string,
-): string {
-  try {
-    const saved = localStorage.getItem(storageKey)
-    return saved ?? builder(filePath)
-  } catch {
-    return builder(filePath)
-  }
-}
-
 const snippet = (s: string, n = 160): string => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
 // Turn an opaque "no file" failure into a specific, actionable reason using the engine's

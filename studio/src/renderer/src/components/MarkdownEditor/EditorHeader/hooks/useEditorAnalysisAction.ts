@@ -15,6 +15,7 @@ import { useToastStore } from '../../../../store/toastStore'
 import { getSpawnCwd, describeAgentFailure } from '../../../Editor/commentUtils'
 import { STORAGE_KEY_ANALYZE } from '../../../Editor/commentUtils'
 import { resolvePrompt } from '../../../shared/PromptActionConfig/presetTypes'
+import { pickPrompt, staleOverrideMessage } from '../../../shared/PromptActionConfig/promptOverride'
 import { buildCliArgv, cliLabel, type EditorCli } from '../editorCli'
 import { effectiveModel } from '../../../../services/spawnPolicy'
 import { featureFromPath } from '../../../../utils/featureFromPath'
@@ -49,17 +50,23 @@ function resolveAnalysisPrompt(
   selectedPreset: string,
   filePath: string,
 ): string {
-  // An edited one-shot prompt may still carry {{FILE}}/{{SIDECAR}} tokens (the peek modal
-  // only pre-substitutes FILE), so always run it back through resolvePrompt.
-  if (once) return resolvePrompt(once, vars(filePath))
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY_ANALYZE)
-    if (stored) return resolvePrompt(stored, vars(filePath))
-  } catch {
-    /* ignore */
+  const fresh = (): string => {
+    const preset = ANALYZE_LENSES.find((p) => p.name === selectedPreset) ?? ANALYZE_LENSES[0]
+    return resolvePrompt(preset.prompt, vars(filePath))
   }
-  const preset = ANALYZE_LENSES.find((p) => p.name === selectedPreset) ?? ANALYZE_LENSES[0]
-  return resolvePrompt(preset.prompt, vars(filePath))
+  // Same guard as Diagram (promptOverride.ts): reusable text that names another file is
+  // dropped for the lens default rather than sent to an agent.
+  let candidate: string | null = once ?? null
+  if (!candidate) {
+    try {
+      candidate = localStorage.getItem(STORAGE_KEY_ANALYZE)
+    } catch {
+      candidate = null
+    }
+  }
+  const picked = pickPrompt(candidate ? resolvePrompt(candidate, vars(filePath)) : null, fresh, filePath)
+  if (picked.staleOverride) toast(staleOverrideMessage('Analyze'), 'error', 'agent_done')
+  return picked.prompt
 }
 
 export function useEditorAnalysisAction(

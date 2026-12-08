@@ -316,6 +316,36 @@ The header pills spawn one-shot CLI agents against the open file. There are two 
 
 **Append-array contract (shared by Analyze + Diagram):** the AGENT owns appends (`{ version:1, source, <items>:[] }`); the renderer never appends — it reads (`readSidecar`), removes by id, and marks-on-board. The prompt presets carry the full append instruction and resolve `{{FILE}}`/`{{SIDECAR}}` at spawn time (`resolvePrompt`); these actions do NOT route through `composeClientSkill`. Each feature is a self-contained folder mirroring the other: `AnalysisGalleryPanel/` ↔ `DiagramGalleryPanel/` (sidecar I/O + `use*Sidecar` data hook + `use*Generation` panel-local hook + `use*Hydrate` on-open chip + gallery panel + card). Analyze's four **lenses** (full / clarity / gaps / redundancy) each append their own report, so they coexist instead of clobbering. `useAnalysisHydrate` also folds a pre-gallery `<file>.analysis` into the array once, then deletes it. Header run state for all three actions lives in `uiStore.mdEditorActions[file].{split|analyze|diagram}`. That map is now **persisted** (running slots only — `pickRunningActions`) so a run survives a full renderer reload; `useOneShotReconcile` (`EditorHeader/hooks/`) then re-verifies each restored `running` slot against the LIVE gate engines via the `terminal:get-engines` IPC (a synchronous main-process snapshot that survives reload, unlike the racy async `spawn:state` push) and clears it if the run is no longer alive — grace-period guarded so a normal in-session completion (whose `onExit` sets success/error on a separate IPC tick) is never clobbered. Fail-safe: worst case a pill CLEARS (as before persistence), never sticks.
 
+**A saved prompt is file-agnostic — `shared/PromptActionConfig/promptOverride.ts`.** The peek
+modal shows the prompt with `{{FILE}}` already substituted (seeing the real path is the point)
+but leaves `{{SIDECAR}}` a token. "Save default" used to persist that text **verbatim**, so the
+saved override carried a LITERAL path for whichever file was open, while `{{SIDECAR}}` stayed
+live — every later run then re-substituted only the sidecar, and the agent was told to read the
+OLD file and write the CURRENT file's sidecar (it refused, rather than diagram the wrong
+document). Two pure guards close it, used by all three one-shots:
+`deresolveFile` turns the literal path back into `{{FILE}}` at every WRITE site
+(`handleSaveDefault`, `handleUseOnce`, and `onAddPreset`, since a library prompt is reused
+too); `targetsFile` checks at the SPAWN site that a reused prompt still names the file being
+run on, and `pickPrompt` drops one that does not for the freshly built preset, reporting
+`staleOverride` so the caller toasts `staleOverrideMessage(action)`. Nothing is deleted from
+storage — the value stays editable in the modal, whose Reset to default clears it.
+`targetsFile` matches a WHOLE path, not a substring: the sidecar is the file path plus a
+suffix, so a plain `includes` found `/x/f.md` inside `/x/f.md.diagrams.json` and missed the
+very bug (and `/other/x/f.md` ends with `/x/f.md`). **AI Split needed a companion fix** — it
+was the one action that returned its stored override RAW, so a de-resolved value would have
+reached the CLI with `{{FILE}}` unsubstituted; `resolveSplitPrompt` now runs reusable text
+through `resolvePrompt` before the same guard, and only the override/one-shot path is guarded
+(a freshly composed prompt is for the current file by construction).
+**The confirm-preview owns the warning** (`EditorHeader/previewPrompt.ts`, split out because
+`EditorHeader.tsx` is over the size ratchet; all three actions). The preview's text is handed
+to the spawn AS the one-shot (`submitPendingRun` → `handleDiagram(prompt)`), so by then a stale
+override has already been swapped for the default and the spawn's guard sees a perfectly good
+prompt — warning only at the spawn would have ignored the user's saved prompt in silence
+forever. The spawn's own toast still covers the paths with no preview (HQ's `diagram_artifact`,
+which reads the override directly), so exactly one fires either way. The modal also **resolves**
+the saved override when it opens, so the user never sees a literal `{{FILE}}`.
+`promptOverride.test.ts` + `previewPrompt.test.ts` pin all of it.
+
 **Prompt library (`PromptActionConfig`).** Every prompt-config surface renders one shared component — `shared/PromptActionConfig/` — behind the preset dropdown. Its presets **merge** the host's built-ins with the user's saved prompts via `useMergedPresets(builtins, {kind:'preset', category, projectRoot})` → `services/promptLibrary.ts` → `GET /skills/prompts`. Those `kind='preset'` prompts are now FILES (`pathly/prompts/<category>/<name>.md` + `~/.pathly/prompts/`, mirroring abilities — so they open in the MD editor and carry a `path`), not DB rows; the client contract is unchanged. a `PresetAddRow` "＋ Save current as prompt" (`onAddPreset`) persists the current text back (`POST /skills/prompts`). Wired categories: `diagram` / `analyze` / `split` (via `PromptPeekModal`'s `library` prop — the merged array drives both the dropdown and selection, and the modal spawns the editable text) and `comment` (`CommentConfigButton` + `CommentModal`; the send resolves the picked verb from the merged list in `Editor/index.tsx`). Fail-soft: an unreachable server → just the built-ins, behavior-identical.
 
 ## Settings panel (`components/Settings/`)

@@ -14,6 +14,7 @@ import type { TerminalTab } from '../../../../store/terminalStore'
 import { useToastStore } from '../../../../store/toastStore'
 import { getSpawnCwd, describeAgentFailure } from '../../../Editor/commentUtils'
 import { resolvePrompt } from '../../../shared/PromptActionConfig/presetTypes'
+import { pickPrompt, staleOverrideMessage } from '../../../shared/PromptActionConfig/promptOverride'
 import { buildCliArgv, cliLabel, type EditorCli } from '../editorCli'
 import { effectiveModel } from '../../../../services/spawnPolicy'
 import { featureFromPath } from '../../../../utils/featureFromPath'
@@ -48,17 +49,25 @@ export function resolveDiagramPrompt(
   selectedPreset: string,
   filePath: string,
 ): string {
-  // An edited one-shot prompt may still carry {{FILE}}/{{SIDECAR}} tokens (the peek modal
-  // only pre-substitutes FILE), so always run it back through resolvePrompt.
-  if (once) return resolvePrompt(once, vars(filePath))
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY_DIAGRAM)
-    if (stored) return resolvePrompt(stored, vars(filePath))
-  } catch {
-    /* ignore */
+  const fresh = (): string => {
+    const preset = DIAGRAM_PRESETS.find((p) => p.name === selectedPreset) ?? DIAGRAM_PRESETS[0]
+    return resolvePrompt(preset.prompt, vars(filePath))
   }
-  const preset = DIAGRAM_PRESETS.find((p) => p.name === selectedPreset) ?? DIAGRAM_PRESETS[0]
-  return resolvePrompt(preset.prompt, vars(filePath))
+  // A one-shot or a stored override is REUSABLE text, so it may name a file other than this
+  // one (an override saved before de-resolving landed baked the open file's path in). Resolve
+  // it, then drop it for the preset if it no longer names this file — never spawn an agent on
+  // a prompt that points at another document.
+  let candidate: string | null = once ?? null
+  if (!candidate) {
+    try {
+      candidate = localStorage.getItem(STORAGE_KEY_DIAGRAM)
+    } catch {
+      candidate = null
+    }
+  }
+  const picked = pickPrompt(candidate ? resolvePrompt(candidate, vars(filePath)) : null, fresh, filePath)
+  if (picked.staleOverride) toast(staleOverrideMessage('Diagram'), 'error', 'agent_done')
+  return picked.prompt
 }
 
 /** The prompt for a requested style (HQ's diagram_artifact): that style's first preset. */

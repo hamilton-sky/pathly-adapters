@@ -5,6 +5,8 @@ import { useUiStore } from '../../../../store/uiStore'
 import type { TerminalTab } from '../../../../store/terminalStore'
 import { useToastStore } from '../../../../store/toastStore'
 import { buildSplitPrompt, getSpawnCwd, STORAGE_KEY_SPLIT, describeAgentFailure } from '../../../Editor/commentUtils'
+import { resolvePrompt } from '../../../shared/PromptActionConfig/presetTypes'
+import { normPath, staleOverrideMessage, targetsFile } from '../../../shared/PromptActionConfig/promptOverride'
 import { buildCliArgv, cliLabel, EditorCli } from '../editorCli'
 import { effectiveModel } from '../../../../services/spawnPolicy'
 import { featureFromPath } from '../../../../utils/featureFromPath'
@@ -23,10 +25,16 @@ async function resolveSplitPrompt(
   source: string,
   outPath: string,
 ): Promise<string> {
-  if (once) return once
-  let stored: string | null = null
-  try { stored = localStorage.getItem(STORAGE_KEY_SPLIT) } catch { stored = null }
-  if (stored) return stored
+  // Reusable text (one-shot or stored override) is run through resolvePrompt — the peek modal
+  // now persists {{FILE}} rather than a literal path, and Split is the one action that used to
+  // return the stored value RAW, so a de-resolved override would have reached the CLI with the
+  // token unsubstituted. Then the shared guard: text naming another file is dropped.
+  const reusable = once ?? readStoredSplitPrompt()
+  if (reusable) {
+    const resolved = resolvePrompt(reusable, { FILE: normPath(source) })
+    if (targetsFile(resolved, source)) return resolved
+    toast(staleOverrideMessage('AI Split'), 'error', 'agent_done')
+  }
   const composed = await composeClientSkill(
     'development/split',
     cli,
@@ -34,6 +42,10 @@ async function resolveSplitPrompt(
     { projectRoot: getSpawnCwd(source) },
   )
   return composed ?? buildSplitPrompt(source)
+}
+
+function readStoredSplitPrompt(): string | null {
+  try { return localStorage.getItem(STORAGE_KEY_SPLIT) } catch { return null }
 }
 
 // True when the agent wrote an `ERROR:`-prefixed file (the client-file-output failure contract).
