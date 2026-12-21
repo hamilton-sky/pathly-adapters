@@ -14,6 +14,7 @@ const SEGMENTS: { key: DockCategoryFilter; label: string }[] = [
   { key: 'flow', label: 'Flow' },
   { key: 'loop', label: 'Loop' },
   { key: 'single', label: 'Single' },
+  { key: 'consult', label: 'Consult' },
 ]
 
 // Mini category filter inside the expanded dock — mirrors the full Monitor's

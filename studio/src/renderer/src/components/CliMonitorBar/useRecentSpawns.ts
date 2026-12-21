@@ -4,6 +4,7 @@ import { useTerminalStore } from '../../store/terminalStore'
 import { apiFetch } from '../../lib/config'
 import { formatRelative } from '../../utils/timestamp'
 import type { DockEngine, EngineAdapter, EngineCategory, EngineRole } from './types'
+import { recentCategory } from './recentCategory'
 
 interface DbRecent {
   feature: string
@@ -15,6 +16,7 @@ interface DbRecent {
   finished_at: string
   started_at: string
   scope_tier: string
+  category?: string | null
 }
 
 const EMPTY: RunningEngine[] = []
@@ -57,7 +59,7 @@ export function useRecentSpawns(enabled = true): DockEngine[] {
 
   if (db.length > 0) {
     return db.map((r) => {
-      const category = (r.scope_tier === 'project' ? 'single' : 'flow') as EngineCategory
+      const category = recentCategory(r.category, r.scope_tier)
       const ts = r.finished_at || r.started_at
       const cost = r.cost_usd > 0 ? `$${r.cost_usd.toFixed(3)}` : r.tokens ? `${r.tokens} tok` : 'done'
       return {
