@@ -1804,6 +1804,7 @@ sky_tower_orchestrator/
     board_lock.py          # Per-board/scope advisory lock (acquire/release/holder)
     consult_run.py         # start_consult(question_id, *, project_root, broadcast_fn, spawn_fn=None, block=False) (chief-autopilot-round-two 02): one headless `consult-<12 hex>` run of a queued route's role (planning/consult-answer), its AGENT_DONE summary delivered — see "Consult runs"; no board lock
     consult_router.py      # on_question(question_id, *, project_root, board, scope, broadcast_fn, host_present, start=None) -> none|person|routed|no_host (chief-autopilot-round-two 04): routes a posted role question, start_consult on a `consult-<qid[:8]>` thread — see "Consult router"
+    consult_deliver.py     # deliver(conn, question, role, run_id, kind, text, decision, post) (chief-autopilot-round-two 25): the parsed summary delivered in one write-lock step; ANSWER_MAX (4000) / ANSWER_CUT_LINE — see "Consult runs"
     consult_window.py      # open_window(project_root, *, scope=None) / blamed(window) / withhold / noted (chief-autopilot-round-two 03): a consult that changed the project is withheld; minted(conn, run_id): a run_tokens row exists (also the claim route's 403 rule) — see "Consult runs"
     chief_tiers.py         # what a chief may do (chief-agent): ACTIONS, TIERS (status=read; planner=read,post,plan; operator=all seven), actions_for/normalise_tier, and resolve_preset_tier — a user prompt file chief/<preset> names its tier in leading front matter `tier:`, else the built-in names map to themselves, anything else (unknown tier, missing front matter, malformed name) is status. Code, never read from prompt text; strip_front_matter reuses skills/compose_base
     chief_presets.py       # the chief's prompt (chief-agent 17): the built-in styles STATUS / PLANNER / OPERATOR (BUILT_IN), default_style (user file chief/<preset> wins, else the built-in text), compose_prompt (style + the chief-connect fragment, read at call time, + ROOT_LINE with the stored project root)
@@ -2813,8 +2814,9 @@ routed or handed-on question: `question_id`, `role`, `task_id`, `goal_key`, `ask
 `route_decision(conn, question_id)` returns a frozen `Decision` (`kind` `route`, `person` or
 `none`, with `reason`, `role`, `task_id`, `goal_key`, `asking_run_id`):
 
-- `none`: not a live `question` row, no `author_run_id`, `to_agent` `human` or `*` (round one's
-  park, "A task waits on its question"), an author run that is itself a consult run (`consult-`
+- `none`: not a live `question` row, no `author_run_id`, `to_agent` `human` or `*` by the waits'
+  SQL rule `lower(trim(COALESCE(to_agent, '*')))` (spaces only trimmed, so `" Human "` is the
+  person's and `"human\n"` is an unknown role; round one's park, "A task waits on its question"), an author run that is itself a consult run (`consult-`
   prefix: no consult of a consult), or a question already in `consult_routes`.
 - `person`: a role outside `CONSULT_ROLES` (`architect`, `designer`, `po`, `planner`, `tester`,
   `reviewer`, the roles the `consult` fragment lists) — `unknown role <to>`; the asking task (or,
@@ -2842,7 +2844,12 @@ route `to_person` with the reason (inserting it when there is none), in one writ
 a system-stamped `status` reply `<by> handed this question to the person: <why>`. A `status` row
 never frees a parked task: only `type: answer` does. `by` and `why` are made one line (`why` at
 most 300 characters). A route that already ended (`answered`, `failed`, `withheld`) keeps its
-status and reason; a deleted or missing question changes nothing and returns False.
+status and reason; a deleted or missing question changes nothing and returns False. It is
+idempotent (ticket 25): a question already handed (addressed `human`, its route neither `queued`
+nor `running`) changes nothing, posts no second status and returns False; the check, the writes and
+the status post run under one write lock. The first hand after `_fail` or `withhold` ended the
+route (the row still addressed to the role) still hands it on. `record_route` raises `ValueError`,
+writing nothing, for a decision whose kind is not `route` or `person`.
 `end_stale_routes` hands every `queued` or `running` route to the person with reason
 `server restart` (a route whose question is deleted or gone is only set `to_person`).
 
@@ -2881,18 +2888,24 @@ spawns nothing), then (on a daemon thread unless `block`) one headless spawn of 
   always write the database. Its `summary` starts with `ANSWER: <text>` or `ANSWER: USER <why>`; architect, po or designer
   may add a line `DECISION: <approach> — <why>`.
   - `ANSWER: <text>` → an `answer` row replying to the question, from the role to the question's
-    `from_agent`, stamped `**runner.provenance.consult_stamp(role, run_id)` (`author_role=<role>`,
+    `from_agent`, cut at `consult_deliver.ANSWER_MAX` (4,000 characters) with a last line
+    `consult_deliver.ANSWER_CUT_LINE` when longer (ticket 25), stamped `**runner.provenance.consult_stamp(role, run_id)` (`author_role=<role>`,
     `author_run_id=<consult run>`, `author_source=token`; its `release_on_answer` frees the
     parked tasks), route `answered`; then a `DECISION:` line from architect, po or designer is
     posted as a `decision` row (binding 0, `reply_to` the question, same stamp); from any other
     role it is ignored. A failed answer post fails the route and posts no decision.
   - `ANSWER: USER <why>` → `hand_to_person(why or "no reason given", by=<role>)`.
   - no `ANSWER:` line, no `AGENT_DONE` (the reason adds the spawn's returned exit code or
-    error), a spawn that raised or timed out → route `failed`, then
+    error), a spawn that raised or timed out, or any other exception on the consult's thread
+    (`_run_consult` wraps it all, ticket 25: reason `the consult raised <type>`) → route `failed`, then
     `hand_to_person("the <role> consult did not answer: <reason>", by="the server")`.
   - Every end is a compare-and-set from this consult's `running` route. A question handed to the
     person while the consult ran keeps its route and gets nothing; one answered meanwhile gets no
-    second answer (route `answered`).
+    second answer (route `answered`, reason `answered while it ran`). Delivery is
+    `supervisor/consult_deliver.deliver` (ticket 25): the route check, the existing-answer check,
+    the move to `answered` and the answer post are one step under the database write lock, so a
+    person's answer cannot land between the check and the post. The post itself goes through
+    `consult_run._poster`, the only place `consult_stamp` is called.
 - Own answer refused (ticket 17): `http_server/consult_guard.py::consult_guard`, a `before_request`
   registered in `app.py` right after `run_token_guard`, answers 403 `{"error": "a consult answers in
   its completion summary; Sky Tower posts the answer"}` to `POST /comms/answer`, and to `POST

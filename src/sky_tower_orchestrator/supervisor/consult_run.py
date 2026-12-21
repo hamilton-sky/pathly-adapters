@@ -12,7 +12,9 @@ reads the summary of that run's own ``AGENT_DONE`` and delivers it:
 - a consult that changed the project (``consult_window``, ticket 03), whatever its summary says:
   no answer, route ``withheld``, the question to the person and an escalation of the changes.
 - anything else (no ``ANSWER:`` line, no ``AGENT_DONE`` or more than one, a spawn that raised or
-  timed out): route ``failed`` and the question goes to the person.
+  timed out, any other exception): route ``failed`` and the question goes to the person.
+
+Delivery (the answer cap, the one-step "answered meanwhile" check) is ``consult_deliver``.
 
 The route moves (``queued`` -> ``running`` -> an end) by compare-and-set on the consult's run id:
 two starts spawn once, and a question that moved on while the consult ran keeps its end.
@@ -36,8 +38,6 @@ logger = logging.getLogger("tower.supervisor")
 SKILL = "planning/consult-answer"
 DEFAULT_ADAPTER = "claude"
 DEFAULT_CLAUDE_MODEL = "claude-sonnet-4-6"
-# The roles whose DECISION: line becomes a decision row.
-DECISION_ROLES = frozenset({"architect", "po", "designer"})
 
 _USER = re.compile(r"USER(?:\s+(?P<why>.*))?", re.DOTALL)
 
@@ -258,67 +258,50 @@ def _fail(conn, question_id, role, run_id, reason, *, frm="running") -> str:
     return "failed"
 
 
-def _deliver(
-    conn, question: dict, role: str, run_id: str, kind: str, text: str, decision
-) -> str:
+def _poster(conn, question: dict, role: str, run_id: str):
+    """``post(to_agent, type, text)``: a reply to the question from the role, stamped with the
+    consult run (``consult_deliver.deliver`` posts through it)."""
     from ..db.queries.comms_messages import post_message
-    from ..db.queries.consult_routes import hand_to_person
     from ..runner.provenance import consult_stamp
-
-    qid = question["id"]
-    status = _status(conn, qid)
-    if status != "running":  # handed to the person (or ended) while the consult ran
-        return status
-    if conn.execute(
-        "SELECT 1 FROM comms_messages WHERE reply_to=? AND type='answer' "
-        "AND deleted_at IS NULL LIMIT 1",
-        (qid,),
-    ).fetchone():
-        _move(conn, qid, run_id, "running", "answered", "answered while it ran")
-        return _status(conn, qid)
-    if kind == "user":
-        hand_to_person(conn, qid, text or "no reason given", by=role)
-        return "to_person"
-    board, scope = question["board"], question["scope"]
 
     def _post(to_agent: str, type_: str, body: str) -> None:
         post_message(
             conn,
-            board,
-            scope,
+            question["board"],
+            question["scope"],
             role,
             to_agent,
             type_,
             body,
-            reply_to=qid,
+            reply_to=question["id"],
             run_id=run_id,
             **consult_stamp(role, run_id),
         )
 
-    if not _move(conn, qid, run_id, "running", "answered"):
-        return _status(conn, qid)
-    try:
-        _post(question.get("from_agent") or "*", "answer", text)
-    except Exception as exc:
-        logger.warning("consult %s: posting the answer failed: %s", run_id, exc)
-        reason = f"delivery failed: {type(exc).__name__}"
-        return _fail(conn, qid, role, run_id, reason, frm="answered")
-    if decision and role in DECISION_ROLES:
-        try:
-            _post("*", "decision", decision)
-        except Exception as exc:  # the answer is out; the decision is advice on top
-            logger.warning("consult %s: posting the decision failed: %s", run_id, exc)
-    return "answered"
+    return _post
 
 
-def _run_consult(
-    question: dict, route: dict, run_id: str, *, project_root, broadcast_fn, spawn_fn
-) -> str:
-    """Spawn the consult, read its summary and deliver it. Returns the route's end status."""
+def _run_consult(question: dict, route: dict, run_id: str, **kwargs) -> str:
+    """``_consult``; whatever raises, a route still ``running`` ends ``failed`` and the
+    question goes to the person."""
     from ..db.connection import get_db
-    from . import consult_window as cw
 
     conn = get_db()
+    try:
+        return _consult(conn, question, route, run_id, **kwargs)
+    except Exception as exc:
+        logger.warning("consult %s raised: %s", run_id, exc)
+        why = f"the consult raised {type(exc).__name__}"
+        return _fail(conn, question["id"], route["role"], run_id, why)
+
+
+def _consult(
+    conn, question, route, run_id, *, project_root, broadcast_fn, spawn_fn
+) -> str:
+    """Spawn the consult, read its summary and deliver it. Returns the route's end status."""
+    from . import consult_window as cw
+    from .consult_deliver import deliver
+
     qid, role = question["id"], route["role"]
     window = cw.open_window(project_root, scope=question["scope"], run_id=run_id)
     raised, returned = "", None
@@ -351,8 +334,9 @@ def _run_consult(
     kind, text, decision = parse_summary(done.get("summary"))
     if kind == "none":
         return _fail(conn, qid, role, run_id, "no ANSWER: line in its summary")
+    post = _poster(conn, question, role, run_id)
     try:
-        status = _deliver(conn, question, role, run_id, kind, text, decision)
+        status = deliver(conn, question, role, run_id, kind, text, decision, post)
         return cw.noted(conn, question, run_id, findings, project_root, status)
     except Exception as exc:
         logger.warning("consult %s: delivering the answer failed: %s", run_id, exc)

@@ -154,9 +154,11 @@ def route_decision(conn: sqlite3.Connection, question_id: str) -> Decision:
     run_id = q["author_run_id"]
     if not run_id:
         return Decision("none", "no asking run")
-    to = _one_line((q["to_agent"] or "*").lower(), ROLE_ECHO_MAX)
-    if to in ("human", "*"):
+    # The waits' SQL rule, lower(trim(COALESCE(to_agent, '*'))): spaces only are trimmed.
+    raw = q["to_agent"] if q["to_agent"] is not None else "*"
+    if raw.strip(" ").lower() in ("human", "*"):
         return Decision("none", "a question to the person")
+    to = _one_line(raw.lower(), ROLE_ECHO_MAX)
     if run_id.startswith(CONSULT_RUN_PREFIX):
         return Decision("none", "a consult run's own question")
     if _is_routed(conn, question_id):
@@ -192,6 +194,8 @@ def record_route(
     (``route_decision`` then says ``person`` with the limit reason)."""
     if status not in STATUSES:
         raise ValueError(f"unknown consult route status {status!r}")
+    if decision.kind not in ("route", "person"):
+        raise ValueError(f"cannot record a {decision.kind!r} decision as a route")
     now = time.time()
     with _get_write_lock(conn):
         cap = None
@@ -253,7 +257,8 @@ def hand_to_person(
     route ``to_person`` with ``why`` (inserted when none exists), then a system ``status`` reply
     ``<by> handed this question to the person: <why>`` (``by`` and ``why`` made one capped line).
     A route that already ended (``answered``, ``failed``, ``withheld``) keeps its status and
-    reason. False, and nothing changed, when the question does not exist or is deleted.
+    reason. False, and nothing changed, when the question does not exist or is deleted, or is
+    already handed (addressed ``human`` with a route that is not ``queued`` or ``running``).
     """
     why = _one_line(why, WHY_MAX)
     by = _one_line(by, ROLE_ECHO_MAX)
@@ -268,6 +273,12 @@ def hand_to_person(
     task = asking_task(conn, run_id)
     now = time.time()
     with _get_write_lock(conn):
+        if conn.execute(
+            "SELECT 1 FROM comms_messages q JOIN consult_routes r ON r.question_id = q.id "
+            "WHERE q.id=? AND q.to_agent='human' AND r.status NOT IN ('queued', 'running')",
+            (question_id,),
+        ).fetchone():
+            return False
         conn.execute(
             "UPDATE comms_messages SET to_agent='human' WHERE id=?", (question_id,)
         )
@@ -290,16 +301,16 @@ def hand_to_person(
             ),
         )
         conn.commit()
-    post_message(
-        conn,
-        q["board"],
-        q["scope"],
-        "system",
-        type="status",
-        text=f"{by} handed this question to the person: {why}",
-        reply_to=question_id,
-        **SYSTEM_AUTHOR,
-    )
+        post_message(
+            conn,
+            q["board"],
+            q["scope"],
+            "system",
+            type="status",
+            text=f"{by} handed this question to the person: {why}",
+            reply_to=question_id,
+            **SYSTEM_AUTHOR,
+        )
     return True
 
 
