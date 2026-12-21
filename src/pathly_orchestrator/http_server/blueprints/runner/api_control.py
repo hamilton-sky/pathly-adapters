@@ -301,9 +301,30 @@ def runner_retry():
         return jsonify({"error": str(exc), "type": type(exc).__name__}), 500
 
 
+CONSULT_EVENT_REFUSAL = "an event of a consult run needs that run's own run token"
+
+
+def _forges_a_consult(payload: dict) -> bool:
+    """A consult's event (``payload.run_id`` starts ``consult-``) from a caller whose live run
+    token does not name that run: ``consult_run._agent_done`` would read it as the consult's.
+    """
+    from pathly_orchestrator.db.queries.consult_routes import CONSULT_RUN_PREFIX
+    from pathly_orchestrator.http_server.run_identity import caller_identity
+
+    run_id = payload.get("run_id")
+    if not (isinstance(run_id, str) and run_id.startswith(CONSULT_RUN_PREFIX)):
+        return False
+    caller = caller_identity(request)
+    return caller.kind != "run" or caller.run_id != run_id
+
+
 @bp.route("/runner/event", methods=["POST"])
 def runner_event():
-    """Accept an event from an agent and persist it via eventlog."""
+    """Accept an event from an agent and persist it via eventlog.
+
+    An event whose ``payload.run_id`` is a consult's is refused 403, nothing written, unless the
+    caller's live run token names that same run (``_forges_a_consult``).
+    """
     try:
         from pathly_orchestrator import eventlog as _evtlog
         from pathly_orchestrator.fsm_ops import _resolve_storage_path
@@ -333,6 +354,8 @@ def runner_event():
             )
         if not isinstance(payload, dict):
             return jsonify({"error": "Field 'payload' must be a JSON object"}), 400
+        if _forges_a_consult(payload):
+            return jsonify({"error": CONSULT_EVENT_REFUSAL}), 403
 
         # Record to the DB keyed by (project_root, feature). create_dir=False: this endpoint
         # only has a feature NAME, and debug/fix/goal agents post here too — mkdir-ing the

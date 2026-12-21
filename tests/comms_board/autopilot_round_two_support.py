@@ -73,8 +73,8 @@ def consult_says(
     edit: Path | None = None,
 ) -> Callable[[dict], str]:
     """A consult agent: writes ``edit`` (a source file) when given, then its ``AGENT_DONE``
-    with ``summary`` (a text, or a function of the spawn's payload) through ``/runner/event``,
-    the completion-report fragment's call."""
+    with ``summary`` (a text, or a function of the spawn's payload) through ``/runner/event``
+    with the spawn's run token, the completion-report fragment's call."""
 
     def agent(payload: dict) -> str:
         if edit is not None:
@@ -98,7 +98,8 @@ def consult_says(
             "project_root": payload["cwd"],
             "payload": event,
         }
-        resp = client.post("/runner/event", json=body)
+        headers = {"X-Pathly-Run-Token": payload["run_token"]}
+        resp = client.post("/runner/event", json=body, headers=headers)
         assert resp.status_code == 200, resp.get_data(as_text=True)
         return ""
 

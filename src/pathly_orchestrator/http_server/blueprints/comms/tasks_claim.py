@@ -2,9 +2,11 @@
 
 A caller with a live run token claims as that token's run, whatever ``run_id`` its body sends
 (the drain-dag skill sends the literal ``"$GOAL_ID-single"``); a tokenless caller keeps the body
-value. ``/comms/tasks/run`` mints its run id first, claims with it, then starts the board run
-under that id, so the task names the run that works on it. The loop scheduler claims in-process
-as ``sched-<task>#N`` and does not come through here.
+value, unless that value is a consult's run id (``consult-``) or names a run Pathly minted a
+token for (revoked or not): such a claim answers 403 and claims nothing, so a caller cannot
+dress its claim as another run's (round two, 24). ``/comms/tasks/run`` mints its run id first,
+claims with it, then starts the board run under that id, so the task names the run that works
+on it. The loop scheduler claims in-process as ``sched-<task>#N`` and does not come through here.
 """
 
 from __future__ import annotations
@@ -19,6 +21,16 @@ from ._helpers import post_task_status, read_json_body
 from .tasks import _release_claim
 
 bp = Blueprint("comms_tasks_claim", __name__)
+
+CLAIM_REFUSAL = "claim as that run, with its own run token"
+
+
+def _names_a_pathly_run(conn, run_id: str) -> bool:
+    """A consult's run id, or one Pathly minted a token for: only that run's token claims as it."""
+    from pathly_orchestrator.db.queries.consult_routes import CONSULT_RUN_PREFIX
+    from pathly_orchestrator.supervisor.consult_window import minted
+
+    return run_id.startswith(CONSULT_RUN_PREFIX) or minted(conn, run_id)
 
 
 @bp.route("/comms/tasks/claim", methods=["POST"])
@@ -50,6 +62,8 @@ def comms_tasks_claim():
             return jsonify({"error": "Field 'run_id' must be a non-empty string"}), 400
 
         conn = _get_db()
+        if caller.kind != "run" and _names_a_pathly_run(conn, run_id):
+            return jsonify({"error": CLAIM_REFUSAL}), 403
         claimed = _claim_task(conn, message_id=message_id, run_id=run_id)
         # Guaranteed 'Started' only on a real claim — a rejected double-claim
         # (already in_progress) must not post a second status.

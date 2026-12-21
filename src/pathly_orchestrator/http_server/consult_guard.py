@@ -5,7 +5,9 @@ it (``release_on_answer``), before the router measures what the consult changed.
 delivers its answer in its completion summary and Pathly posts it. This ``before_request`` answers
 403 ``{"error": "a consult answers in its completion summary; Pathly posts the answer"}`` to
 ``POST /comms/answer``, and to ``POST /comms/post`` whose JSON body has ``"type": "answer"``, when
-the caller holds a live run token whose run id starts ``consult-``.
+the caller holds a live run token whose run id starts ``consult-``. The two routes are recognised
+by their routed endpoint (``request.endpoint``), not the path string, so any spelling Flask routes
+to them is covered (round two, 24).
 
 Every other post of a consult (status, discovery, question) passes, an answer from any other
 caller is unchanged, and a body that is not JSON passes to the route, which refuses it. A revoked
@@ -15,15 +17,17 @@ token never gets here: ``run_token_guard``, registered before this hook in ``app
 
 from __future__ import annotations
 
-ANSWER_PATH = "/comms/answer"
-POST_PATH = "/comms/post"
+# The routed endpoints of POST /comms/answer and POST /comms/post (blueprint "comms_messages"):
+# matched on the endpoint, not the path string, so every spelling Flask routes to them counts.
+ANSWER_ENDPOINT = "comms_messages.comms_answer"
+POST_ENDPOINT = "comms_messages.comms_post"
 REFUSAL = "a consult answers in its completion summary; Pathly posts the answer"
 
 
 def _posts_an_answer(request) -> bool:
-    if request.path == ANSWER_PATH:
+    if request.endpoint == ANSWER_ENDPOINT:
         return True
-    if request.path != POST_PATH:
+    if request.endpoint != POST_ENDPOINT:
         return False
     from pathly_orchestrator.http_server.blueprints.comms._helpers import (
         read_json_body,

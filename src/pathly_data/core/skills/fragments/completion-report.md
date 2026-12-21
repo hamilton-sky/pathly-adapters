@@ -70,7 +70,7 @@ supervisor reads it as the authoritative result.
 
 ```bash
 python3 -c "
-import json, datetime, pathlib
+import json, datetime, pathlib, os
 ts = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 event = {
   'type': 'AGENT_DONE',
@@ -103,10 +103,14 @@ try:
         'project_root': str(pathlib.Path.cwd()),
         'payload': event,
     }).encode('utf-8')
+    headers = {'Content-Type': 'application/json'}
+    if os.environ.get('PATHLY_RUN_TOKEN'):
+        # This run's token: a consult's event is accepted only with its own (never printed).
+        headers['X-Pathly-Run-Token'] = os.environ['PATHLY_RUN_TOKEN']
     req = urllib.request.Request(
         'http://127.0.0.1:8765/runner/event',
         data=body,
-        headers={'Content-Type': 'application/json'},
+        headers=headers,
         method='POST',
     )
     with urllib.request.urlopen(req, timeout=3) as resp:

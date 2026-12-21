@@ -24,10 +24,14 @@ Carried from HANDOFF 01 and HANDOFF 02 (round two cleanup plan, ticket 25; the p
    answers. Make the check and the consult's post one step under the database write lock: when an
    answer to the question exists at that moment, the consult's answer is not posted and the route
    ends `answered` with reason `answered while it ran`, as today.
-4. **`hand_to_person` is not idempotent.** A second call for a question already handed (its route
-   `to_person`, or ended) re-addresses the row again and posts a second system status. A call on a
-   question whose route has ended, or whose route is already `to_person`, changes nothing, posts
-   nothing and returns False.
+4. **`hand_to_person` is not idempotent.** A second call for a question already handed re-addresses
+   the row again and posts a second system status. A question is already handed when its row is
+   addressed `human` and its route is not `queued` or `running` (a `to_person` route, or an ended
+   one a hand already re-addressed): a call on it changes nothing, posts nothing and returns False.
+   The first hand after `_fail` or `withhold` ended the route (`failed`, `withheld`; the row still
+   addressed to the role) still hands the question on, as the spec's "a consult that fails ...
+   hands the question to the person" and `test_hand_to_person_keeps_an_ended_route_status` in
+   `tests/comms_board/test_consult_routes.py` require.
 5. **`route_decision` cleans `to_agent` more loosely than round one.** It uses `_one_line` (every
    whitespace run, newlines included), while the round one queries (`task_waits.py`,
    `chief_session_runs.py`) use SQL `lower(trim(...))`, which trims spaces only. So a question to
@@ -83,5 +87,8 @@ exit 0
   `db/queries/consult_routes.py` (`route_decision`, `record_route`, `hand_to_person`, `_one_line`).
 - `db/queries/task_waits.py` and `db/queries/chief_session_runs.py` (the SQL `to_agent` rule).
 - HANDOFF 01 and HANDOFF 02 in `/mnt/project-files/chief-autopilot-round-two/handoffs.md`.
+- Since ticket 24, a consult's `AGENT_DONE` posted through `/runner/event` needs that consult's own
+  run token (`tests/comms_board/autopilot_round_two_support.py`'s `consult_says` sends it), and a
+  window test's "other run" claim exempts files only when that run has a `run_tokens` row.
 
 ## Answer
