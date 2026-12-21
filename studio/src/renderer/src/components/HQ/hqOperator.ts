@@ -1,4 +1,4 @@
-// HQ operator turn (pathly/features/local-operator): when the composer has
+// HQ operator turn (tower/features/local-operator): when the composer has
 // actions ticked and the built-in runtime answers, the model is offered those
 // actions as functions; what it calls comes back as PROPOSALS, which the server
 // checks (POST /hq/actions/check) and which attach to the answer as confirm

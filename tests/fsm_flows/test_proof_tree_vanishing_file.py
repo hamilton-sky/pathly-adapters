@@ -14,15 +14,15 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator.proof import tree
 
-pytestmark = pytest.mark.no_pathly_autouse
+pytestmark = pytest.mark.no_tower_autouse
 
 _REAL_RUN = subprocess.run
 
 _VANISHED = (
-    b'error: open("pathly/features/demo/EVENTS.tmp"): No such file or directory\n'
-    b"fatal: unable to stat 'pathly/features/demo/EVENTS.tmp': No such file or directory\n"
+    b'error: open("tower/features/demo/EVENTS.tmp"): No such file or directory\n'
+    b"fatal: unable to stat 'tower/features/demo/EVENTS.tmp': No such file or directory\n"
 )
 _OTHER = b"fatal: Unable to create '.git/index.lock': File exists.\n"
 

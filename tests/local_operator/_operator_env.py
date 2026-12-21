@@ -1,4 +1,4 @@
-"""Shared fixtures for the HQ operator tests (pathly/features/local-operator).
+"""Shared fixtures for the HQ operator tests (tower/features/local-operator).
 
 Imported as ``from _operator_env import ...`` (the install_skills/_install_env
 pattern). The DB is auto-isolated per test by tests/conftest.py.
@@ -26,7 +26,7 @@ ALL_ACTIONS = [
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -34,7 +34,7 @@ def client():
 
 
 def db():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
@@ -45,7 +45,7 @@ def make_all_available(client) -> None:
 
 
 def seed_goal(text: str = "Ship the gateway", executor: str = "single") -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         db(),
@@ -60,8 +60,8 @@ def seed_goal(text: str = "Ship the gateway", executor: str = "single") -> str:
 
 def seed_artifact(path: str, title: str = "Gateway design") -> str:
     """An artifact row on BOARD pointing at *path*; returns the artifact id."""
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.db.queries.comms_artifacts import insert_artifact
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms_artifacts import insert_artifact
 
     conn = db()
     message_id = post_message(
@@ -78,8 +78,8 @@ def seed_artifact(path: str, title: str = "Gateway design") -> str:
 @contextmanager
 def registry_run(run_id: str, status: str, flow: str = "team", topic: str = ""):
     """A RunnerState in the live registry for the duration of the block."""
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     topic = topic or f"t-{run_id}"
     state = RunnerState(

@@ -17,8 +17,8 @@ import pytest
 from binding_support import governance_part, render, standing_part
 from directives_support import TEXT, TOKEN, _post
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_directives import get_binding_decisions
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_directives import get_binding_decisions
 
 REFUSED = "only the chief retires a binding directive"
 SECRET = "s3cr3t"
@@ -27,7 +27,7 @@ SECRET = "s3cr3t"
 @pytest.fixture(autouse=True)
 def _no_embedding_threads(monkeypatch):
     """Hydration re-embeds every row on a daemon thread; keep it off the per-test database."""
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(emb, "embed_artifact_async", lambda *a, **k: None)
 

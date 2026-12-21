@@ -3,7 +3,7 @@
 Spike 19 part B, question 1: claude 2.1.310 started the chief in auto mode despite
 ``--restricted`` (auto mode is claude's starting mode for interactive sessions from v2.1.283),
 and auto mode ran ``python3`` without asking. ``--permission-mode dontAsk`` denies every call that
-would otherwise prompt, so the chief runs only ``pathly`` commands, claude's read-only commands and
+would otherwise prompt, so the chief runs only ``tower`` commands, claude's read-only commands and
 Read, Glob and Grep inside its project. A codex chief's argv is unchanged.
 """
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.runner.chief_argv import chief_argv
+from sky_tower_orchestrator.runner.chief_argv import chief_argv
 
 FORBIDDEN = {"auto", "bypassPermissions", "--dangerously-skip-permissions"}
 
@@ -36,7 +36,7 @@ def test_the_permission_mode_comes_before_settings():
 
 
 def test_the_argv_names_the_module_constant():
-    from pathly_orchestrator.runner.chief_argv import CLAUDE_PERMISSION_MODE
+    from sky_tower_orchestrator.runner.chief_argv import CLAUDE_PERMISSION_MODE
 
     assert CLAUDE_PERMISSION_MODE == "dontAsk"
     assert CLAUDE_PERMISSION_MODE in _claude()

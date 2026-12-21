@@ -1,6 +1,6 @@
 import { FlowWizard } from '../../FlowWizard'
 import { NewItemDialog } from '../../NewItemDialog'
-import type { PathlyItem } from '../../../types'
+import type { SkyTowerItem } from '../../../types'
 
 interface SidebarDialogsProps {
   showFlowWizard: boolean
@@ -9,7 +9,7 @@ interface SidebarDialogsProps {
   onFlowWizardClose: () => void
   onFlowWizardCreated: (filePath: string | undefined) => void
   onNewItemDialogClose: () => void
-  onNewItemDialogCreated: (item: PathlyItem) => void
+  onNewItemDialogCreated: (item: SkyTowerItem) => void
 }
 
 /** Library-tab dialogs: the flow wizard and the new-item (skill/agent/…) dialog. */

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../../store'
-import { readFile } from '../../services/pathlyApi'
+import { readFile } from '../../services/towerApi'
 import { fetchDbFeatureMap } from '../../store/commsApi'
 import type { ConvRow } from '../../types'
 import { parseProgressMd } from '../../hooks/usePlanConversations'
@@ -143,7 +143,7 @@ export function PlanBoard(): JSX.Element {
       return
     }
 
-    const base = `${projectPath}/pathly/features/${activeTopic}`
+    const base = `${projectPath}/tower/features/${activeTopic}`
 
     // DB-first (state-one-authority): stage comes from the /db/features row, not STATE.json.
     // fresh:true because loadAll is watcher-triggered — the DB is already ahead of the disk
@@ -169,7 +169,7 @@ export function PlanBoard(): JSX.Element {
     // IPC, not EVENTS.jsonl. The route returns newest-first; reverse to the chronological
     // order the cards expect. Each row's payload IS the event dict the jsonl lines held.
     try {
-      const rows = await window.pathly.db.events(activeTopic, projectPath)
+      const rows = await window.tower.db.events(activeTopic, projectPath)
       const parsed = (rows ?? [])
         .map((r) => ({ ts: r.ts, type: r.event_type, ...(r.payload as Partial<EventEntry>) }) as EventEntry)
         .reverse()
@@ -185,7 +185,7 @@ export function PlanBoard(): JSX.Element {
 
   useEffect(() => {
     if (!projectPath) return
-    const { onWorkspaceChanged } = window.pathly.watch
+    const { onWorkspaceChanged } = window.tower.watch
     if (!onWorkspaceChanged) return
     return onWorkspaceChanged(() => { void loadAll() })
   }, [loadAll, projectPath])

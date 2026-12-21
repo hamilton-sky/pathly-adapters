@@ -34,8 +34,8 @@ from build_proof_acceptance_support import (
     task_row,
 )
 
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.proof import tree
 
 __all__ = ["projects"]
 
@@ -150,7 +150,7 @@ def test_3_plan_edit_by_the_builder_is_caught(projects):
     run = run_plan_edit(projects)
     assert gates_failed(run) == [("floor_gate", "BUILDING->REVIEWING")]
     assert (
-        "plan-edit: pathly/features/bp-plan-edit/USER_STORIES.md" in run.h.seen["floor"]
+        "plan-edit: tower/features/bp-plan-edit/USER_STORIES.md" in run.h.seen["floor"]
     )
     assert run.state.status == "done"
 
@@ -230,7 +230,7 @@ def test_8_happy_path_team_build_reaches_done(projects, tmp_path):
     # The reviewer's own spawn changed REVIEW.md and nothing else.
     windows = [e for e in h.events("SPAWN_WINDOW") if e["role"] == "reviewer"]
     assert [tree.changes(str(h.root), w["before"], w["after"]) for w in windows] == [
-        [("A", "pathly/features/bp-happy-team/REVIEW.md")]
+        [("A", "tower/features/bp-happy-team/REVIEW.md")]
     ]
     # A fresh session for the reviewer although the builder returned one; the tester resumes it.
     assert builder.session is None and builder.returned_session

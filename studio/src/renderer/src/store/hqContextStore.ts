@@ -33,7 +33,7 @@ export const useHqContextStore = create<HqContextState>()(
       reset: () => set({ enabled: DEFAULTS }),
     }),
     {
-      name: 'pathly-hq-context',
+      name: 'tower-hq-context',
       // A section added later starts at its default instead of undefined.
       merge: (persisted, current) => ({
         ...current,

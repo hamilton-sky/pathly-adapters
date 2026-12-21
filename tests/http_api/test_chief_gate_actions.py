@@ -126,7 +126,7 @@ VERBS = [
 
 @pytest.mark.parametrize("verb,action", VERBS)
 def test_run_control_verbs_are_run_or_stop(client, project, verb, action):
-    from pathly_orchestrator.supervisor.chief_tiers import actions_for
+    from sky_tower_orchestrator.supervisor.chief_tiers import actions_for
 
     planner = _chief("planner", project)
     resp = client.post(f"/runs/x/{verb}", json={}, headers=planner.headers)

@@ -1,0 +1,7 @@
+skill: plan
+filename: tower-plan/SKILL.md
+natural_language: "/tower plan, plan feature, create plan, plan"
+variables:
+  TEMPLATES_DIR: ~/.claude/plugins/tower/templates
+# requires: skills this skill's own text tells the host to invoke (calls scout-path when the analyze phase reports NEEDS_CONTEXT)
+requires: [scout-path]

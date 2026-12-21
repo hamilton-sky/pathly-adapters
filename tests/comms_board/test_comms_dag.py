@@ -20,14 +20,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -95,7 +95,7 @@ def test_comms_tasks_list_reports_true_task_status(client):
 def test_comms_tasks_list_scoped_to_goal(client):
     """GET /comms/tasks?goal_id=… returns only that goal's tasks (the list used to
     ignore goal_id and return every task in the scope)."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     g1 = _post_task(client, "g1 task", feature="gscope", scope="gscope")
@@ -116,8 +116,8 @@ def test_comms_tasks_list_scoped_to_goal(client):
 
 def test_comms_dag_ready_task_no_deps():
     """A task with depends_on=NULL is immediately ready."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_ready_tasks, post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_ready_tasks, post_message
 
     conn = get_db()
     mid = post_message(
@@ -137,8 +137,8 @@ def test_comms_dag_ready_task_no_deps():
 
 def test_comms_dag_task_with_empty_deps_is_ready():
     """A task with depends_on='[]' is immediately ready."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_ready_tasks, post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_ready_tasks, post_message
 
     conn = get_db()
     mid = post_message(
@@ -161,8 +161,8 @@ def test_comms_dag_task_with_empty_deps_is_ready():
 
 def test_comms_dag_task_with_unmet_dep_not_ready():
     """A task whose dep is still pending does not appear in the ready list."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_ready_tasks, post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_ready_tasks, post_message
 
     conn = get_db()
     dep_id = post_message(
@@ -199,8 +199,8 @@ def test_comms_dag_task_with_unmet_dep_not_ready():
 
 def test_comms_dag_task_becomes_ready_after_dep_completes():
     """complete_task() on the dep causes the downstream task to appear in ready list."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import (
         complete_task,
         get_ready_tasks,
         post_message,
@@ -245,8 +245,8 @@ def test_comms_dag_task_becomes_ready_after_dep_completes():
 
 def test_comms_dag_complete_idempotent():
     """Completing an already-done task returns [] with no second DB write."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import complete_task, post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import complete_task, post_message
 
     conn = get_db()
     mid = post_message(
@@ -274,8 +274,8 @@ def test_comms_dag_complete_idempotent():
 
 def test_comms_dag_circular_dep_handled():
     """Two tasks depending on each other are both blocked — no crash."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_ready_tasks, post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_ready_tasks, post_message
 
     conn = get_db()
     a_id = post_message(
@@ -317,8 +317,8 @@ def test_comms_dag_circular_dep_handled():
 
 def test_comms_dag_http_get_ready(client):
     """GET /comms/tasks?feature=x&ready=true returns tasks with all deps met."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     dep_id = post_message(
@@ -357,8 +357,8 @@ def test_comms_dag_http_get_ready(client):
 
 def test_comms_dag_http_get_all_pending(client):
     """GET /comms/tasks?feature=x&status=pending returns all pending tasks."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     dep_id = post_message(
@@ -397,8 +397,8 @@ def test_comms_dag_http_get_all_pending(client):
 
 def test_comms_dag_http_complete_broadcasts(client):
     """POST /comms/tasks/complete returns 200 with newly_ready list."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     dep_id = post_message(
@@ -442,8 +442,8 @@ def test_comms_dag_http_complete_broadcasts(client):
 
 def test_comms_dag_http_complete_idempotent(client):
     """POST /comms/tasks/complete on an already-done task returns 200 with empty newly_ready."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     mid = post_message(

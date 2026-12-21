@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 def _root() -> Path:
-    return Path(str(files("pathly_data")))
+    return Path(str(files("sky_tower_data")))
 
 
 def core_agents_path() -> Path:
@@ -23,7 +23,7 @@ def core_flows_path() -> Path:
 
 
 def hooks_path() -> Path:
-    return Path(str(files("pathly_hooks")))
+    return Path(str(files("sky_tower_hooks")))
 
 
 def adapters_path() -> Path:

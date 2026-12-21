@@ -1,8 +1,8 @@
 """``scope_gate`` judges a path by its content, not by whether it was dirty at the baseline.
 
 build-proof 08, review round 1. In a default headless ``team`` run nothing commits the plan
-before BUILDING (``pathly.auto_commit`` is off), so ``git status`` names it, or all of
-``pathly/``, in ``build_baseline.preexisting_dirty``. A builder edit to it must still fail: a
+before BUILDING (``tower.auto_commit`` is off), so ``git status`` names it, or all of
+``tower/``, in ``build_baseline.preexisting_dirty``. A builder edit to it must still fail: a
 path dirty at the baseline counts as changed when its blob now differs from the first
 ``SPAWN_WINDOW``'s ``before`` tree since the build began. Also here: only a task posted before
 the build began, and not by a builder, declares scope; and when the windows cannot be read, an
@@ -18,15 +18,15 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.fsm import run_gates
-from pathly_orchestrator.fsm.gates import _proof
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.fsm import run_gates
+from sky_tower_orchestrator.fsm.gates import _proof
+from sky_tower_orchestrator.proof import tree
 
-FEATURE = "pathly/features/demo"
+FEATURE = "tower/features/demo"
 STORIES = FEATURE + "/USER_STORIES.md"
 PLAN = FEATURE + "/IMPLEMENTATION_PLAN.md"
 
@@ -142,7 +142,7 @@ def _planned_build(repo: Path) -> dict:
     """The planner's task posted in PLANNING, the build started, the builder claims it."""
     flow = _flow()
     task_id = _post_task(["src/app.py"])
-    assert _start_build(repo, flow) == ["pathly/"]
+    assert _start_build(repo, flow) == ["tower/"]
     _claim(task_id)
     return flow
 

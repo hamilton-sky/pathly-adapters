@@ -14,7 +14,7 @@ interface CommitBoardResult {
 }
 
 // Force-add + commit a SINGLE board mirror file, past the .gitignore rule that ignores
-// pathly/**/BOARD.json — the opt-in "ship a finished board with the repo" action. It
+// tower/**/BOARD.json — the opt-in "ship a finished board with the repo" action. It
 // commits LOCALLY only (never pushes — the human pushes on their own review cadence) and
 // only that one path (a partial commit, so the user's other staged changes are untouched).
 // Best-effort: returns a structured result for a toast, never throws.
@@ -30,8 +30,8 @@ export function registerGitHandlers(): void {
       try {
         const root = String(projectPath || '')
         const rel = String(boardRelPath || '').replace(/\\/g, '/')
-        // Pathspec guard: exactly a BOARD.json under pathly/, no traversal.
-        if (!root || rel.includes('..') || !/^pathly\/[^\0]+\/BOARD\.json$/.test(rel)) {
+        // Pathspec guard: exactly a BOARD.json under tower/, no traversal.
+        if (!root || rel.includes('..') || !/^tower\/[^\0]+\/BOARD\.json$/.test(rel)) {
           return { ok: false, committed: false, error: 'invalid board path' }
         }
         if (!existsSync(`${root}/${rel}`)) {

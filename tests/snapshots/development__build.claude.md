@@ -1,6 +1,6 @@
 # build
 
-This is the canonical, tool-agnostic Pathly behavior for the build workflow.
+This is the canonical, tool-agnostic Sky Tower behavior for the build workflow.
 Adapter skills should load and follow this prompt instead of duplicating workflow logic.
 
 > Shared protocols — **Scout choreography**, **Completion report**, **Sub-agent spawning
@@ -9,7 +9,7 @@ Adapter skills should load and follow this prompt instead of duplicating workflo
 
 ## Workflow Surface
 
-This core prompt uses host-neutral Pathly route names. Adapters are responsible
+This core prompt uses host-neutral Sky Tower route names. Adapters are responsible
 for rendering those routes in their host-native form.
 
 Parse `$ARGUMENTS`: the first word is the **plan folder name** (FEATURE), and if a second word "auto" **or "fast"** is present, that signals non-interactive auto-flow mode. For example, `refactor-main auto` or `refactor-main fast` → plan = `refactor-main`, auto mode = true.
@@ -18,12 +18,12 @@ Parse `$ARGUMENTS`: the first word is the **plan folder name** (FEATURE), and if
 
 If the first word of `$ARGUMENTS` is a non-keyword word, use it as `FEATURE`.
 Otherwise auto-detect:
-1. Read `pathly/features/*/STATE.json` files, sorted by modification time (newest first).
+1. Read `tower/features/*/STATE.json` files, sorted by modification time (newest first).
    Use the most recent feature whose state is not `IDLE` or `DONE`.
-2. If none found, use the most recently modified `pathly/features/*/` folder (excluding `.archive/`).
+2. If none found, use the most recently modified `tower/features/*/` folder (excluding `.archive/`).
 3. If multiple candidates exist: list them numbered and ask "Which feature? [1/2/…]"
-4. If no `pathly/features/` folder exists or is empty: stop →
-   `No active feature found. Start with /pathly go to describe what you want to build.`
+4. If no `tower/features/` folder exists or is empty: stop →
+   `No active feature found. Start with /tower go to describe what you want to build.`
 
 ## Step 1: Pre-flight check
 
@@ -87,7 +87,7 @@ phase: implement
 
 ## Step 2: Locate the plan folder
 
-Find the plan folder at `pathly/features/$PLAN/`. If it doesn't exist, list all `pathly/features/*/` folders and ask which one the user meant.
+Find the plan folder at `tower/features/$PLAN/`. If it doesn't exist, list all `tower/features/*/` folders and ask which one the user meant.
 
 ## Step 3: Determine the work source
 
@@ -95,13 +95,13 @@ The **board task DAG is the authoritative work list.** Query it:
 ```
 GET http://127.0.0.1:8765/comms/tasks?feature=$PLAN&scope=$PLAN&ready=true
 ```
-Send `-H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"` on this and every other board call in this skill.
+Send `-H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"` on this and every other board call in this skill.
 
 - **Board reachable with ready tasks →** drain the DAG (Step 4.6). Each task's `text` is a
   self-contained builder prompt (what to build · Files · Done when); its `artifact_path` points
   at plan context.
 - **Board unreachable or no DAG (older plans / offline) →** fall back to
-  `pathly/features/$PLAN/IMPLEMENTATION_PLAN.md`. Build the next `## Phase N` whose `Done when:`
+  `tower/features/$PLAN/IMPLEMENTATION_PLAN.md`. Build the next `## Phase N` whose `Done when:`
   is not yet satisfied in the repo (use the live repo state to find the next unbuilt phase). There
   is no per-conversation plan file — the plan's `## Phase N` sections are the work list.
 
@@ -174,7 +174,7 @@ After successful verification, report:
 - Verification: passed
 ```
 
-Do NOT commit — the orchestrator (`/pathly team`) commits after the reviewer passes. Board task status is closed by the Step 4.6 drain loop or by the orchestrator; there is no per-conversation progress file to update.
+Do NOT commit — the orchestrator (`/tower team`) commits after the reviewer passes. Board task status is closed by the Step 4.6 drain loop or by the orchestrator; there is no per-conversation progress file to update.
 
 ## Emitting progress notes
 
@@ -193,21 +193,21 @@ Call this at:
 - After tests pass
 - Before starting a large multi-file refactor
 
-If `PATHLY_PROJECT_ROOT` is set in the environment, omit `project_root` from the body — the server reads it from the env var. If the endpoint is unreachable or returns non-200, log a one-line warning and continue. Never abort work because a progress note failed.
+If `SKY_TOWER_PROJECT_ROOT` is set in the environment, omit `project_root` from the body — the server reads it from the env var. If the endpoint is unreachable or returns non-200, log a one-line warning and continue. Never abort work because a progress note failed.
 
 ## Exit contract
 
 After successful verification, report completion to the FSM:
 
 ```bash
-pathly-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
+tower-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
 ```
 
 The FSM computes the next state (REVIEWING) from transition_rules and writes `STATE.json` automatically.
 
 Then run the Completion report with `agent: builder`, `result: DONE`, using `BUILD_START` from Step 4.5.
 
-**Auto-chain (fast/auto mode only):** If auto-flow mode is active and verification passed, after `log-agent-done` completes invoke the `review` skill with `<feature> <N>` (e.g. `pathly-observability 2`). If verification failed, do NOT chain — stop and report.
+**Auto-chain (fast/auto mode only):** If auto-flow mode is active and verification passed, after `log-agent-done` completes invoke the `review` skill with `<feature> <N>` (e.g. `tower-observability 2`). If verification failed, do NOT chain — stop and report.
 
 In non-auto mode: do not invoke any other skill. The orchestrator reads the FSM state (via DB) and decides what comes next.
 
@@ -225,7 +225,7 @@ pipeline event. When you encounter one (or an inline `Run:` bash block replacing
 Run:
 ```bash
 # On PHASE_START:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -233,7 +233,7 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 
 # On PHASE_DONE:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -241,14 +241,14 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 ```
 
-- `<feature>` — the feature slug (folder name under `pathly/features/`)
+- `<feature>` — the feature slug (folder name under `tower/features/`)
 - `<agent>` — the current agent role (`builder`, `reviewer`, `tester`, `designer`, etc.)
 - `<phase>` — one of `analyze`, `scout`, `implement`, `review`, `test`, `plan`, `design`, `storm`
 
 **Server availability — start-if-needed (same contract as log-agent-done):**
 
-If `pathly-fsm-call` fails or the server is not reachable:
-1. Start the server in the background: `pathly-fsm-http`
+If `tower-fsm-call` fails or the server is not reachable:
+1. Start the server in the background: `tower-fsm-http`
 2. Wait 2 seconds, then retry the `record-phase` call once.
 3. If the retry also fails: skip silently and continue — phase logging must never block execution.
 
@@ -302,10 +302,10 @@ Keep the report shorter than the diff. Every paragraph defending a simplificatio
 complexity smuggled back in as prose — the exception is explanation the task explicitly
 asked for (a walkthrough, per-phase notes), which is the deliverable, not debt.
 
-## Code intelligence (ask Pathly's code graph before Grep)
+## Code intelligence (ask Sky Tower's code graph before Grep)
 
 When you need to understand code **structure** — where a symbol is defined, who calls it, or the
-blast radius of a change — ask Pathly's code-knowledge graph first. It is precise and fast, and each
+blast radius of a change — ask Sky Tower's code-knowledge graph first. It is precise and fast, and each
 query is logged to the board as shared context for other agents.
 
 **Reach it whichever way your tools allow — check your own tool list, don't assume:**
@@ -372,7 +372,7 @@ process to exit. So this is the **last thing you do**, with NOTHING after it:
   the remaining steps, so the DAG you were supposed to seed never gets posted.
 - The skill supplies only the *content* (role, result, conversation, summary, the `*_START` time);
   this fragment owns *when* (last) and *how* (below).
-- Never print environment variables or tokens (`PATHLY_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
+- Never print environment variables or tokens (`SKY_TOWER_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
 
 ## Set `outcome` — success or failed (REQUIRED)
 
@@ -403,7 +403,7 @@ supervisor reads it as the authoritative result.
 ## Estimate cost
 
 3. Compute a **fallback** `cost_usd` from `total_tokens` and `model` (80/20 input/output split).
-   This is ONLY a fallback: Pathly's spawn gate overrides it with the CLI's real cost when the run
+   This is ONLY a fallback: Sky Tower's spawn gate overrides it with the CLI's real cost when the run
    reports one (claude's `total_cost_usd`) or prices codex/agy centrally from tokens (`db/pricing.py`).
    **Never invent a cost for a non-claude model** — leave `other/unknown` at `0.0` and let the gate
    price it. Current rates:
@@ -462,9 +462,9 @@ try:
         'payload': event,
     }).encode('utf-8')
     headers = {'Content-Type': 'application/json'}
-    if os.environ.get('PATHLY_RUN_TOKEN'):
+    if os.environ.get('SKY_TOWER_RUN_TOKEN'):
         # This run's token: a consult's event is accepted only with its own (never printed).
-        headers['X-Pathly-Run-Token'] = os.environ['PATHLY_RUN_TOKEN']
+        headers['X-Tower-Run-Token'] = os.environ['SKY_TOWER_RUN_TOKEN']
     req = urllib.request.Request(
         'http://127.0.0.1:8765/runner/event',
         data=body,
@@ -481,7 +481,7 @@ except Exception:
 # Fallback: write via eventlog (DB-primary; EVENTS.jsonl is a DB->disk export now, not an agent write)
 if not _written:
     try:
-        from pathly_orchestrator.eventlog import append_event as _ae
+        from sky_tower_orchestrator.eventlog import append_event as _ae
         _ae('<feature_path>', event)
         print('AGENT_DONE written to DB (fallback)')
     except Exception as _exc:
@@ -496,7 +496,7 @@ if not _written:
 5. POST to the activity log — non-blocking; skip silently if server is unavailable:
 
 ```bash
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "AGENT_ROLE" \
   --feature "<feature>" \
   --summary "SUMMARY_SENTENCE" \
@@ -560,7 +560,7 @@ record it immediately — non-blocking, skip if server unavailable:
 ```bash
 # For each scout that returned — replace placeholders with actual values from <usage> block
 # model is claude-haiku-4-5-20251001 for scout/quick agents
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "scout" \
   --feature "<feature>" \
   --summary "<question truncated to 80 chars>" \
@@ -613,10 +613,10 @@ they are already hydrated.
 
 ```bash
 # List what's available on your board (already permission-scoped to you)
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts?board=feature&scope=<feature>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts?board=feature&scope=<feature>"
 
 # Read one section (omit &anchor for the whole file)
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts/section?scope=<feature>&artifact=<path>&anchor=<anchor>&trail=<task_id>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts/section?scope=<feature>&artifact=<path>&anchor=<anchor>&trail=<task_id>"
 ```
 
 Read the returned `text` field — it is the authoritative section, not the `summary`.
@@ -662,7 +662,7 @@ Do **not** search:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/search \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "<what you actually want to know, in plain words>",

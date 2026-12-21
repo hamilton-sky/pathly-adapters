@@ -87,7 +87,7 @@ def test_a_project_board_post_to_its_own_scope_passes(
     any other it is a different board, which the gate refuses as not the chief's own).
     """
     monkeypatch.setattr(
-        "pathly_orchestrator.scope_names.host_is_windows",
+        "sky_tower_orchestrator.scope_names.host_is_windows",
         lambda: windows,
         raising=False,
     )

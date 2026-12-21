@@ -60,7 +60,7 @@ function roleColor(role: string): string {
 // ── Summary strip ─────────────────────────────────────────────────────────────
 
 function SummaryStrip({ spans }: TracesTabProps): JSX.Element {
-  const totalCost = spans.reduce((s, sp) => s + Number(attr(sp, 'pathly.cost_usd', 0)), 0)
+  const totalCost = spans.reduce((s, sp) => s + Number(attr(sp, 'tower.cost_usd', 0)), 0)
   const adapters: Record<string, number> = {}
   for (const sp of spans) {
     const model = String(attr(sp, 'gen_ai.request.model', ''))
@@ -101,8 +101,8 @@ function SpanRow({ span, index, maxDuration }: SpanRowProps): JSX.Element {
   const model  = String(attr(span, 'gen_ai.request.model', '—'))
   const tokIn  = Number(attr(span, 'gen_ai.usage.input_tokens', 0))
   const tokOut = Number(attr(span, 'gen_ai.usage.output_tokens', 0))
-  const cost   = Number(attr(span, 'pathly.cost_usd', 0))
-  const result = String(attr(span, 'pathly.result', ''))
+  const cost   = Number(attr(span, 'tower.cost_usd', 0))
+  const result = String(attr(span, 'tower.result', ''))
   const dur    = parseDurationMs(span)
   const pct    = maxDuration > 0 ? (dur / maxDuration) * 100 : 0
 

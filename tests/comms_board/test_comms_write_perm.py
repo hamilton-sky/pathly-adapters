@@ -24,14 +24,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -68,7 +68,9 @@ def _post_msg(
 
 def test_comms_write_perm_check_feature_always_allowed():
     """_check_write_permission returns True for any role on 'feature' board."""
-    from pathly_orchestrator.http_server.blueprints.comms import _check_write_permission
+    from sky_tower_orchestrator.http_server.blueprints.comms import (
+        _check_write_permission,
+    )
 
     for role in ("builder", "tester", "reviewer", "human", "director", "unknown_role"):
         assert (
@@ -78,7 +80,7 @@ def test_comms_write_perm_check_feature_always_allowed():
 
 def test_comms_write_perm_check_project_writers_allowed():
     """_check_write_permission returns True for _PROJECT_WRITERS on 'project' board."""
-    from pathly_orchestrator.http_server.blueprints.comms import (
+    from sky_tower_orchestrator.http_server.blueprints.comms import (
         _PROJECT_WRITERS,
         _check_write_permission,
     )
@@ -91,14 +93,16 @@ def test_comms_write_perm_check_project_writers_allowed():
 
 def test_comms_write_perm_check_builder_allowed_on_project():
     """_check_write_permission returns True for 'builder' on 'project' board (d5159971)."""
-    from pathly_orchestrator.http_server.blueprints.comms import _check_write_permission
+    from sky_tower_orchestrator.http_server.blueprints.comms import (
+        _check_write_permission,
+    )
 
     assert _check_write_permission("builder", "project") is True
 
 
 def test_comms_write_perm_check_global_writers_allowed():
     """_check_write_permission returns True for _GLOBAL_WRITERS on 'global' board."""
-    from pathly_orchestrator.http_server.blueprints.comms import (
+    from sky_tower_orchestrator.http_server.blueprints.comms import (
         _GLOBAL_WRITERS,
         _check_write_permission,
     )
@@ -111,14 +115,18 @@ def test_comms_write_perm_check_global_writers_allowed():
 
 def test_comms_write_perm_check_builder_blocked_on_global():
     """_check_write_permission returns False for 'builder' on 'global' board."""
-    from pathly_orchestrator.http_server.blueprints.comms import _check_write_permission
+    from sky_tower_orchestrator.http_server.blueprints.comms import (
+        _check_write_permission,
+    )
 
     assert _check_write_permission("builder", "global") is False
 
 
 def test_comms_write_perm_check_tester_blocked_on_global():
     """_check_write_permission returns False for 'tester' on 'global' board."""
-    from pathly_orchestrator.http_server.blueprints.comms import _check_write_permission
+    from sky_tower_orchestrator.http_server.blueprints.comms import (
+        _check_write_permission,
+    )
 
     assert _check_write_permission("tester", "global") is False
 
@@ -213,7 +221,7 @@ def test_comms_write_perm_builder_global_403_body(client):
 
 def test_comms_write_perm_builder_global_403_allowed_roles_are_global_writers(client):
     """For global board rejection, allowed_roles lists _GLOBAL_WRITERS sorted."""
-    from pathly_orchestrator.http_server.blueprints.comms import _GLOBAL_WRITERS
+    from sky_tower_orchestrator.http_server.blueprints.comms import _GLOBAL_WRITERS
 
     r = _post_msg(client, "builder", "global", scope="global")
     assert r.status_code == 403
@@ -231,7 +239,7 @@ def test_comms_write_perm_builder_project_returns_200(client):
 
 def test_comms_write_perm_project_403_allowed_roles_are_project_writers(client):
     """For project board rejection, allowed_roles lists _PROJECT_WRITERS sorted."""
-    from pathly_orchestrator.http_server.blueprints.comms import _PROJECT_WRITERS
+    from sky_tower_orchestrator.http_server.blueprints.comms import _PROJECT_WRITERS
 
     # web-researcher is not a project writer, so it is rejected on 'project'.
     r = _post_msg(client, "web-researcher", "project", scope="myproject")
@@ -288,7 +296,7 @@ def test_comms_write_perm_permissions_route_feature_unrestricted(client):
 
 def test_comms_write_perm_permissions_route_global_writers(client):
     """GET /comms/permissions global board lists only director and human."""
-    from pathly_orchestrator.http_server.blueprints.comms import _GLOBAL_WRITERS
+    from sky_tower_orchestrator.http_server.blueprints.comms import _GLOBAL_WRITERS
 
     r = client.get("/comms/permissions")
     body = json.loads(r.data)
@@ -310,8 +318,8 @@ def test_comms_write_perm_permissions_route_with_project_root(client):
 
 def test_comms_write_perm_get_defaults():
     """get_write_permissions returns the default table when no overrides stored."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import get_write_permissions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import get_write_permissions
 
     conn = get_db()
     perms = get_write_permissions(conn, "C:/myproject")
@@ -323,8 +331,8 @@ def test_comms_write_perm_get_defaults():
 
 def test_comms_write_perm_set_and_get_overrides():
     """set_write_permissions persists overrides; get_write_permissions returns them merged."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import (
         get_write_permissions,
         set_write_permissions,
     )
@@ -341,8 +349,8 @@ def test_comms_write_perm_set_and_get_overrides():
 
 def test_comms_write_perm_overrides_do_not_affect_other_projects():
     """Overrides stored for one project_root do not affect another."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import (
         get_write_permissions,
         set_write_permissions,
     )
@@ -363,7 +371,7 @@ def test_comms_write_perm_overrides_do_not_affect_other_projects():
 
 def test_comms_write_perm_project_writers_constant():
     """_PROJECT_WRITERS frozenset contains the expected roles."""
-    from pathly_orchestrator.http_server.blueprints.comms import _PROJECT_WRITERS
+    from sky_tower_orchestrator.http_server.blueprints.comms import _PROJECT_WRITERS
 
     expected = {
         "builder",
@@ -384,7 +392,7 @@ def test_comms_write_perm_project_writers_constant():
 
 def test_comms_write_perm_global_writers_constant():
     """_GLOBAL_WRITERS frozenset contains director, human, and the human-initiated evaluator."""
-    from pathly_orchestrator.http_server.blueprints.comms import _GLOBAL_WRITERS
+    from sky_tower_orchestrator.http_server.blueprints.comms import _GLOBAL_WRITERS
 
     assert _GLOBAL_WRITERS == frozenset({"director", "evaluator", "human"})
 
@@ -397,8 +405,8 @@ def test_comms_write_perm_global_writers_constant():
 def test_comms_write_perm_override_grants_builder_project_access(client):
     """B1 fix: a project-level override that grants 'builder' project access is
     enforced by comms_post(), not just stored in app_settings."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_write_permissions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_write_permissions
 
     project_root = "C:/override-test-project"
     conn = get_db()
@@ -430,8 +438,8 @@ def test_comms_write_perm_override_grants_builder_project_access(client):
 
 def test_comms_write_perm_override_blocks_previously_allowed_role(client):
     """B1 fix: a restrictive project-level override that removes a role is also enforced."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_write_permissions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_write_permissions
 
     project_root = "C:/restrictive-test-project"
     conn = get_db()

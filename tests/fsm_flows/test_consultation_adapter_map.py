@@ -12,12 +12,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pathly_data
+import sky_tower_data
 import yaml
 
-from pathly_orchestrator.fsm.state import validate_flow_dict
+from sky_tower_orchestrator.fsm.state import validate_flow_dict
 
-_FLOWS_DIR = Path(pathly_data.__file__).parent / "core" / "flows"
+_FLOWS_DIR = Path(sky_tower_data.__file__).parent / "core" / "flows"
 
 _CONSULTATION_SHAPED = [
     "consultation.flow.yaml",

@@ -1,4 +1,4 @@
-"""Unit tests for pathly_orchestrator.fsm functions."""
+"""Unit tests for sky_tower_orchestrator.fsm functions."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 import yaml
 
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.fsm import (
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.fsm import (
     append_event,
     evaluate_transition_rules,
     recover_state,
@@ -22,7 +22,7 @@ from pathly_orchestrator.fsm import (
 
 
 def _load_team_flow() -> dict:
-    text = files("pathly_data").joinpath("core/flows/team.flow.yaml").read_text()
+    text = files("sky_tower_data").joinpath("core/flows/team.flow.yaml").read_text()
     return yaml.safe_load(text)
 
 
@@ -320,7 +320,7 @@ def _make_commit_flow() -> dict:
     # auto_commit is opt-in now (default OFF). The flow/action enables it explicitly to
     # exercise the commit path; the gated-off default is covered by its own test below.
     return {
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "transition_actions": {
             "BUILDING->REVIEWING": [
                 {
@@ -335,13 +335,13 @@ def _make_commit_flow() -> dict:
 
 def _make_archive_flow() -> dict:
     return {
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "transition_actions": {"RETRO->DONE": [{"skill": "archive-artifacts"}]},
     }
 
 
 def test_run_transition_actions_git_commit(tmp_path):
-    storage_path = tmp_path / "pathly" / "plans" / "my-topic"
+    storage_path = tmp_path / "tower" / "plans" / "my-topic"
     storage_path.mkdir(parents=True)
     flow = _make_commit_flow()
 
@@ -372,7 +372,7 @@ def test_run_transition_actions_git_commit(tmp_path):
 
 
 def test_run_transition_actions_git_nothing_to_commit(tmp_path):
-    storage_path = tmp_path / "pathly" / "plans" / "my-topic"
+    storage_path = tmp_path / "tower" / "plans" / "my-topic"
     storage_path.mkdir(parents=True)
     flow = _make_commit_flow()
 
@@ -397,10 +397,10 @@ def test_run_transition_actions_git_nothing_to_commit(tmp_path):
 def test_run_transition_actions_commit_gated_off_by_default(tmp_path):
     """Without an explicit opt-in (action auto_commit / app-setting), the commit action
     is gated OFF — no `git commit` runs, so changes stay in the working tree."""
-    storage_path = tmp_path / "pathly" / "plans" / "my-topic"
+    storage_path = tmp_path / "tower" / "plans" / "my-topic"
     storage_path.mkdir(parents=True)
     flow = {
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "transition_actions": {
             "BUILDING->REVIEWING": [
                 {"skill": "commit", "message": "feat: complete building stage"}
@@ -419,7 +419,7 @@ def test_run_transition_actions_commit_gated_off_by_default(tmp_path):
 
 
 def test_run_transition_actions_archive_artifacts(tmp_path):
-    storage_path = tmp_path / "pathly" / "plans" / "my-topic"
+    storage_path = tmp_path / "tower" / "plans" / "my-topic"
     storage_path.mkdir(parents=True)
     feedback_dir = storage_path / "feedback"
     feedback_dir.mkdir()
@@ -430,14 +430,14 @@ def test_run_transition_actions_archive_artifacts(tmp_path):
     run_transition_actions(flow, "RETRO", "DONE", storage_path, "my-topic", 1)
 
     artifacts_dir = (
-        tmp_path / "pathly" / "pipeline-walkthrough" / "my-topic" / "artifacts"
+        tmp_path / "tower" / "pipeline-walkthrough" / "my-topic" / "artifacts"
     )
     assert (artifacts_dir / "REVIEW_FAILURES_conv1_attempt1.md").exists()
     assert (artifacts_dir / "TEST_FAILURES_conv1_attempt1.md").exists()
 
 
 def test_run_transition_actions_archive_attempt_counter(tmp_path):
-    storage_path = tmp_path / "pathly" / "plans" / "my-topic"
+    storage_path = tmp_path / "tower" / "plans" / "my-topic"
     storage_path.mkdir(parents=True)
     feedback_dir = storage_path / "feedback"
     feedback_dir.mkdir()
@@ -448,24 +448,24 @@ def test_run_transition_actions_archive_attempt_counter(tmp_path):
     run_transition_actions(flow, "RETRO", "DONE", storage_path, "my-topic", 1)
 
     artifacts_dir = (
-        tmp_path / "pathly" / "pipeline-walkthrough" / "my-topic" / "artifacts"
+        tmp_path / "tower" / "pipeline-walkthrough" / "my-topic" / "artifacts"
     )
     assert (artifacts_dir / "REVIEW_FAILURES_conv1_attempt1.md").exists()
     assert (artifacts_dir / "REVIEW_FAILURES_conv1_attempt2.md").exists()
 
 
 def test_run_transition_actions_no_match(tmp_path):
-    storage_path = tmp_path / "pathly" / "plans" / "my-topic"
+    storage_path = tmp_path / "tower" / "plans" / "my-topic"
     storage_path.mkdir(parents=True)
     flow = _make_commit_flow()
     run_transition_actions(flow, "STORMING", "PLANNING", storage_path, "my-topic", 1)
 
 
 def test_run_transition_actions_wildcard(tmp_path):
-    storage_path = tmp_path / "pathly" / "plans" / "my-topic"
+    storage_path = tmp_path / "tower" / "plans" / "my-topic"
     storage_path.mkdir(parents=True)
     flow = {
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "transition_actions": {
             "->REVIEWING": [{"skill": "commit", "message": "chore: to reviewing"}]
         },
@@ -522,7 +522,7 @@ def test_write_state_creates_dir(tmp_path):
 def test_append_event_creates_file(tmp_path):
     append_event(tmp_path, {"type": "A"})
     append_event(tmp_path, {"type": "B"})
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     conn = _db.get_db()
     project_root = str(tmp_path.parent.parent.parent)
@@ -534,7 +534,7 @@ def test_append_event_creates_file(tmp_path):
 
 def test_append_event_ts_injected(tmp_path):
     append_event(tmp_path, {"type": "TEST"})
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     conn = _db.get_db()
     project_root = str(tmp_path.parent.parent.parent)
@@ -547,7 +547,7 @@ def test_append_event_preserves_other_fields(tmp_path):
     append_event(
         tmp_path, {"type": "STATE_TRANSITION", "from": "BUILDING", "to": "REVIEWING"}
     )
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     conn = _db.get_db()
     project_root = str(tmp_path.parent.parent.parent)

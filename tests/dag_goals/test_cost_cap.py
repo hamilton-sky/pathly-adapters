@@ -15,7 +15,7 @@ import time
 
 import pytest
 
-from pathly_orchestrator.supervisor.cost_cap import (
+from sky_tower_orchestrator.supervisor.cost_cap import (
     CostCapTracker,
     init_cost_tracker,
     resolve_goal_max_cost_usd,
@@ -24,14 +24,14 @@ from pathly_orchestrator.supervisor.cost_cap import (
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 def _set_cap(value) -> None:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), "goal.max_cost_usd", "" if value is None else str(value))
 
@@ -55,7 +55,7 @@ def test_invalid_or_non_positive_values_resolve_to_no_cap(bad):
 
 
 def test_a_broken_db_fails_open_to_no_cap(monkeypatch):
-    import pathly_orchestrator.db.connection as conn_mod
+    import sky_tower_orchestrator.db.connection as conn_mod
 
     monkeypatch.setattr(
         conn_mod, "get_db", lambda: (_ for _ in ()).throw(RuntimeError("db down"))
@@ -117,7 +117,7 @@ def test_wrap_passes_through_the_outcome_unchanged():
 def test_wrap_resolves_the_real_default_spawn_when_none_is_given(monkeypatch):
     """scheduler.py's OWN default is `_run_stage_via_terminal` when spawn_fn is None —
     a wrapped None must resolve the SAME default, not silently no-op."""
-    import pathly_orchestrator.supervisor as _sup
+    import sky_tower_orchestrator.supervisor as _sup
 
     monkeypatch.setattr(
         _sup, "_run_stage_via_terminal", lambda *a, **k: {"cost_usd": 3.0}
@@ -171,7 +171,7 @@ def test_init_cost_tracker_reads_the_live_setting():
 
 
 def _make_task(conn, scope: str, text: str, lane: str = "default") -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn, board="feature", scope=scope, from_agent="builder", type="task", text=text
@@ -203,9 +203,9 @@ def test_cap_stops_scheduling_further_tasks_via_the_real_scheduler():
     """Three independent-lane tasks, each costing more than half the cap: the SAME
     wiring _run_loop uses (wrap spawn_fn + fold into abort_check) must let at most the
     first one or two run, never all three, against the REAL scheduler frontier loop."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.isolation import SerialIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     conn = get_db()
     scope = "cost-cap-scope"
@@ -239,9 +239,9 @@ def test_no_cap_configured_lets_the_dag_run_to_completion():
     """Fail-open: with no abort_check tied to a cap, three tasks all complete —
     confirms the integration test above is actually exercising the cap, not some
     unrelated scheduler limit."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.isolation import SerialIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     conn = get_db()
     scope = "cost-cap-scope-uncapped"

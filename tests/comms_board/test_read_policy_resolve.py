@@ -6,9 +6,12 @@ import json
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.runner.read_policy import BUILTIN_DEFAULTS, resolve_read_policy
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.runner.read_policy import (
+    BUILTIN_DEFAULTS,
+    resolve_read_policy,
+)
 
 ROOT = "C:/proj"
 FEATURE = "demo"

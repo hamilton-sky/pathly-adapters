@@ -35,9 +35,9 @@ from chief_session_guard import (
 )
 
 FRAGMENT_PATH = (
-    SRC / "pathly_data" / "core" / "skills" / "fragments" / "chief-connect.md"
+    SRC / "sky_tower_data" / "core" / "skills" / "fragments" / "chief-connect.md"
 )
-TOKEN_HEADER = "X-Pathly-Run-Token"
+TOKEN_HEADER = "X-Tower-Run-Token"
 WAIT = 15.0
 
 
@@ -84,14 +84,14 @@ class SpawnHost:
     # -- lifecycle --------------------------------------------------------------------
 
     def start(self) -> None:
-        from pathly_orchestrator.http_server import sse
+        from sky_tower_orchestrator.http_server import sse
 
         with sse._spawn_lock:
             sse._spawn_clients.append(self.inbox)
         self._thread.start()
 
     def stop(self) -> None:
-        from pathly_orchestrator.http_server import sse
+        from sky_tower_orchestrator.http_server import sse
 
         for run_id in list(self.workers):
             self.finish(run_id)
@@ -122,9 +122,9 @@ class SpawnHost:
                 self.errors.append(exc)
 
     def _handle(self, payload: dict) -> None:
-        from pathly_orchestrator.db.connection import get_db
-        from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
-        from pathly_orchestrator.supervisor.registry import get_run
+        from sky_tower_orchestrator.db.connection import get_db
+        from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
+        from sky_tower_orchestrator.supervisor.registry import get_run
 
         kind, run_id = payload.get("type"), payload.get("run_id")
         if kind == "TERMINAL_KILL":
@@ -149,7 +149,7 @@ class SpawnHost:
 
     def finish(self, run_id: str) -> None:
         """Report the worker's process exited 0 (no-op once the run has settled)."""
-        from pathly_orchestrator.supervisor.registry import get_run
+        from sky_tower_orchestrator.supervisor.registry import get_run
 
         run = get_run(run_id)
         if run is not None:
@@ -185,7 +185,7 @@ def spawn_host() -> Iterator[SpawnHost]:
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -197,7 +197,7 @@ def project(tmp_path: Path) -> Path:
     """A project with one feature, ``demo`` (a feature row is a project's own only when its
     folder exists there)."""
     root = tmp_path / "proj"
-    (root / "pathly" / "features" / "demo").mkdir(parents=True)
+    (root / "tower" / "features" / "demo").mkdir(parents=True)
     return root
 
 
@@ -211,7 +211,7 @@ def other_project(tmp_path: Path) -> Path:
 @pytest.fixture(autouse=True)
 def _no_embedding_model(monkeypatch: pytest.MonkeyPatch):
     """No embedding model: a prompt's board context falls back to recency."""
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(emb, "embed", lambda *a, **k: None)
 
@@ -245,8 +245,8 @@ def open_chief(client, host: SpawnHost, root: Path, preset: str, **extra) -> Chi
 
 
 def session_row(run_id: str) -> dict:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.chief import get_session
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.chief import get_session
 
     found = get_session(get_db(), run_id)
     assert found is not None
@@ -297,7 +297,7 @@ def later() -> None:
 
 
 def db():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
@@ -310,7 +310,7 @@ def serving() -> Iterator[int]:
     """The app on a free port, for a process that cannot use the test client."""
     from werkzeug.serving import make_server
 
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     httpd = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(

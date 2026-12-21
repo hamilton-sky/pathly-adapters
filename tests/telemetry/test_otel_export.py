@@ -1,7 +1,7 @@
 import http.client
 import urllib.error
 from unittest import mock
-from pathly_orchestrator.otel_export import (
+from sky_tower_orchestrator.otel_export import (
     _build_span_payload,
     _do_export,
     export_span_async,
@@ -26,7 +26,7 @@ MINIMAL_EVENT = {
 
 
 def test_no_op_when_env_unset(monkeypatch):
-    monkeypatch.delenv("PATHLY_OTEL_ENDPOINT", raising=False)
+    monkeypatch.delenv("SKY_TOWER_OTEL_ENDPOINT", raising=False)
     with mock.patch("threading.Thread") as mock_thread:
         export_span_async(MINIMAL_EVENT)
     assert mock_thread.call_count == 0
@@ -41,7 +41,7 @@ def test_span_payload_structure():
     assert span["spanId"] == "b" * 16
     attr_keys = {a["key"] for a in span["attributes"]}
     assert "gen_ai.agent.name" in attr_keys
-    assert "pathly.cost_usd" in attr_keys
+    assert "tower.cost_usd" in attr_keys
 
 
 def test_span_status_ok():
@@ -110,12 +110,12 @@ def test_log_posted_when_summary_present(monkeypatch):
 
 
 def test_record_activity_unaffected_by_export_failure(monkeypatch, tmp_path):
-    monkeypatch.setenv("PATHLY_OTEL_ENDPOINT", "http://127.0.0.1:1")
-    monkeypatch.setenv("PATHLY_PROJECT_ROOT", str(tmp_path))
-    from pathly_orchestrator.http_server import app
+    monkeypatch.setenv("SKY_TOWER_OTEL_ENDPOINT", "http://127.0.0.1:1")
+    monkeypatch.setenv("SKY_TOWER_PROJECT_ROOT", str(tmp_path))
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
-    feature_dir = tmp_path / "pathly" / "plans" / "test"
+    feature_dir = tmp_path / "tower" / "plans" / "test"
     feature_dir.mkdir(parents=True)
     with app.test_client() as c:
         r = c.post(

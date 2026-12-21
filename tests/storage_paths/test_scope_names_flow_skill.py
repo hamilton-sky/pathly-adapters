@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.scope_names import (
+from sky_tower_orchestrator.scope_names import (
     is_flow_name,
     is_skill_name,
     resolves_inside,

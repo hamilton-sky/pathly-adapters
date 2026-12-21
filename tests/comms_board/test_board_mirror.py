@@ -12,20 +12,20 @@ import json
 import os
 from pathlib import Path
 
-from pathly_orchestrator.board_mirror import (
+from sky_tower_orchestrator.board_mirror import (
     backfill_board_mirrors,
     board_mirror_path,
     export_project_boards,
     serialize_board,
     write_board_mirror,
 )
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_artifacts import insert_artifact
-from pathly_orchestrator.db.queries.comms_messages import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_artifacts import insert_artifact
+from sky_tower_orchestrator.db.queries.comms_messages import (
     post_message,
     soft_delete_message,
 )
-from pathly_orchestrator.db.queries.run_history import upsert_run
+from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
 # ── board_mirror_path ──────────────────────────────────────────────────────────────
 
@@ -34,14 +34,16 @@ def test_board_mirror_path_global_ignores_project_root(tmp_path):
     with_root = board_mirror_path("global", "global", str(tmp_path / "somewhere"))
     without_root = board_mirror_path("global", "global", None)
     assert (
-        with_root == without_root == Path.home() / ".pathly" / "global" / "BOARD.json"
+        with_root
+        == without_root
+        == Path.home() / ".sky-tower" / "global" / "BOARD.json"
     )
 
 
 def test_board_mirror_path_project(tmp_path):
     root = str(tmp_path / "proj")
     p = board_mirror_path("project", "ignored-for-project", root)
-    assert p == Path(root) / "pathly" / "project" / "BOARD.json"
+    assert p == Path(root) / "tower" / "project" / "BOARD.json"
 
 
 def test_board_mirror_path_project_none_without_root():
@@ -51,7 +53,7 @@ def test_board_mirror_path_project_none_without_root():
 def test_board_mirror_path_feature(tmp_path):
     root = str(tmp_path / "proj")
     p = board_mirror_path("feature", "my-feature", root)
-    assert p == Path(root) / "pathly" / "features" / "my-feature" / "BOARD.json"
+    assert p == Path(root) / "tower" / "features" / "my-feature" / "BOARD.json"
 
 
 def test_board_mirror_path_feature_none_without_root():
@@ -144,13 +146,13 @@ def test_serialize_board_includes_linked_artifacts():
     insert_artifact(
         conn,
         message_id=mid,
-        path="pathly/features/s4/NOTES.md",
+        path="tower/features/s4/NOTES.md",
         type="md",
         title="Notes",
     )
     data = serialize_board(conn, "feature", "s4")
     assert len(data["artifacts"]) == 1
-    assert data["artifacts"][0]["path"] == "pathly/features/s4/NOTES.md"
+    assert data["artifacts"][0]["path"] == "tower/features/s4/NOTES.md"
     assert data["artifacts"][0]["message_id"] == mid
 
 
@@ -172,7 +174,7 @@ def test_write_board_mirror_writes_valid_json(tmp_path):
     ok = write_board_mirror(conn, "feature", "featx", root)
     assert ok is True
 
-    path = Path(root) / "pathly" / "features" / "featx" / "BOARD.json"
+    path = Path(root) / "tower" / "features" / "featx" / "BOARD.json"
     assert path.exists()
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["board"] == "feature"
@@ -189,7 +191,7 @@ def test_write_board_mirror_empty_snapshot_for_no_rows(tmp_path):
     ok = write_board_mirror(conn, "feature", "emptyfeat", root)
     assert ok is True
 
-    path = Path(root) / "pathly" / "features" / "emptyfeat" / "BOARD.json"
+    path = Path(root) / "tower" / "features" / "emptyfeat" / "BOARD.json"
     assert path.exists()
     data = json.loads(path.read_text(encoding="utf-8"))
     assert data["messages"] == []
@@ -221,7 +223,7 @@ def test_export_project_boards_writes_existing_dirs_only(tmp_path):
         text="hi project",
     )
     # Feature board A: its directory exists on disk.
-    (root_dir / "pathly" / "features" / "featA").mkdir(parents=True)
+    (root_dir / "tower" / "features" / "featA").mkdir(parents=True)
     post_message(
         conn,
         board="feature",
@@ -242,10 +244,10 @@ def test_export_project_boards_writes_existing_dirs_only(tmp_path):
 
     count = export_project_boards(conn, root)
 
-    project_file = root_dir / "pathly" / "project" / "BOARD.json"
-    featA_file = root_dir / "pathly" / "features" / "featA" / "BOARD.json"
-    featB_file = root_dir / "pathly" / "features" / "featB" / "BOARD.json"
-    global_file = Path.home() / ".pathly" / "global" / "BOARD.json"
+    project_file = root_dir / "tower" / "project" / "BOARD.json"
+    featA_file = root_dir / "tower" / "features" / "featA" / "BOARD.json"
+    featB_file = root_dir / "tower" / "features" / "featB" / "BOARD.json"
+    global_file = Path.home() / ".sky-tower" / "global" / "BOARD.json"
 
     assert project_file.exists()
     assert featA_file.exists()
@@ -276,7 +278,7 @@ def test_export_project_boards_normalizes_root_for_scope_match(tmp_path):
     messy_root = str(root_dir) + os.sep  # OS-native trailing separator
     count = export_project_boards(conn, messy_root)
 
-    project_file = root_dir / "pathly" / "project" / "BOARD.json"
+    project_file = root_dir / "tower" / "project" / "BOARD.json"
     assert project_file.exists()
     assert count >= 1
 
@@ -300,8 +302,8 @@ def test_backfill_board_mirrors_exports_known_roots(tmp_path):
 
     backfill_board_mirrors(conn)
 
-    project_file = root_dir / "pathly" / "project" / "BOARD.json"
-    global_file = Path.home() / ".pathly" / "global" / "BOARD.json"
+    project_file = root_dir / "tower" / "project" / "BOARD.json"
+    global_file = Path.home() / ".sky-tower" / "global" / "BOARD.json"
     assert project_file.exists()
     assert global_file.exists()
 
@@ -309,5 +311,5 @@ def test_backfill_board_mirrors_exports_known_roots(tmp_path):
 def test_backfill_board_mirrors_handles_empty_tables():
     conn = get_db()  # fresh test DB: run_history and comms_messages both empty
     backfill_board_mirrors(conn)  # must not raise
-    global_file = Path.home() / ".pathly" / "global" / "BOARD.json"
+    global_file = Path.home() / ".sky-tower" / "global" / "BOARD.json"
     assert global_file.exists()

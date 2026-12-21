@@ -1,6 +1,6 @@
-appId: com.pathly.studio
-productName: Pathly Studio
-copyright: Copyright © 2026 Pathly
+appId: com.sky.tower
+productName: Sky Tower
+copyright: Copyright © 2026 Sky Tower
 
 directories:
   buildResources: resources
@@ -14,14 +14,16 @@ asarUnpack:
   - "node_modules/node-llama-cpp/**/*"
 
 extraResources:
+  - from: ../src/sky_tower_orchestrator/upgrade.py
+    to: upgrade.py
   - from: resources/python
     to: python
     filter: "**/*"
   - from: resources/wheels
     to: wheels
     filter: "*.whl"
-  - from: ../src/pathly_data/core
-    to: pathly-library/src/pathly_data/core
+  - from: ../src/sky_tower_data/core
+    to: tower-library/src/sky_tower_data/core
     filter: "**/*"
   - from: resources/getting-started
     to: getting-started
@@ -50,6 +52,7 @@ mac:
   # electron-builder v24+ auto-notarizes when all three Apple env vars are present
 
 linux:
+  icon: resources/icon.png
   target: AppImage
   category: Development
 

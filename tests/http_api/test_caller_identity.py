@@ -9,14 +9,14 @@ import pytest
 
 @pytest.fixture()
 def app():
-    from pathly_orchestrator.http_server import app as flask_app
+    from sky_tower_orchestrator.http_server import app as flask_app
 
     flask_app.config["TESTING"] = True
     return flask_app
 
 
 def _identity(app, headers=None, json_body=None, remote="10.1.2.3"):
-    from pathly_orchestrator.http_server.run_identity import caller_identity
+    from sky_tower_orchestrator.http_server.run_identity import caller_identity
 
     with app.test_request_context(
         "/comms",
@@ -31,8 +31,8 @@ def _identity(app, headers=None, json_body=None, remote="10.1.2.3"):
 
 
 def _mint(run_id="run-1", role="builder"):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     conn = get_db()
     return mint_run_token(conn, run_id, role, "feat-a", "/proj", "feature", "feat-a")
@@ -40,7 +40,7 @@ def _mint(run_id="run-1", role="builder"):
 
 def test_valid_token_resolves_to_run(app):
     token = _mint()
-    ident = _identity(app, {"X-Pathly-Run-Token": token})
+    ident = _identity(app, {"X-Tower-Run-Token": token})
     assert ident.kind == "run"
     assert ident.run_id == "run-1"
     assert ident.role == "builder"
@@ -50,7 +50,7 @@ def test_valid_token_resolves_to_run(app):
     assert ident.scope == "feat-a"
 
 
-@pytest.mark.parametrize("headers", [{}, {"X-Pathly-Run-Token": ""}])
+@pytest.mark.parametrize("headers", [{}, {"X-Tower-Run-Token": ""}])
 def test_missing_or_empty_is_anonymous(app, headers):
     ident = _identity(app, headers)
     assert ident.kind == "anonymous"
@@ -60,7 +60,7 @@ def test_missing_or_empty_is_anonymous(app, headers):
 
 def test_unknown_token_is_anonymous_and_logged(app, caplog):
     with caplog.at_level(logging.INFO):
-        ident = _identity(app, {"X-Pathly-Run-Token": "nope"}, remote="10.9.8.7")
+        ident = _identity(app, {"X-Tower-Run-Token": "nope"}, remote="10.9.8.7")
     assert ident.kind == "anonymous"
     assert ident.role is None
     lines = [r for r in caplog.records if "10.9.8.7" in r.getMessage()]
@@ -69,13 +69,13 @@ def test_unknown_token_is_anonymous_and_logged(app, caplog):
 
 
 def test_revoked_token_is_anonymous_and_logged(app, caplog):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import revoke_run_tokens
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import revoke_run_tokens
 
     token = _mint("run-2")
     revoke_run_tokens(get_db(), "run-2")
     with caplog.at_level(logging.INFO):
-        ident = _identity(app, {"X-Pathly-Run-Token": token}, remote="10.9.8.6")
+        ident = _identity(app, {"X-Tower-Run-Token": token}, remote="10.9.8.6")
     assert ident.kind == "anonymous"
     assert ident.run_id is None
     assert len([r for r in caplog.records if "10.9.8.6" in r.getMessage()]) == 1
@@ -98,7 +98,7 @@ def test_body_fields_do_not_override_token(app):
     token = _mint("run-3", "reviewer")
     ident = _identity(
         app,
-        {"X-Pathly-Run-Token": token},
+        {"X-Tower-Run-Token": token},
         {"role": "human", "run_id": "other", "from": "human"},
     )
     assert (ident.kind, ident.role, ident.run_id) == ("run", "reviewer", "run-3")
@@ -108,10 +108,10 @@ def test_cors_preflight_allows_run_token_header(app):
     with app.test_client() as c:
         resp = c.options("/comms", headers={"Origin": "http://localhost"})
     allowed = resp.headers.get("Access-Control-Allow-Headers", "")
-    assert "X-Pathly-Run-Token" in allowed
+    assert "X-Tower-Run-Token" in allowed
 
 
 def test_cors_response_headers_allow_run_token_header(app):
     with app.test_client() as c:
         resp = c.get("/comms/goals?feature=x")
-    assert "X-Pathly-Run-Token" in resp.headers.get("Access-Control-Allow-Headers", "")
+    assert "X-Tower-Run-Token" in resp.headers.get("Access-Control-Allow-Headers", "")

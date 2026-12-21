@@ -12,8 +12,8 @@ import pytest
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     """Flask test client with isolated tmp dirs."""
-    monkeypatch.setenv("PATHLY_PROJECT_ROOT", str(tmp_path))
-    from pathly_orchestrator.http_server import app, _rate_counters
+    monkeypatch.setenv("SKY_TOWER_PROJECT_ROOT", str(tmp_path))
+    from sky_tower_orchestrator.http_server import app, _rate_counters
 
     _rate_counters.clear()
     app.config["TESTING"] = True
@@ -35,9 +35,9 @@ _EXTERNAL = {"REMOTE_ADDR": "203.0.113.10"}  # TEST-NET-3 documentation range
 
 
 def test_rate_limit_blocks_after_limit(client, monkeypatch):
-    from pathly_orchestrator import http_server
+    from sky_tower_orchestrator import http_server
 
-    monkeypatch.setenv("PATHLY_FF_RATE_LIMITING", "true")
+    monkeypatch.setenv("SKY_TOWER_FF_RATE_LIMITING", "true")
     orig = http_server._RATE_LIMIT_MAX
     http_server._RATE_LIMIT_MAX = 3
     http_server._rate_counters.clear()
@@ -54,9 +54,9 @@ def test_rate_limit_blocks_after_limit(client, monkeypatch):
 
 def test_loopback_is_exempt_from_rate_limit(client, monkeypatch):
     """Loopback (the local desktop app) is never rate-limited, even over the cap."""
-    from pathly_orchestrator import http_server
+    from sky_tower_orchestrator import http_server
 
-    monkeypatch.setenv("PATHLY_FF_RATE_LIMITING", "true")
+    monkeypatch.setenv("SKY_TOWER_FF_RATE_LIMITING", "true")
     orig = http_server._RATE_LIMIT_MAX
     http_server._RATE_LIMIT_MAX = 1
     http_server._rate_counters.clear()
@@ -71,9 +71,9 @@ def test_loopback_is_exempt_from_rate_limit(client, monkeypatch):
 
 def test_health_bypasses_rate_limit(client, monkeypatch):
     """Health endpoint must never be rate-limited regardless of request volume."""
-    from pathly_orchestrator import http_server
+    from sky_tower_orchestrator import http_server
 
-    monkeypatch.setenv("PATHLY_FF_RATE_LIMITING", "true")
+    monkeypatch.setenv("SKY_TOWER_FF_RATE_LIMITING", "true")
     orig = http_server._RATE_LIMIT_MAX
     http_server._RATE_LIMIT_MAX = 1
     http_server._rate_counters.clear()
@@ -91,18 +91,19 @@ def test_health_bypasses_rate_limit(client, monkeypatch):
 
 def test_auth_allows_loopback_agent_without_secret(client, monkeypatch):
     """A loopback non-browser caller (no Origin header) is allowed even when a secret is
-    configured — this is how Pathly's spawned agents reach /comms/* via plain curl."""
-    from pathly_orchestrator.http_server import middleware
+    configured — this is how Sky Tower's spawned agents reach /comms/* via plain curl.
+    """
+    from sky_tower_orchestrator.http_server import middleware
 
     monkeypatch.setattr(middleware, "_api_secret", "s3cr3t")
-    r = client[0].get("/metrics")  # loopback, no Origin, no X-Pathly-Secret
+    r = client[0].get("/metrics")  # loopback, no Origin, no X-Tower-Secret
     assert r.status_code != 401
 
 
 def test_auth_blocks_browser_origin_without_secret(client, monkeypatch):
     """A browser-origin request (Origin header present) without the secret is rejected — the
     secret's real job is CSRF protection, and browsers always send Origin."""
-    from pathly_orchestrator.http_server import middleware
+    from sky_tower_orchestrator.http_server import middleware
 
     monkeypatch.setattr(middleware, "_api_secret", "s3cr3t")
     r = client[0].get("/metrics", headers={"Origin": "http://evil.example"})
@@ -111,12 +112,12 @@ def test_auth_blocks_browser_origin_without_secret(client, monkeypatch):
 
 def test_auth_allows_browser_origin_with_correct_secret(client, monkeypatch):
     """Studio's own browser-origin calls carry the secret and are allowed."""
-    from pathly_orchestrator.http_server import middleware
+    from sky_tower_orchestrator.http_server import middleware
 
     monkeypatch.setattr(middleware, "_api_secret", "s3cr3t")
     r = client[0].get(
         "/metrics",
-        headers={"Origin": "http://localhost:5173", "X-Pathly-Secret": "s3cr3t"},
+        headers={"Origin": "http://localhost:5173", "X-Tower-Secret": "s3cr3t"},
     )
     assert r.status_code != 401
 
@@ -237,7 +238,7 @@ def test_record_activity_negative_total_tokens_rejected(client):
 
 def test_record_activity_appends_complete_agent_done_event(client):
     c, tmp = client
-    events_dir = tmp / "pathly" / "features" / "feature-a"
+    events_dir = tmp / "tower" / "features" / "feature-a"
     events_dir.mkdir(parents=True)
 
     r = c.post(
@@ -262,7 +263,7 @@ def test_record_activity_appends_complete_agent_done_event(client):
     )
 
     assert r.status_code == 200
-    from pathly_orchestrator import eventlog as _eventlog
+    from sky_tower_orchestrator import eventlog as _eventlog
 
     events = _eventlog.read_events(str(events_dir))
     assert len(events) == 1
@@ -279,7 +280,7 @@ def test_record_activity_appends_complete_agent_done_event(client):
 
 def test_record_activity_uses_total_tokens_when_split_is_missing(client):
     c, tmp = client
-    events_dir = tmp / "pathly" / "features" / "feature-b"
+    events_dir = tmp / "tower" / "features" / "feature-b"
     events_dir.mkdir(parents=True)
 
     r = c.post(
@@ -295,7 +296,7 @@ def test_record_activity_uses_total_tokens_when_split_is_missing(client):
     )
 
     assert r.status_code == 200
-    from pathly_orchestrator import eventlog as _eventlog
+    from sky_tower_orchestrator import eventlog as _eventlog
 
     events = _eventlog.read_events(str(events_dir))
     assert len(events) == 1
@@ -320,7 +321,7 @@ def test_events_stream_path_traversal(client):
 
 
 @patch(
-    "pathly_orchestrator.http_server.next_action",
+    "sky_tower_orchestrator.http_server.next_action",
     return_value={"current_state": "plan", "agent": "planner", "instructions": "..."},
 )
 def test_next_action_valid(_, client):
@@ -338,8 +339,8 @@ def test_metrics_endpoint(client):
     c, _ = client
     r = c.get("/metrics")
     assert r.status_code == 200
-    assert b"pathly_requests_total" in r.data
-    assert b"pathly_sse_clients_active" in r.data
+    assert b"tower_requests_total" in r.data
+    assert b"tower_sse_clients_active" in r.data
 
 
 def test_events_stream_last_event_id_catchup(tmp_path, monkeypatch):
@@ -348,10 +349,10 @@ def test_events_stream_last_event_id_catchup(tmp_path, monkeypatch):
     Tests the catch-up logic end-to-end by consuming the streaming response in a
     background thread and stopping after the initial catch-up burst is received.
     """
-    from pathly_orchestrator import db as _db
-    from pathly_orchestrator import http_server as _hs
+    from sky_tower_orchestrator import db as _db
+    from sky_tower_orchestrator import http_server as _hs
 
-    monkeypatch.setenv("PATHLY_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("SKY_TOWER_PROJECT_ROOT", str(tmp_path))
     _hs.app.config["TESTING"] = True
     # Clear any leftover SSE state from other tests
     with _hs._lock:
@@ -359,7 +360,7 @@ def test_events_stream_last_event_id_catchup(tmp_path, monkeypatch):
         _hs._tailers.clear()
 
     topic = "sse-reconnect-test2"
-    feature_dir = tmp_path / "pathly" / "plans" / topic
+    feature_dir = tmp_path / "tower" / "plans" / topic
     feature_dir.mkdir(parents=True)
 
     # Write 3 events into SQLite: seq 1 (EV_A), seq 2 (EV_B), seq 3 (EV_C)

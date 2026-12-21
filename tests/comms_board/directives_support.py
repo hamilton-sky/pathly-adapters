@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
 ROUTE = "/comms/directives"
 TEXT = "No new dependencies without asking the human first."
-TOKEN = "X-Pathly-Run-Token"
+TOKEN = "X-Tower-Run-Token"
 GONE = object()  # a field the request leaves out
 EDIT_REFUSED = "binding directives are superseded, not edited"
 
@@ -25,7 +25,7 @@ EDIT_REFUSED = "binding directives are superseded, not edited"
 @pytest.fixture(autouse=True)
 def _recency_path(monkeypatch):
     """No embedding model: ``retrieve_board_context`` falls back to recency."""
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(emb, "embed", lambda *a, **k: None)
 

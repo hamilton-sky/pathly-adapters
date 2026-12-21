@@ -32,8 +32,8 @@ def drain_the_mirrors() -> None:
     """Let the debounced board and event mirrors write what they were asked to: flush, wait out
     one tick (a write the flusher thread took first finishes meanwhile), flush again.
     """
-    from pathly_orchestrator import board_mirror, event_mirror
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator import board_mirror, event_mirror
+    from sky_tower_orchestrator.db.connection import get_db
 
     board_mirror.flush_dirty(get_db())
     event_mirror.flush_dirty(get_db())
@@ -47,7 +47,7 @@ def _canned_code_backend(monkeypatch, project) -> None:
     indexed project (the chief's) and one row per file. Without it the route stops at "backend
     none" before it reads the target.
     """
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     projects = json.dumps({"projects": [{"name": "audit", "root_path": str(project)}]})
     rows = json.dumps({"rows": [["a_function", 1, 2]]})
@@ -60,7 +60,7 @@ def _canned_code_backend(monkeypatch, project) -> None:
         return projects if "list_projects" in args else rows
 
     monkeypatch.setattr(
-        "pathly_orchestrator.runner.code_context._resolve_backend", lambda: "cli"
+        "sky_tower_orchestrator.runner.code_context._resolve_backend", lambda: "cli"
     )
     monkeypatch.setattr(shutil, "which", which)
     monkeypatch.setattr(CliProvider, "_run", run)
@@ -71,8 +71,8 @@ def world(app, client, project, other_project, tmp_path, monkeypatch):
     """Three directories, a seeded board, a spawn host that spawns nothing, and the audit."""
     server = tmp_path / "server"
     server.mkdir()
-    (other_project / "pathly" / "features" / DEMO).mkdir(parents=True)
-    (other_project / "pathly" / "features" / DEMO / "PLAN.md").write_text("# other\n")
+    (other_project / "tower" / "features" / DEMO).mkdir(parents=True)
+    (other_project / "tower" / "features" / DEMO / "PLAN.md").write_text("# other\n")
     # A relative entry of sys.path would make a lazy import search the server's directory.
     monkeypatch.setattr(sys, "path", [os.path.abspath(p or ".") for p in sys.path])
     monkeypatch.chdir(server)
@@ -80,23 +80,23 @@ def world(app, client, project, other_project, tmp_path, monkeypatch):
     # client would raise it into the test instead.
     monkeypatch.setitem(app.config, "PROPAGATE_EXCEPTIONS", False)
 
-    from pathly_orchestrator.supervisor import board_lock, file_claims, registry
+    from sky_tower_orchestrator.supervisor import board_lock, file_claims, registry
 
     board_lock._held.clear()
     registry._registry.clear()
     monkeypatch.setattr(file_claims, "_claims", {})
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor.board_run._default_spawn",
+        "sky_tower_orchestrator.supervisor.board_run._default_spawn",
         lambda **kwargs: {"result": "a real analysis of the board"},
     )
     monkeypatch.setattr(
-        "pathly_orchestrator.http_server.sse._broadcast_runner", lambda *a, **k: None
+        "sky_tower_orchestrator.http_server.sse._broadcast_runner", lambda *a, **k: None
     )
 
     def loop(state, broadcast_fn=None):
         state.status = "done"
 
-    monkeypatch.setattr("pathly_orchestrator.supervisor.orchestrator._loop", loop)
+    monkeypatch.setattr("sky_tower_orchestrator.supervisor.orchestrator._loop", loop)
     _canned_code_backend(monkeypatch, project)
 
     audit = zones(project, other_project, server, tmp_path)

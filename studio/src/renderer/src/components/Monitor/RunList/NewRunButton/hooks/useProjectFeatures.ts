@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { listDirs } from '../../../../../services/pathlyApi'
+import { listDirs } from '../../../../../services/towerApi'
 
 // Feature slugs for the New-run Scope dropdown. Sourced from the ON-DISK feature folders
-// (pathly/features/*) — the COMPLETE set the CommandCenter itself lists — MERGED with any DB-only
+// (tower/features/*) — the COMPLETE set the CommandCenter itself lists — MERGED with any DB-only
 // features (a run whose folder was archived/removed). db.features ALONE is incomplete: it only
 // returns features that have DB activity (invocations/state), so a fresh feature folder with no
 // runs yet would be missing. Excludes `.archive` + hidden dirs. Best-effort → [] on error.
@@ -16,8 +16,8 @@ export function useProjectFeatures(projectRoot: string): string[] {
     }
     let alive = true
     void Promise.all([
-      listDirs(`${projectRoot}/pathly/features`).catch(() => [] as string[]),
-      window.pathly.db
+      listDirs(`${projectRoot}/tower/features`).catch(() => [] as string[]),
+      window.tower.db
         .features(projectRoot)
         .then((rows) => (rows ?? []).map((r) => r.feature))
         .catch(() => [] as string[]),

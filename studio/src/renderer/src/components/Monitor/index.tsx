@@ -51,15 +51,15 @@ export function Monitor(): JSX.Element {
       case 'abort':
         // Mirror the dock/CliMonitorBar: kill releases the gate slot (dropping the row from the
         // authoritative list); updateTabStatus('done') before closeTab snapshots it to RECENT.
-        void window.pathly.terminal.kill(engineId)
+        void window.tower.terminal.kill(engineId)
         term.updateTabStatus(engineId, 'done')
         term.closeTab(engineId)
         break
       case 'cancel':
-        void window.pathly.terminal.queueControl({ type: 'cancel', tabId: engineId })
+        void window.tower.terminal.queueControl({ type: 'cancel', tabId: engineId })
         break
       case 'up':
-        void window.pathly.terminal.queueControl({ type: 'reorder', tabId: engineId, dir: 'up' })
+        void window.tower.terminal.queueControl({ type: 'reorder', tabId: engineId, dir: 'up' })
         break
       case 'configure': {
         const eng = engines.find((e) => e.id === engineId)

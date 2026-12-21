@@ -1,0 +1,8 @@
+{
+  "event": "PostToolUse",
+  "command": {
+    "windows": "python C:\\Users\\Yafit\\sky-tower\\src\\sky_tower_hooks\\inject_feedback_ttl.py ",
+    "linux": "python3 C:\\Users\\Yafit\\sky-tower\\src\\sky_tower_hooks\\inject_feedback_ttl.py ",
+    "osx": "python3 C:\\Users\\Yafit\\sky-tower\\src\\sky_tower_hooks\\inject_feedback_ttl.py "
+  }
+}

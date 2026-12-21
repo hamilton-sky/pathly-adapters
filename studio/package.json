@@ -1,7 +1,7 @@
 {
-  "name": "pathly-studio",
-  "version": "2.24.1",
-  "description": "Pathly Studio â€” desktop app for configuring and monitoring the Pathly pipeline",
+  "name": "sky-tower",
+  "version": "3.0.0",
+  "description": "Sky Tower — desktop app for configuring and monitoring the Sky Tower pipeline",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

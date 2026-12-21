@@ -13,13 +13,13 @@ SCOPE = "hqtest"
 
 @pytest.fixture()
 def conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 def _post(conn, **kw):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     base = dict(board="feature", scope=SCOPE, from_agent="builder")
     base.update(kw)
@@ -39,12 +39,12 @@ def _seed_board(conn):
     qid = _post(conn, type="question", text="Use JWT?", options=["yes", "no"])
     _post(conn, type="status", text="Build started")
     art_msg = _post(conn, type="status", text="Plan written")
-    from pathly_orchestrator.db.queries.comms_artifacts import insert_artifact
+    from sky_tower_orchestrator.db.queries.comms_artifacts import insert_artifact
 
     insert_artifact(
         conn, art_msg, path="PLAN.md", type="plan_artifact", title="PLAN.md"
     )
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     upsert_run(
         conn,
@@ -60,11 +60,11 @@ def _seed_board(conn):
 
 def test_full_packet_has_all_sections(conn):
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     pkt = hq_context.assemble_packet(SCOPE, 6000, project_root="/proj")
-    assert "<pathly-context>" in pkt.text
-    assert "</pathly-context>" in pkt.text
+    assert "<tower-context>" in pkt.text
+    assert "</tower-context>" in pkt.text
     assert "Use JWT?" in pkt.text
     assert "run-live-1" in pkt.text
     assert "Goal: ship it" in pkt.text
@@ -77,7 +77,7 @@ def test_full_packet_has_all_sections(conn):
 
 def test_tight_budget_cuts_low_priority_first(conn):
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     pkt = hq_context.assemble_packet(SCOPE, 40, project_root="/proj")
     by_name = {s.name: s for s in pkt.sections}
@@ -98,7 +98,7 @@ def test_tight_budget_cuts_low_priority_first(conn):
 def test_sections_report_their_token_size(conn):
     """Studio's token meter estimates the next question from these sizes."""
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     full = hq_context.assemble_packet(SCOPE, 6000, project_root="/proj")
     included = [s for s in full.sections if s.included]
@@ -115,7 +115,7 @@ def test_sections_report_their_token_size(conn):
 
 def test_progress_order_puts_goals_first(conn, monkeypatch):
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     monkeypatch.setattr(hq_context, "_packet_order", lambda: "progress")
     pkt = hq_context.assemble_packet(SCOPE, 40, project_root="/proj")
@@ -124,11 +124,11 @@ def test_progress_order_puts_goals_first(conn, monkeypatch):
 
 
 def test_empty_board_gives_valid_empty_packet(conn):
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     pkt = hq_context.assemble_packet("no-such-board", 6000, project_root="/proj")
-    assert "<pathly-context>" in pkt.text
-    assert "</pathly-context>" in pkt.text
+    assert "<tower-context>" in pkt.text
+    assert "</tower-context>" in pkt.text
     assert all(not s.included for s in pkt.sections)
     # summaries is opt-in, so it is "off" rather than "empty" by default.
     assert all(
@@ -141,7 +141,7 @@ def test_empty_board_gives_valid_empty_packet(conn):
 
 def test_section_failure_raises_never_partial(conn, monkeypatch):
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     def _boom(*a, **k):
         raise RuntimeError("boom")
@@ -153,7 +153,7 @@ def test_section_failure_raises_never_partial(conn, monkeypatch):
 
 def test_no_project_root_skips_runs_section(conn):
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     pkt = hq_context.assemble_packet(SCOPE, 6000)
     by_name = {s.name: s for s in pkt.sections}
@@ -163,7 +163,7 @@ def test_no_project_root_skips_runs_section(conn):
 
 
 def test_large_board_finishes_within_timeout(conn):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     for i in range(10_000):
         post_message(
@@ -174,7 +174,7 @@ def test_large_board_finishes_within_timeout(conn):
             type="status",
             text=f"event {i}",
         )
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     # Returns (rather than raising HQContextUnavailable) == finished in time.
     pkt = hq_context.assemble_packet(SCOPE, 6000, project_root="/proj")
@@ -185,8 +185,8 @@ def test_large_board_finishes_within_timeout(conn):
 def test_runs_name_their_board_and_prefer_this_one(conn):
     """Runs are project-wide, so each line names its board; with nothing
     live, this board's own recent runs are shown, not another board's."""
-    from pathly_orchestrator import hq_context
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator import hq_context
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     _post(conn, type="status", text="known board")
     upsert_run(
@@ -232,7 +232,7 @@ def test_runs_name_their_board_and_prefer_this_one(conn):
 def test_sections_choice_turns_sections_off(conn):
     """Only the chosen sections are read; the rest are recorded as "off"."""
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     pkt = hq_context.assemble_packet(
         SCOPE, 6000, project_root="/proj", sections=["goals", "nonsense"]
@@ -247,7 +247,7 @@ def test_sections_choice_turns_sections_off(conn):
 
 def test_no_sections_selected_says_so(conn):
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     pkt = hq_context.assemble_packet(SCOPE, 6000, project_root="/proj", sections=[])
     assert "no board sections selected" in pkt.text
@@ -256,8 +256,8 @@ def test_no_sections_selected_says_so(conn):
 
 def test_summaries_section_is_opt_in(conn):
     _seed_board(conn)
-    from pathly_orchestrator import hq_context
-    from pathly_orchestrator.db.queries.comms_artifacts import insert_artifact
+    from sky_tower_orchestrator import hq_context
+    from sky_tower_orchestrator.db.queries.comms_artifacts import insert_artifact
 
     msg = _post(conn, type="status", text="design done")
     insert_artifact(

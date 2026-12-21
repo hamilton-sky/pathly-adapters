@@ -25,8 +25,8 @@ def test_install_codex_plugin_writes_real_marketplace_and_config(tmp_path):
 
     install_codex_plugin(
         {
-            ".codex-plugin/plugin.json": '{"name":"pathly"}',
-            "skills/pathly/SKILL.md": "# pathly",
+            ".codex-plugin/plugin.json": '{"name":"tower"}',
+            "skills/tower/SKILL.md": "# tower",
             "agents/director.md": "# director",
         },
         config_path=config,
@@ -35,10 +35,10 @@ def test_install_codex_plugin_writes_real_marketplace_and_config(tmp_path):
 
     assert (
         market / "plugins" / PLUGIN_NAME / ".codex-plugin" / "plugin.json"
-    ).read_text(encoding="utf-8") == '{"name":"pathly"}'
+    ).read_text(encoding="utf-8") == '{"name":"tower"}'
     assert (
-        market / "plugins" / PLUGIN_NAME / "skills" / "pathly" / "SKILL.md"
-    ).read_text(encoding="utf-8") == "# pathly"
+        market / "plugins" / PLUGIN_NAME / "skills" / "tower" / "SKILL.md"
+    ).read_text(encoding="utf-8") == "# tower"
 
     marketplace = json.loads(
         (market / ".agents" / "plugins" / "marketplace.json").read_text(
@@ -47,7 +47,7 @@ def test_install_codex_plugin_writes_real_marketplace_and_config(tmp_path):
     )
     assert marketplace["name"] == MARKETPLACE_NAME
     assert marketplace["plugins"][0]["name"] == PLUGIN_NAME
-    assert marketplace["plugins"][0]["source"]["path"] == "./plugins/pathly"
+    assert marketplace["plugins"][0]["source"]["path"] == "./plugins/tower"
 
     content = config.read_text(encoding="utf-8")
     assert f"[marketplaces.{MARKETPLACE_NAME}]" in content
@@ -61,13 +61,13 @@ def test_install_codex_plugin_is_idempotent(tmp_path):
 
     for content in ("first", "second"):
         install_codex_plugin(
-            {"skills/pathly/SKILL.md": content},
+            {"skills/tower/SKILL.md": content},
             config_path=config,
             marketplace_root=market,
         )
 
     assert (
-        market / "plugins" / PLUGIN_NAME / "skills" / "pathly" / "SKILL.md"
+        market / "plugins" / PLUGIN_NAME / "skills" / "tower" / "SKILL.md"
     ).read_text(encoding="utf-8") == "second"
     config_content = config.read_text(encoding="utf-8")
     assert config_content.count(f"[marketplaces.{MARKETPLACE_NAME}]") == 1
@@ -94,7 +94,7 @@ def test_install_codex_plugin_refreshes_marketplace_with_codex_cli(
     monkeypatch.setattr("install_cli.codex_plugin_config.subprocess.run", fake_run)
 
     install_codex_plugin(
-        {"skills/pathly/SKILL.md": "# pathly"},
+        {"skills/tower/SKILL.md": "# tower"},
         config_path=config,
         marketplace_root=market,
         codex_command="codex",
@@ -122,7 +122,7 @@ def test_install_codex_plugin_falls_back_when_codex_cli_refresh_fails(
     monkeypatch.setattr("install_cli.codex_plugin_config.subprocess.run", fake_run)
 
     install_codex_plugin(
-        {"skills/pathly/SKILL.md": "# pathly"},
+        {"skills/tower/SKILL.md": "# tower"},
         config_path=config,
         marketplace_root=market,
         codex_command="codex",
@@ -130,9 +130,7 @@ def test_install_codex_plugin_falls_back_when_codex_cli_refresh_fails(
 
     content = config.read_text(encoding="utf-8")
     assert f"[marketplaces.{MARKETPLACE_NAME}]" in content
-    assert (
-        market / "plugins" / PLUGIN_NAME / "skills" / "pathly" / "SKILL.md"
-    ).exists()
+    assert (market / "plugins" / PLUGIN_NAME / "skills" / "tower" / "SKILL.md").exists()
 
 
 def test_install_codex_plugin_falls_back_when_codex_cli_cannot_launch(
@@ -150,8 +148,8 @@ def test_install_codex_plugin_falls_back_when_codex_cli_cannot_launch(
 
     install_codex_plugin(
         {
-            ".codex-plugin/plugin.json": '{"name":"pathly","version":"1.2.3"}',
-            "skills/pathly/SKILL.md": "# pathly",
+            ".codex-plugin/plugin.json": '{"name":"tower","version":"1.2.3"}',
+            "skills/tower/SKILL.md": "# tower",
         },
         config_path=config,
         marketplace_root=market,
@@ -159,7 +157,7 @@ def test_install_codex_plugin_falls_back_when_codex_cli_cannot_launch(
     )
 
     assert f"[marketplaces.{MARKETPLACE_NAME}]" in config.read_text(encoding="utf-8")
-    assert (cache / "local" / "skills" / "pathly" / "SKILL.md").exists()
+    assert (cache / "local" / "skills" / "tower" / "SKILL.md").exists()
 
 
 def test_install_codex_plugin_no_codex_cli_in_path(tmp_path, monkeypatch):
@@ -174,19 +172,17 @@ def test_install_codex_plugin_no_codex_cli_in_path(tmp_path, monkeypatch):
 
     install_codex_plugin(
         {
-            ".codex-plugin/plugin.json": '{"name":"pathly","version":"9.9.9"}',
-            "skills/pathly/SKILL.md": "# pathly",
-            "skills/pathly/agents/openai.yaml": "interface:\n  display_name: Pathly\n",
+            ".codex-plugin/plugin.json": '{"name":"tower","version":"9.9.9"}',
+            "skills/tower/SKILL.md": "# tower",
+            "skills/tower/agents/openai.yaml": "interface:\n  display_name: Sky Tower\n",
         }
     )
 
     content = config.read_text(encoding="utf-8")
     assert f"[marketplaces.{MARKETPLACE_NAME}]" in content
-    assert (
-        market / "plugins" / PLUGIN_NAME / "skills" / "pathly" / "SKILL.md"
-    ).exists()
-    assert (cache / "local" / "skills" / "pathly" / "SKILL.md").exists()
-    assert (cache / "local" / "skills" / "pathly" / "agents" / "openai.yaml").exists()
+    assert (market / "plugins" / PLUGIN_NAME / "skills" / "tower" / "SKILL.md").exists()
+    assert (cache / "local" / "skills" / "tower" / "SKILL.md").exists()
+    assert (cache / "local" / "skills" / "tower" / "agents" / "openai.yaml").exists()
 
 
 def test_install_codex_plugin_permission_denied_has_readable_error(
@@ -202,7 +198,7 @@ def test_install_codex_plugin_permission_denied_has_readable_error(
 
     try:
         install_codex_plugin(
-            {"skills/pathly/SKILL.md": "# pathly"},
+            {"skills/tower/SKILL.md": "# tower"},
             config_path=config,
             marketplace_root=market,
         )
@@ -217,7 +213,7 @@ def test_uninstall_codex_plugin_removes_marketplace_and_config_blocks(tmp_path):
     config = tmp_path / "config.toml"
     market = tmp_path / "marketplace"
     install_codex_plugin(
-        {"skills/pathly/SKILL.md": "# pathly"},
+        {"skills/tower/SKILL.md": "# tower"},
         config_path=config,
         marketplace_root=market,
     )

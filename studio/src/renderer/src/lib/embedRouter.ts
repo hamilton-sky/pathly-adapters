@@ -43,7 +43,7 @@ export function matchIntentByName(input: string, skills: Skill[]): MatchResult[]
     .filter((s) =>
       inputLower === s.name.toLowerCase() ||
       inputLower === s.command.toLowerCase() ||
-      inputLower === `/pathly ${s.name}`.toLowerCase() ||
+      inputLower === `/tower ${s.name}`.toLowerCase() ||
       inputLower.startsWith(s.name.toLowerCase() + ' ')
     )
     .map((s) => ({ skill: s.name, confidence: 0.92, command: s.command, description: s.description }))
@@ -89,7 +89,7 @@ export async function matchIntent(input: string): Promise<MatchResult[]> {
       const nameMatch =
         inputLower === s.name.toLowerCase() ||
         inputLower === s.command.toLowerCase() ||
-        inputLower === `/pathly ${s.name}`.toLowerCase() ||
+        inputLower === `/tower ${s.name}`.toLowerCase() ||
         inputLower.startsWith(s.name.toLowerCase() + ' ')
       const confidence = nameMatch ? Math.max(0.92, embedSim) : embedSim
       return { skill: s.name, confidence, command: s.command, description: s.description }

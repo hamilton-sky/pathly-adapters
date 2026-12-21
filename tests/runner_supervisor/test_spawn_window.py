@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.proof import tree
-from pathly_orchestrator.supervisor import fan_out, spawn_window
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.proof import tree
+from sky_tower_orchestrator.supervisor import fan_out, spawn_window
 
 FLOOR_FLOW = {
     "gates": {
@@ -47,14 +47,14 @@ def repo(tmp_path: Path) -> Path:
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "test")
     _write(root, "src/app.py", "def add(a, b):\n    return a + b\n")
-    _write(root, "pathly/features/demo/IMPLEMENTATION_PLAN.md", "# Plan\n")
+    _write(root, "tower/features/demo/IMPLEMENTATION_PLAN.md", "# Plan\n")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "initial")
     return root
 
 
 def _storage(root: Path) -> Path:
-    return root / "pathly" / "features" / "demo"
+    return root / "tower" / "features" / "demo"
 
 
 def _state(root: Path, *, storage: str | None = None, current_state="BUILDING"):
@@ -198,7 +198,7 @@ def test_a_spawn_that_raises_writes_none_and_re_raises(repo):
 
 def test_outside_a_git_repo_writes_none_and_returns_the_result(tmp_path):
     root = tmp_path / "plain"
-    _write(root, "pathly/features/demo/IMPLEMENTATION_PLAN.md", "# Plan\n")
+    _write(root, "tower/features/demo/IMPLEMENTATION_PLAN.md", "# Plan\n")
     calls: list = []
     spawn, expected = _editing_spawn(root, calls)
 
@@ -233,7 +233,7 @@ def test_a_snapshot_or_event_failure_is_swallowed(repo, monkeypatch, module, nam
 
 
 def test_without_a_storage_path_the_window_lands_in_the_topic_dir(repo):
-    from pathly_orchestrator.fsm_ops import _resolve_storage_path
+    from sky_tower_orchestrator.fsm_ops import _resolve_storage_path
 
     calls: list = []
     spawn, _ = _editing_spawn(repo, calls)
@@ -257,7 +257,7 @@ def _team_build_with_a_floor_gate() -> dict:
     Since ticket 08 the packaged flow ends BUILDING->REVIEWING with a ``scope_gate``, so it
     records windows on its own; the added floor gate keeps this test independent of that.
     """
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     flow = copy.deepcopy(_load_flow("team-build"))
     assert flow["role_map"]["BUILDING"] == "builder"
@@ -271,7 +271,7 @@ def _team_build_with_a_floor_gate() -> dict:
 def test_fan_out_run_stage_on_team_build_records_builder_for_building(
     repo, monkeypatch
 ):
-    import pathly_orchestrator.supervisor as _sup
+    import sky_tower_orchestrator.supervisor as _sup
 
     calls: list = []
     returned = {"ok": True, "cost_usd": 0.5, "session_id": "s-2"}
@@ -307,11 +307,11 @@ def test_the_feedback_spawn_records_its_target_as_the_role(repo, monkeypatch):
     ``terminal_identity._spawn_role`` would read the flow's agent for REVIEWING and say
     ``reviewer``; the window must carry the feedback's own ``target_agent``.
     """
-    import pathly_orchestrator.supervisor as _sup
-    from pathly_orchestrator.supervisor.orchestrator_stage import (
+    import sky_tower_orchestrator.supervisor as _sup
+    from sky_tower_orchestrator.supervisor.orchestrator_stage import (
         _resolve_stage_supervised,
     )
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     flow = {
         "role_map": {"REVIEWING": "reviewer"},
@@ -330,7 +330,7 @@ def test_the_feedback_spawn_records_its_target_as_the_role(repo, monkeypatch):
         spawned.append((instructions, run_id, kw))
         _write(
             repo,
-            "pathly/features/demo/IMPLEMENTATION_PLAN.md",
+            "tower/features/demo/IMPLEMENTATION_PLAN.md",
             "# Plan\n\nAnswered.\n",
         )
         return {"ok": True}
@@ -375,6 +375,6 @@ def test_the_feedback_spawn_records_its_target_as_the_role(repo, monkeypatch):
     assert window["run_id"] == run_id
     assert run_id.startswith("demo-fb1-")
     assert tree.changes(repo, window["before"], window["after"]) == [
-        ("M", "pathly/features/demo/IMPLEMENTATION_PLAN.md")
+        ("M", "tower/features/demo/IMPLEMENTATION_PLAN.md")
     ]
     assert payloads[1]["resolved_files"] == ["IMPL_QUESTIONS.md"]

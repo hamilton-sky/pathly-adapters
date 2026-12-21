@@ -20,18 +20,18 @@ from _paths import PYTHON
 
 import pytest
 
-from pathly_orchestrator import eventlog, supervisor
-from pathly_orchestrator import fsm_http_client as fhc
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms import post_message
-from pathly_orchestrator.db.queries.comms_tasks import (
+from sky_tower_orchestrator import eventlog, supervisor
+from sky_tower_orchestrator import fsm_http_client as fhc
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import (
     claim_task,
     complete_task,
     get_ready_tasks,
 )
-from pathly_orchestrator.fsm_ops import next_action
-from pathly_orchestrator.fsm_ops_complete import complete_stage
+from sky_tower_orchestrator.fsm_ops import next_action
+from sky_tower_orchestrator.fsm_ops_complete import complete_stage
 
 APP = "def add(a, b):\n    return a + b\n"
 APP_V2 = APP + "\n\ndef answer():\n    return 42\n"
@@ -41,7 +41,7 @@ SKIPPED_TEST = (
     "import pytest\nfrom app import add\n\n\n"
     "@pytest.mark.skip\ndef test_add():\n    assert add(1, 2) == 3\n"
 )
-GITIGNORE = "pathly/**/BOARD.json\nEVENTS.jsonl\n"
+GITIGNORE = "tower/**/BOARD.json\nEVENTS.jsonl\n"
 STORIES = "# Stories\n- adds things\n"
 BUILDER_SUMMARY = "BUILDER-SELF-REPORT-MARKER"
 DEBUG_HEADING = "## Root-cause debugging"
@@ -159,7 +159,7 @@ class Harness:
 
     @property
     def storage(self) -> Path:
-        return self.root / "pathly" / "features" / self.topic
+        return self.root / "tower" / "features" / self.topic
 
     def __call__(
         self,
@@ -291,9 +291,9 @@ def make_harness(projects: Projects, topic: str, script: Callable) -> Harness:
     """The harness for one run in a new project, with the board plan written (uncommitted)."""
     h = Harness(projects.new(topic), topic, script)
     h.storage.mkdir(parents=True, exist_ok=True)
-    h.write("pathly/features/%s/USER_STORIES.md" % topic, STORIES)
+    h.write("tower/features/%s/USER_STORIES.md" % topic, STORIES)
     h.write(
-        "pathly/features/%s/IMPLEMENTATION_PLAN.md" % topic, "# Plan\n- `src/app.py`\n"
+        "tower/features/%s/IMPLEMENTATION_PLAN.md" % topic, "# Plan\n- `src/app.py`\n"
     )
     h.goal_id = add_goal(topic)
     return h

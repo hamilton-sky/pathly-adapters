@@ -39,7 +39,7 @@ export function useDockEngines(): DockEngine[] {
 
   // Mirror the main-process spawn state into the store, and push persisted caps once on mount.
   useEffect(() => {
-    const api = window.pathly?.terminal
+    const api = window.tower?.terminal
     if (!api?.onSpawnState) return
     const caps = loadCaps()
     if (caps) void api.queueControl?.({ type: 'set-caps', caps })

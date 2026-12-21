@@ -1,6 +1,6 @@
 import { useReactFlow } from 'reactflow'
-import type { FlowYaml, PathlyCanvasDragItem } from '../../../../types'
-import { PATHLY_DRAG_MIME } from '../../../../types'
+import type { FlowYaml, SkyTowerCanvasDragItem } from '../../../../types'
+import { SKY_TOWER_DRAG_MIME } from '../../../../types'
 import { generateUniqueStateId } from '../utils/generateUniqueStateId'
 
 // Approximate half-dimensions of a StateNode — used to center it on the drop point.
@@ -30,7 +30,7 @@ export function useCanvasDnD({ dataRef, onChange, pendingPositionsRef, canvasRef
   }
 
   function handleDragOver(e: React.DragEvent<HTMLDivElement>): void {
-    if (e.dataTransfer.types.includes(PATHLY_DRAG_MIME)) {
+    if (e.dataTransfer.types.includes(SKY_TOWER_DRAG_MIME)) {
       e.preventDefault()
       e.dataTransfer.dropEffect = 'copy'
     }
@@ -38,13 +38,13 @@ export function useCanvasDnD({ dataRef, onChange, pendingPositionsRef, canvasRef
 
   function handleDrop(e: React.DragEvent<HTMLDivElement>): void {
     e.preventDefault()
-    const raw = e.dataTransfer.getData(PATHLY_DRAG_MIME)
+    const raw = e.dataTransfer.getData(SKY_TOWER_DRAG_MIME)
     if (!raw) return
-    let payload: PathlyCanvasDragItem
+    let payload: SkyTowerCanvasDragItem
     try {
       const parsed = JSON.parse(raw) as { dragType: string }
       if (parsed.dragType !== 'canvas') return
-      payload = parsed as PathlyCanvasDragItem
+      payload = parsed as SkyTowerCanvasDragItem
     } catch {
       return
     }

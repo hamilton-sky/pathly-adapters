@@ -6,10 +6,10 @@ import sqlite3
 
 import pytest
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.migrations_chief import add_chief_tables
-from pathly_orchestrator.db.queries import chief
-from pathly_orchestrator.db.queries.run_tokens import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.migrations_chief import add_chief_tables
+from sky_tower_orchestrator.db.queries import chief
+from sky_tower_orchestrator.db.queries.run_tokens import (
     lookup_run_token,
     mint_run_token,
     resolve_run_token,

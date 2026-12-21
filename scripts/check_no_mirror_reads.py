@@ -14,7 +14,7 @@ Mechanism (regex heuristic, line-window classification):
     same line or the next WINDOW_LINES lines: write wins -> ignored (exporters
     must write); read wins -> the line must carry an inline marker; neither ->
     neutral (path resolvers, event keys) -> ignored.
-  - Marker: "pathly:allow-mirror-read: <reason>" on the flagged line or the line
+  - Marker: "tower:allow-mirror-read: <reason>" on the flagged line or the line
     directly above, AND the file must be listed in scripts/mirror_reads_allowlist.txt.
     A marker in a non-listed file fails (no silent self-exemption). A listed file
     with no live marker anywhere warns (stale allow-list) but does not fail.
@@ -36,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 ALLOWLIST_FILE = ROOT / "scripts" / "mirror_reads_allowlist.txt"
 
-MARKER = "pathly:allow-mirror-read:"
+MARKER = "tower:allow-mirror-read:"
 WINDOW_LINES = 8
 
 # Mirror filename as a string literal: an opening quote/backtick earlier on the

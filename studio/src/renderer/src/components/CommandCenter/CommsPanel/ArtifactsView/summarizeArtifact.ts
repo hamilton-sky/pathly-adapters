@@ -12,7 +12,7 @@
 import { runJob, isOff, type AiSelection } from '../../../../services/aiRouter'
 import { buildSummarizePrompt, parseStructuredSummary } from '../../../../services/summaryPrompt'
 import { composeClientSkill } from '../../../../services/skillCompose'
-import { readFile, deleteFile } from '../../../../services/pathlyApi'
+import { readFile, deleteFile } from '../../../../services/towerApi'
 import { resolveArtifactPath } from '../artifactPath'
 import { featureFromPath } from '../../../../utils/featureFromPath'
 import { useToastStore } from '../../../../store/toastStore'
@@ -39,7 +39,7 @@ async function artifactIdForMessage(messageId: string): Promise<string | null> {
 }
 
 // Summary DEPTH style → which development/summarize* skill the client composes. The format is
-// owned by the skill (Pathly), so it is identical no matter which CLI engine runs it. Shared
+// owned by the skill (Sky Tower), so it is identical no matter which CLI engine runs it. Shared
 // with the Re-summarize hook so every summary path honours the same depth (DRY).
 export const STYLE_SKILL: Record<SummaryStyle, string> = {
   gist: 'development/summarize-gist',

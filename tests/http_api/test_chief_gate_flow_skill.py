@@ -3,7 +3,7 @@
 ``flow`` and ``skill`` are request strings that reach a file: ``fsm_ops._load_flow`` reads
 ``core/flows/<flow>.flow.yaml`` and ``_read_skill_body`` reads ``core/skills/<skill>.md``, both
 by joining the string onto a packaged folder (an absolute string replaces the folder). A goal run
-of the ``team`` executor also makes ``pathly/features/<scope>/<flow>/<slug>`` of its ``flow``
+of the ``team`` executor also makes ``tower/features/<scope>/<flow>/<slug>`` of its ``flow``
 before it checks the flow exists. So a chief that names a path can read another project's file
 into an agent's prompt, open its flow file, or create folders in its tree.
 """
@@ -29,7 +29,7 @@ from chief_gate_support import (
 
 MARKER = "PLANTED-IN-ANOTHER-PROJECT"
 
-# Four `..` climb from `<project>/pathly/features/demo/` to the folder the projects share.
+# Four `..` climb from `<project>/tower/features/demo/` to the folder the projects share.
 TRAVERSING = "../../../../proj-b/planted"
 NOT_NAMES = [
     TRAVERSING,
@@ -79,13 +79,15 @@ def team_runs(monkeypatch):
         calls.append(kwargs)
         return SimpleNamespace(run_id="run-1")
 
-    monkeypatch.setattr("pathly_orchestrator.supervisor.api.start_run", fake_start_run)
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor.goal_executor._reset_fsm_state_for_flow",
+        "sky_tower_orchestrator.supervisor.api.start_run", fake_start_run
+    )
+    monkeypatch.setattr(
+        "sky_tower_orchestrator.supervisor.goal_executor._reset_fsm_state_for_flow",
         lambda *a, **k: None,
     )
     # A started run keeps its feature claimed until its `on_done` fires, which a fake never does.
-    monkeypatch.setattr("pathly_orchestrator.supervisor.file_claims._claims", {})
+    monkeypatch.setattr("sky_tower_orchestrator.supervisor.file_claims._claims", {})
     return calls
 
 
@@ -99,7 +101,7 @@ def test_a_chief_cannot_name_a_flow_on_a_goal_run(
     chief = _chief("operator", project)
     goal = _goal(client)
     # the goal is the project's: the feature has a folder there
-    (project / "pathly" / "features" / "demo").mkdir(parents=True)
+    (project / "tower" / "features" / "demo").mkdir(parents=True)
     flow = flow.replace("OTHER", str(other_project))
 
     resp = _run_goal(client, goal, project, flow, chief.headers)
@@ -126,7 +128,7 @@ def test_the_goal_run_route_makes_no_folder_for_a_flow_that_is_not_a_flow(
     assert resp.get_json()["reason"] == "unknown_flow"
     assert team_runs == []
     assert list(other_project.rglob("*")) == []
-    assert not (project / "pathly").exists()
+    assert not (project / "tower").exists()
 
 
 def test_the_goal_run_route_still_makes_the_folder_of_a_packaged_flow(
@@ -138,7 +140,7 @@ def test_the_goal_run_route_still_makes_the_folder_of_a_packaged_flow(
 
     assert resp.status_code == 200, resp.get_data(as_text=True)
     assert len(team_runs) == 1
-    assert (project / "pathly" / "features" / "demo" / "goals").is_dir()
+    assert (project / "tower" / "features" / "demo" / "goals").is_dir()
 
 
 # --- flow on a flow run -------------------------------------------------------------------
@@ -168,7 +170,7 @@ def test_a_chief_cannot_start_a_flow_named_by_a_path(
 
 def test_a_flow_is_read_only_from_the_packaged_flows_or_the_database(other_project):
     """``_load_flow`` joins the name onto the packaged folder: a path must not leave it."""
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     (other_project / "planted.flow.yaml").write_text("states: [A, DONE]\n")
 
@@ -179,7 +181,7 @@ def test_a_flow_is_read_only_from_the_packaged_flows_or_the_database(other_proje
 
 
 def test_a_packaged_flow_still_loads():
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     assert "BUILDING" in _load_flow("team-build")["states"]
 
@@ -188,7 +190,7 @@ def test_a_packaged_flow_still_loads():
 
 
 def _wait_for_the_board_run(board: str, scope: str) -> None:
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     deadline = time.monotonic() + 10
     while board_lock.holder(board, scope) is not None and time.monotonic() < deadline:
@@ -206,10 +208,10 @@ def spawned(monkeypatch):
         return {"result": "done"}
 
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor.board_run._default_spawn", fake_spawn
+        "sky_tower_orchestrator.supervisor.board_run._default_spawn", fake_spawn
     )
     monkeypatch.setattr(
-        "pathly_orchestrator.http_server.sse._broadcast_runner", lambda *a, **k: None
+        "sky_tower_orchestrator.http_server.sse._broadcast_runner", lambda *a, **k: None
     )
     yield handed
     # A run a failing test did not wait for must not hold the board into the next test.

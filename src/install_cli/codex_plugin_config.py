@@ -1,4 +1,4 @@
-"""Install/remove Pathly's Codex local marketplace registration."""
+"""Install/remove Sky Tower's Codex local marketplace registration."""
 
 from __future__ import annotations
 
@@ -9,11 +9,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-MARKETPLACE_NAME = "pathly-local"
-PLUGIN_NAME = "pathly"
+MARKETPLACE_NAME = "tower-local"
+PLUGIN_NAME = "tower"
 
 _CODEX_CONFIG = Path.home() / ".codex" / "config.toml"
-_MARKETPLACE_ROOT = Path.home() / ".codex" / "pathly-marketplace"
+_MARKETPLACE_ROOT = Path.home() / ".codex" / "tower-marketplace"
 _PLUGIN_CACHE_ROOT = (
     Path.home() / ".codex" / "plugins" / "cache" / MARKETPLACE_NAME / PLUGIN_NAME
 )
@@ -33,7 +33,7 @@ def install_codex_plugin(
     marketplace_root: Path | None = None,
     codex_command: str | None = None,
 ) -> None:
-    """Create a real local marketplace and enable the Pathly plugin."""
+    """Create a real local marketplace and enable the Sky Tower plugin."""
     config_path = config_path or _CODEX_CONFIG
     marketplace_root = marketplace_root or _MARKETPLACE_ROOT
 
@@ -78,7 +78,7 @@ def install_codex_plugin(
     if not refreshed:
         _enable_in_codex_config(config_path, marketplace_root)
     print(f"[codex] Registered local plugin marketplace at {marketplace_root}")
-    print('[codex] Restart Codex and start a new thread. Try: "Use Pathly help"')
+    print('[codex] Restart Codex and start a new thread. Try: "Use Sky Tower help"')
 
 
 def uninstall_codex_plugin(
@@ -115,7 +115,7 @@ def _write_marketplace_json(root: Path) -> None:
         ) from exc
     data = {
         "name": MARKETPLACE_NAME,
-        "interface": {"displayName": "Pathly Local"},
+        "interface": {"displayName": "Sky Tower Local"},
         "plugins": [
             {
                 "name": PLUGIN_NAME,
@@ -214,7 +214,7 @@ def _refresh_codex_marketplace(
 
 def _enable_in_codex_config(path: Path, marketplace_root: Path) -> None:
     content = _read_config(path)
-    content = _remove_pathly_blocks(content)
+    content = _remove_tower_blocks(content)
     block = (
         f"\n[marketplaces.{MARKETPLACE_NAME}]\n"
         'last_updated = "1970-01-01T00:00:00Z"\n'
@@ -232,7 +232,7 @@ def _enable_in_codex_config(path: Path, marketplace_root: Path) -> None:
 
 def _disable_in_codex_config(path: Path) -> None:
     content = _read_config(path)
-    cleaned = _remove_pathly_blocks(content)
+    cleaned = _remove_tower_blocks(content)
     if cleaned != content:
         path.write_text(cleaned.rstrip() + "\n", encoding="utf-8")
 
@@ -246,7 +246,7 @@ def _read_config(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def _remove_pathly_blocks(content: str) -> str:
+def _remove_tower_blocks(content: str) -> str:
     marketplace = rf"\n?\[marketplaces\.{re.escape(MARKETPLACE_NAME)}\].*?(?=\n\[|\Z)"
     plugin = rf"\n?\[plugins\.\"{re.escape(PLUGIN_NAME)}@{re.escape(MARKETPLACE_NAME)}\"\].*?(?=\n\[|\Z)"
     content = re.sub(marketplace, "", content, flags=re.DOTALL)

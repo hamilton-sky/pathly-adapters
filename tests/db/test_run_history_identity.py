@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.run_history import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.run_history import (
     latest_project_root_for_feature,
     read_run_history,
     upsert_run,
@@ -75,10 +75,10 @@ def test_plain_slug_rows_unaffected_by_shim(tmp_path: Path) -> None:
 def test_registry_finish_upsert_keys_by_slug(tmp_path: Path) -> None:
     """The supervisor's terminal-status upsert keys feature by the run SLUG, not the
     nested topic path (the retired keying-by-full-topic-path residual)."""
-    from pathly_orchestrator.supervisor.registry import _set_status
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _set_status
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
-    storage = tmp_path / "pathly" / "features" / "parent-feat" / "goals" / "g1-slug"
+    storage = tmp_path / "tower" / "features" / "parent-feat" / "goals" / "g1-slug"
     storage.mkdir(parents=True, exist_ok=True)
     state = RunnerState(
         topic="features/parent-feat/goals/g1-slug",
@@ -104,10 +104,10 @@ def test_registry_finish_upsert_keys_by_slug(tmp_path: Path) -> None:
 def test_spawn_identity_row_written_at_chokepoint(tmp_path: Path) -> None:
     """Every spawn (runner/board/goal) issues an identity row up front — the
     _record_spawn_identity helper _run_stage_via_terminal calls."""
-    from pathly_orchestrator.supervisor.state import RunnerState
-    from pathly_orchestrator.supervisor.terminal import _record_spawn_identity
+    from sky_tower_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.terminal import _record_spawn_identity
 
-    storage = tmp_path / "pathly" / "features" / "feat-x"
+    storage = tmp_path / "tower" / "features" / "feat-x"
     storage.mkdir(parents=True, exist_ok=True)
     state = RunnerState(
         topic="feat-x",

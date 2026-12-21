@@ -12,7 +12,7 @@ import pytest
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting an embeddable message never spawns a daemon
     thread that races the per-test DB reset."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -20,7 +20,7 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -49,7 +49,7 @@ def test_attach_path_sets_columns_and_returns_ok(client):
         "/comms/attach",
         json={
             "message_id": mid,
-            "artifact_path": "pathly/plans/demo/DESIGN.md",
+            "artifact_path": "tower/plans/demo/DESIGN.md",
             "artifact_type": "md",
         },
     )
@@ -61,7 +61,7 @@ def test_attach_path_sets_columns_and_returns_ok(client):
     g = client.get("/comms?feature=demo&board=feature&scope=demo")
     rows = json.loads(g.data)
     row = next(x for x in rows if x["id"] == mid)
-    assert row["artifact_path"] == "pathly/plans/demo/DESIGN.md"
+    assert row["artifact_path"] == "tower/plans/demo/DESIGN.md"
     assert row["artifact_type"] == "md"
 
 
@@ -97,8 +97,8 @@ def test_attach_validation(client):
 
 
 def test_attach_helper_directly():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import (
         post_message,
         attach_artifact_to_message,
     )

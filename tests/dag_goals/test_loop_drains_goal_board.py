@@ -19,13 +19,13 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 def _conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
@@ -38,7 +38,7 @@ def _project(tmp_path: Path) -> Path:
     root = tmp_path / "proj"
     (root / "src").mkdir(parents=True)
     (root / "src" / "app.py").write_text("X = 1\n", encoding="utf-8")
-    (root / ".gitignore").write_text("pathly/**/BOARD.json\nEVENTS.jsonl\n")
+    (root / ".gitignore").write_text("tower/**/BOARD.json\nEVENTS.jsonl\n")
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "test")
@@ -48,7 +48,7 @@ def _project(tmp_path: Path) -> Path:
 
 
 def _post(board: str, scope: str, kind: str, text: str, goal_id=None) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = _conn()
     mid = post_message(
@@ -76,12 +76,12 @@ def _row(tid: str) -> dict:
 
 def _run_loop_goal(monkeypatch, root: Path, goal_id: str) -> list:
     """Start the goal as ``executor: loop`` through the real goal executor; return the spawns."""
-    from pathly_orchestrator import fsm_http_client as fhc
-    from pathly_orchestrator import supervisor
-    from pathly_orchestrator.db.queries.app_settings import set_setting
-    from pathly_orchestrator.fsm_ops import next_action
-    from pathly_orchestrator.fsm_ops_complete import complete_stage
-    from pathly_orchestrator.supervisor.goal_executor import start_goal_run
+    from sky_tower_orchestrator import fsm_http_client as fhc
+    from sky_tower_orchestrator import supervisor
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.fsm_ops import next_action
+    from sky_tower_orchestrator.fsm_ops_complete import complete_stage
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
 
     set_setting(_conn(), "code_context.backend", "off")
     monkeypatch.setattr(fhc, "next_action", next_action)
@@ -134,7 +134,7 @@ def test_a_loop_goal_on_the_project_board_claims_its_ready_task(tmp_path, monkey
 def test_a_loop_goal_on_a_feature_board_still_drains(tmp_path, monkeypatch):
     root = _project(tmp_path)
     feature = "feat-loop-board"
-    (root / "pathly" / "features" / feature).mkdir(parents=True)
+    (root / "tower" / "features" / feature).mkdir(parents=True)
     goal_id = _post("feature", feature, "goal", "Goal: a feature loop goal")
     task = _post("feature", feature, "task", "Build the printer.", goal_id=goal_id)
 

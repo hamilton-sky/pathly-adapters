@@ -31,12 +31,12 @@ from chief_open_support import (
     wait,
 )
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief as chief_queries
-from pathly_orchestrator.http_server import sse
-from pathly_orchestrator.supervisor import chief_session
-from pathly_orchestrator.supervisor.chief_session import close_chief
-from pathly_orchestrator.supervisor.registry import TerminalRun, get_run
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief as chief_queries
+from sky_tower_orchestrator.http_server import sse
+from sky_tower_orchestrator.supervisor import chief_session
+from sky_tower_orchestrator.supervisor.chief_session import close_chief
+from sky_tower_orchestrator.supervisor.registry import TerminalRun, get_run
 
 REASON = "closed mid-open"
 
@@ -142,7 +142,7 @@ def test_a_close_that_lands_during_the_broadcast_still_revokes_the_token(
 
 @pytest.fixture()
 def client(monkeypatch):
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     monkeypatch.setitem(app.config, "PROPAGATE_EXCEPTIONS", False)

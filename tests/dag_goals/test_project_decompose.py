@@ -2,7 +2,7 @@
 
 Mirror of test_feature_decompose.py one altitude up (project → sibling FEATURES instead of
 feature → sibling goals). The light-tier AGENT actually posting 2-5 type=feature cards +
-scaffolding pathly/features/<slug>/SPEC.md is agent-compliance-dependent and not unit-testable;
+scaffolding tower/features/<slug>/SPEC.md is agent-compliance-dependent and not unit-testable;
 these lock the DETERMINISTIC surface — the route's rigor dispatch fork, the
 count_features_for_project gate, the project-consultation flow shape, and that the terminal skill
 composes and emits type=feature (not type=goal).
@@ -19,19 +19,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-import pathly_data
+import sky_tower_data
 
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture(autouse=True)
 def _clear_file_claims():
-    from pathly_orchestrator.supervisor import file_claims
+    from sky_tower_orchestrator.supervisor import file_claims
 
     file_claims._claims.clear()
     yield
@@ -40,7 +40,7 @@ def _clear_file_claims():
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -49,7 +49,7 @@ def client():
 
 def _flow() -> dict:
     p = (
-        Path(pathly_data.__file__).parent
+        Path(sky_tower_data.__file__).parent
         / "core"
         / "flows"
         / "project-consultation.flow.yaml"
@@ -59,8 +59,8 @@ def _flow() -> dict:
 
 def _seed_feature(scope: str, deps=None, refs=None) -> str:
     """Post a type=feature card on the PROJECT board for a project scope."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     fid = post_message(
@@ -82,7 +82,7 @@ def _seed_feature(scope: str, deps=None, refs=None) -> str:
 
 # ── (c) route dispatch per rigor ──────────────────────────────────────────────
 def test_light_dispatch_uses_project_decompose_skill(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     seen: dict = {}
 
@@ -103,7 +103,7 @@ def test_full_dispatch_uses_project_decompose_skill(client, monkeypatch):
     # Unlike the feature route (full → planning/plan), project 'full' also uses
     # planning/project-decompose: it is the only skill that emits type=feature, so
     # routing 'full' to planning/plan would emit tasks and trip the >=2-features gate.
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     seen: dict = {}
 
@@ -120,7 +120,7 @@ def test_full_dispatch_uses_project_decompose_skill(client, monkeypatch):
 
 
 def test_consultation_dispatch_starts_project_consultation_flow(client, monkeypatch):
-    import pathly_orchestrator.supervisor.api as _api
+    import sky_tower_orchestrator.supervisor.api as _api
 
     seen: dict = {}
 
@@ -146,13 +146,13 @@ def test_consultation_dispatch_starts_project_consultation_flow(client, monkeypa
 def test_scope_defaults_to_normalized_project_root(client, monkeypatch):
     """No explicit `project` → scope derives from the normalized project_root path.
 
-    The route makes ``<project_root>/pathly/project``. This root is a Windows path, which other
+    The route makes ``<project_root>/tower/project``. This root is a Windows path, which other
     systems read as a relative one, so a real ``makedirs`` would leave a folder with a backslash
     in its name in the folder the tests run from (or, on Windows, in a real user folder). The call
     is recorded and not made."""
     import os
 
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     root = "C:\\Users\\Yafit\\demo\\"
     seen: dict = {}
@@ -178,7 +178,7 @@ def test_scope_defaults_to_normalized_project_root(client, monkeypatch):
     assert (
         seen["scope"] == "C:/Users/Yafit/demo"
     )  # backslashes normalized, trailing slash stripped
-    assert made == [os.path.join(root, "pathly", "project")]
+    assert made == [os.path.join(root, "tower", "project")]
 
 
 def test_invalid_rigor_rejected(client):
@@ -193,13 +193,15 @@ def test_missing_body_is_400_not_500(client):
 
 # ── (a)/(b) feature seeding + count contract ──────────────────────────────────
 def test_count_features_for_project_and_stored_deps_refs():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_counts import count_features_for_project
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_counts import (
+        count_features_for_project,
+    )
 
     scope = "projdec-count"
     _seed_feature(scope)
     f2 = _seed_feature(
-        scope, deps=["dep-x"], refs=[{"artifact": "pathly/project/ARCHITECTURE.md"}]
+        scope, deps=["dep-x"], refs=[{"artifact": "tower/project/ARCHITECTURE.md"}]
     )
     conn = get_db()
     assert count_features_for_project(conn, scope) == 2
@@ -209,16 +211,18 @@ def test_count_features_for_project_and_stored_deps_refs():
     ).fetchone()
     assert json.loads(row["depends_on"]) == ["dep-x"]
     assert json.loads(row["context_refs"]) == [
-        {"artifact": "pathly/project/ARCHITECTURE.md"}
+        {"artifact": "tower/project/ARCHITECTURE.md"}
     ]
 
 
 def test_count_features_is_project_board_scoped():
     """count_features_for_project only counts board='project' type='feature' — a same-scope
     feature card on the FEATURE board must not inflate the project count."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.db.queries.comms_counts import count_features_for_project
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms_counts import (
+        count_features_for_project,
+    )
 
     scope = "projdec-boardscoped"
     conn = get_db()
@@ -236,7 +240,7 @@ def test_count_features_is_project_board_scoped():
 
 # ── (d) feature-count gate on PLANNING ────────────────────────────────────────
 def test_feature_count_gate_routes_by_count(tmp_path):
-    from pathly_orchestrator.fsm.engine_transitions import evaluate_transition_rules
+    from sky_tower_orchestrator.fsm.engine_transitions import evaluate_transition_rules
 
     flow = _flow()
     _seed_feature("projdec-gate-lo")  # only 1 feature
@@ -267,12 +271,12 @@ def test_project_consultation_flow_shape():
     )
     # terminal stage emits FEATURES (planning/project-decompose), not planning/plan.
     assert flow["agent_map"]["PLANNING"] == "planning/project-decompose"
-    # storage is pinned (NOT pathly/{topic}/) because the topic is a path-like scope.
-    assert flow["storage_path"] == "pathly/project/"
+    # storage is pinned (NOT tower/{topic}/) because the topic is a path-like scope.
+    assert flow["storage_path"] == "tower/project/"
 
 
 def test_project_decompose_skill_composes_and_emits_feature():
-    from pathly_orchestrator.skills.compose import compose_skill
+    from sky_tower_orchestrator.skills.compose import compose_skill
 
     body = compose_skill("planning/project-decompose", "claude")
     assert len(body) > 500

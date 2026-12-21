@@ -157,14 +157,14 @@ export function CommentsPanel({
     // so we discard the per-tick progress payload.
     const stopProgress = attachProgress(tabId, () => {}, (line) => pushToast(`Comments: ${line}`, 'info', { category: 'phase_summary' }))
     exitUnsubRef.current?.()
-    exitUnsubRef.current = window.pathly.terminal.onExit((exitedTabId, exitCode, tail) => {
+    exitUnsubRef.current = window.tower.terminal.onExit((exitedTabId, exitCode, tail) => {
       if (exitedTabId !== tabId) return
       exitUnsubRef.current = null
       stopProgress()
       let attempt = 0
       const check = (): void => {
         attempt++
-        void window.pathly.fs.read(draftPath).then((content) => {
+        void window.tower.fs.read(draftPath).then((content) => {
           if (content !== null && content.trim().length > 0) {
             useTerminalStore.getState().updateTabStatus(tabId, 'done')
             useTerminalStore.getState().closeTab(tabId)
@@ -186,7 +186,7 @@ export function CommentsPanel({
 
     try {
       const feature = featureFromPath(filePath)
-      await window.pathly.terminal.spawn(tabId, cwd, undefined, buildCliArgv(cli, prompt, effectiveModel('comment', cli)), undefined, {
+      await window.tower.terminal.spawn(tabId, cwd, undefined, buildCliArgv(cli, prompt, effectiveModel('comment', cli)), undefined, {
         telemetry: { scopeTier: feature ? 'feature' : 'project', label: 'ai-comment', role: 'commenter', ...(feature ? { feature } : {}) },
       })
     } catch (e) {
@@ -209,7 +209,7 @@ export function CommentsPanel({
     if (!tabId) return
     exitUnsubRef.current?.()
     exitUnsubRef.current = null
-    void window.pathly.terminal.kill(tabId)
+    void window.tower.terminal.kill(tabId)
     useTerminalStore.getState().updateTabStatus(tabId, 'done')
     useTerminalStore.getState().closeTab(tabId)
     setActiveTabId(null)

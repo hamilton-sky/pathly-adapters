@@ -15,13 +15,13 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
 
-FEATURE = "pathly/features/demo"
+FEATURE = "tower/features/demo"
 FROZEN = "Make x two. FROZEN-TASK-TEXT\n"
 SUMMARY = "BUILDER-SAYS-ALL-GOOD"
 DIFF_LINE = "x = 2  # LINE-FROM-THE-DIFF"
@@ -59,7 +59,7 @@ def repo(tmp_path: Path) -> Path:
 @pytest.fixture
 def flow() -> dict:
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/flows/team-build.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -109,7 +109,7 @@ def _as(repo: Path, flow: dict, role: str, state: str, work) -> None:
     That is how a headless run attributes a plan file (the reviewer's REVIEW.md, a planner's
     routed edit) to the role that wrote it, which the floor gate needs to excuse it.
     """
-    from pathly_orchestrator.supervisor import spawn_window
+    from sky_tower_orchestrator.supervisor import spawn_window
 
     ns = SimpleNamespace(
         project_root=str(repo),
@@ -141,7 +141,7 @@ def _build(repo: Path, flow: dict, edit: bool = True) -> str:
 
 
 def _packet(repo: Path) -> str:
-    from pathly_orchestrator.fsm_compose_review import review_packet
+    from sky_tower_orchestrator.fsm_compose_review import review_packet
 
     return review_packet(_storage(repo), str(repo), "feature", "demo", "")
 

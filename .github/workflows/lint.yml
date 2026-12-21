@@ -72,7 +72,7 @@ jobs:
           pip install -e .
           # pip-audit (unpinned below, so it tracks the latest CVE DB) audits the WHOLE installed
           # env — so a fresh setuptools CVE (e.g. PYSEC-2026-3447 in 79.0.1) fails the job even
-          # though setuptools is only the BUILD backend, not a Pathly runtime dep. Resolve it by
+          # though setuptools is only the BUILD backend, not a Sky Tower runtime dep. Resolve it by
           # upgrading the env's setuptools to the current release — NOT by adding a build tool to
           # [project] dependencies (which would force the constraint on every install).
           pip install --upgrade setuptools
@@ -83,4 +83,4 @@ jobs:
           pip-audit
 
       - name: Security scan (bandit)
-        run: bandit -r src/ -ll -x src/pathly_data/
+        run: bandit -r src/ -ll -x src/sky_tower_data/

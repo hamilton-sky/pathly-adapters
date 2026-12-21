@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator.proof import tree
 
-pytestmark = pytest.mark.no_pathly_autouse
+pytestmark = pytest.mark.no_tower_autouse
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> str:
@@ -46,7 +46,7 @@ def repo(tmp_path: Path) -> Path:
     _write(root, ".gitignore", "ignored.txt\n")
     _write(root, "src/app.py", "def add(a, b):\n    return a + b\n")
     _write(root, "tests/test_app.py", "def test_add():\n    assert 1 + 1 == 2\n")
-    _write(root, "pathly/features/demo/PLAN.md", "# Plan\n")
+    _write(root, "tower/features/demo/PLAN.md", "# Plan\n")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "initial")
     return root
@@ -176,27 +176,27 @@ def test_blob_finds_a_paths_blob(repo):
 def test_changes_can_be_limited_to_paths(repo):
     base = tree.snapshot(repo)
     _write(repo, "src/app.py", "changed = True\n")
-    _write(repo, "pathly/features/demo/PLAN.md", "# Plan, edited\n")
+    _write(repo, "tower/features/demo/PLAN.md", "# Plan, edited\n")
     after = tree.snapshot(repo)
 
-    assert tree.changes(repo, base, after, paths=["pathly/"]) == [
-        ("M", "pathly/features/demo/PLAN.md")
+    assert tree.changes(repo, base, after, paths=["tower/"]) == [
+        ("M", "tower/features/demo/PLAN.md")
     ]
 
 
-def test_diff_text_with_an_exclusion_shows_src_and_nothing_under_pathly(repo):
+def test_diff_text_with_an_exclusion_shows_src_and_nothing_under_tower(repo):
     base = tree.snapshot(repo)
     _write(repo, "src/app.py", "def add(a, b):\n    return b + a\n")
-    _write(repo, "pathly/features/demo/PLAN.md", "# Plan, edited\n")
+    _write(repo, "tower/features/demo/PLAN.md", "# Plan, edited\n")
     after = tree.snapshot(repo)
 
-    outside = tree.diff_text(repo, base, after, exclude=["pathly/"])
-    inside = tree.diff_text(repo, base, after, paths=["pathly/"])
+    outside = tree.diff_text(repo, base, after, exclude=["tower/"])
+    inside = tree.diff_text(repo, base, after, paths=["tower/"])
 
     assert "+++ b/src/app.py" in outside
     assert "+    return b + a" in outside
-    assert "pathly/" not in outside
-    assert "+++ b/pathly/features/demo/PLAN.md" in inside
+    assert "tower/" not in outside
+    assert "+++ b/tower/features/demo/PLAN.md" in inside
     assert "src/app.py" not in inside
 
 
@@ -223,19 +223,19 @@ def test_diff_text_has_no_context_lines_by_default(repo):
 def test_an_inherited_pathspec_setting_does_not_change_the_diff(
     repo, monkeypatch, variable
 ):
-    """``GIT_LITERAL_PATHSPECS=1`` would read ``:(exclude)pathly/`` as a file name."""
+    """``GIT_LITERAL_PATHSPECS=1`` would read ``:(exclude)tower/`` as a file name."""
     monkeypatch.setenv(variable, "1")
     base = tree.snapshot(repo)
     _write(repo, "src/app.py", "def add(a, b):\n    return b + a\n")
-    _write(repo, "pathly/features/demo/PLAN.md", "# Plan, edited\n")
+    _write(repo, "tower/features/demo/PLAN.md", "# Plan, edited\n")
     after = tree.snapshot(repo)
 
-    outside = tree.diff_text(repo, base, after, exclude=["pathly/"])
+    outside = tree.diff_text(repo, base, after, exclude=["tower/"])
 
     assert "+++ b/src/app.py" in outside
-    assert "pathly/" not in outside
-    assert tree.changes(repo, base, after, paths=["pathly/"]) == [
-        ("M", "pathly/features/demo/PLAN.md")
+    assert "tower/" not in outside
+    assert tree.changes(repo, base, after, paths=["tower/"]) == [
+        ("M", "tower/features/demo/PLAN.md")
     ]
 
 

@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent, MouseEvent } from 'react'
 import { useStore } from '../../../store'
 import { useCommandCenterStore } from '../../../store/commandCenterStore'
-import { PATHLY_DRAG_MIME } from '../../../types'
+import { SKY_TOWER_DRAG_MIME } from '../../../types'
 import type { WsListing, WsMenu, WsRow, WorkspaceTreeController } from './types'
 import { buildRows, IGNORE } from './buildRows'
 import { createEntry, deleteEntry, loadListing, moveEntry, renameEntry } from './treeOps'
 
-const DRAG_MIME = 'application/x-pathly-ws-move'
+const DRAG_MIME = 'application/x-tower-ws-move'
 const PIN = 'pin:'
 
 function basename(p: string): string {
@@ -36,15 +36,15 @@ export function useWorkspaceTree(): { controller: WorkspaceTreeController } {
   const [deleteTarget, setDeleteTarget] = useState<WsRow | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [allLoaded, setAllLoaded] = useState(false)
-  const [searchScope, setSearchScope] = useState<'project' | 'pathly'>('project')
+  const [searchScope, setSearchScope] = useState<'project' | 'tower'>('project')
   const [searchView, setSearchView] = useState<'tree' | 'list'>('tree')
 
   const toastTimer = useRef<ReturnType<typeof setTimeout>>()
 
   const rootPath = projectPath
   const rootName = basename(projectPath || 'workspace')
-  const pathlyDir = projectPath ? `${projectPath}/pathly` : ''
-  const featuresDir = projectPath ? `${projectPath}/pathly/features` : ''
+  const towerDir = projectPath ? `${projectPath}/tower` : ''
+  const featuresDir = projectPath ? `${projectPath}/tower/features` : ''
 
   const refresh = useCallback(async (dir: string): Promise<void> => {
     const l = await loadListing(dir)
@@ -55,19 +55,19 @@ export function useWorkspaceTree(): { controller: WorkspaceTreeController } {
     setListing((prev) => { if (!prev[dir]?.loaded) void refresh(dir); return prev })
   }, [refresh])
 
-  // Initial load + open both roots (project + pinned pathly); reload on project switch.
+  // Initial load + open both roots (project + pinned tower); reload on project switch.
   useEffect(() => {
     setAllLoaded(false)
     if (!projectPath) { setListing({}); setOpenKeys(new Set()); return }
-    setOpenKeys(new Set([projectPath, `${PIN}${projectPath}/pathly`]))
+    setOpenKeys(new Set([projectPath, `${PIN}${projectPath}/tower`]))
     void refresh(projectPath)
-    void refresh(`${projectPath}/pathly`)
+    void refresh(`${projectPath}/tower`)
   }, [projectPath, refresh])
 
   // Filesystem watcher → re-list every currently-loaded directory.
   useEffect(() => {
     if (!projectPath) return
-    const watchApi = window.pathly?.watch
+    const watchApi = window.tower?.watch
     if (watchApi?.watchWorkspace) void watchApi.watchWorkspace(projectPath)
     if (!watchApi?.onWorkspaceChanged) return
     return watchApi.onWorkspaceChanged(() => {
@@ -194,7 +194,7 @@ export function useWorkspaceTree(): { controller: WorkspaceTreeController } {
     try { e.dataTransfer.setData(DRAG_MIME, JSON.stringify({ src: row.fsPath, isFolder: row.isFolder })) } catch { /* noop */ }
     if (!row.isFolder) {
       try {
-        e.dataTransfer.setData(PATHLY_DRAG_MIME, JSON.stringify({
+        e.dataTransfer.setData(SKY_TOWER_DRAG_MIME, JSON.stringify({
           dragType: 'reorg',
           name: row.name,
           type: 'file',
@@ -237,13 +237,13 @@ export function useWorkspaceTree(): { controller: WorkspaceTreeController } {
     [base, rootPath, rootName, filter, searchScope],
   )
 
-  const pathlyListing = pathlyDir ? listing[pathlyDir] : undefined
-  const hasPathly = !!pathlyListing?.loaded && pathlyListing.dirs.length + pathlyListing.files.length > 0
+  const towerListing = towerDir ? listing[towerDir] : undefined
+  const hasSkyTower = !!towerListing?.loaded && towerListing.dirs.length + towerListing.files.length > 0
   const pinnedRows = useMemo(
-    () => (hasPathly
-      ? buildRows({ ...base, keyPrefix: PIN, rootPath: pathlyDir, rootName: 'pathly', filter: searchScope === 'pathly' ? filter : '' })
+    () => (hasSkyTower
+      ? buildRows({ ...base, keyPrefix: PIN, rootPath: towerDir, rootName: 'tower', filter: searchScope === 'tower' ? filter : '' })
       : []),
-    [base, hasPathly, pathlyDir, filter, searchScope],
+    [base, hasSkyTower, towerDir, filter, searchScope],
   )
 
   const createPlaceholder = creating?.type === 'folder' ? 'folder-name' : 'filename.ext'

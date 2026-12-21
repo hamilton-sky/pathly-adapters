@@ -21,9 +21,9 @@ from binding_guard_support import _no_embedding_threads, message, write_board
 from chief_human_support import project
 from mirror_drain_support import _mirrors_are_drained
 
-from pathly_orchestrator.board_mirror import hydrate_board, hydrate_project
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import (
+from sky_tower_orchestrator.board_mirror import hydrate_board, hydrate_project
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import (
     get_all_messages,
     insert_message_row,
 )
@@ -199,11 +199,11 @@ def test_hydrate_project_lists_a_board_that_stayed_empty_under_skipped(project):
     )  # first: opening the DB rewrites the global BOARD.json (an empty one)
     alien = [message("a", "feature", "somewhere-else")]
     write_board(
-        root / "pathly" / "features" / "demo" / "BOARD.json", "feature", "demo", alien
+        root / "tower" / "features" / "demo" / "BOARD.json", "feature", "demo", alien
     )
     own = [message("own", "feature", "feat-ok")]
     write_board(
-        root / "pathly" / "features" / "feat-ok" / "BOARD.json",
+        root / "tower" / "features" / "feat-ok" / "BOARD.json",
         "feature",
         "feat-ok",
         own,
@@ -222,7 +222,7 @@ def test_a_clone_at_another_path_has_its_project_scope_skipped(project):
     exporter = "/home/someone-else/proj"
     rows = [message("p1", "project", exporter), message("p2", "project", exporter)]
     write_board(
-        Path(project) / "pathly" / "project" / "BOARD.json", "project", exporter, rows
+        Path(project) / "tower" / "project" / "BOARD.json", "project", exporter, rows
     )
 
     result = hydrate_project(conn, project)

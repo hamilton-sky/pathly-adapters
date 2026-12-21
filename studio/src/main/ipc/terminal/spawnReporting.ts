@@ -67,7 +67,7 @@ export function reportRunFinished(opts: {
     })
     const doPost = () => fetch(`${getApiBase()}/runner/terminal/result`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Pathly-Secret': getApiSecret() },
+      headers: { 'Content-Type': 'application/json', 'X-Tower-Secret': getApiSecret() },
       body: postBody,
     })
     doPost().catch(() => setTimeout(() => doPost().catch(() => { /* give up */ }), 1000))
@@ -107,7 +107,7 @@ export function reportRunFinished(opts: {
       })
       const postInv = () => fetch(`${getApiBase()}/db/invocation`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Pathly-Secret': getApiSecret() },
+        headers: { 'Content-Type': 'application/json', 'X-Tower-Secret': getApiSecret() },
         body: invBody,
       })
       postInv().catch(() => setTimeout(() => postInv().catch(() => { /* give up */ }), 1000))

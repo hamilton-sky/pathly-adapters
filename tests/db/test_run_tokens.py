@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.migrations_provenance import add_run_tokens
-from pathly_orchestrator.db.queries.run_tokens import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.migrations_provenance import add_run_tokens
+from sky_tower_orchestrator.db.queries.run_tokens import (
     mint_run_token,
     resolve_run_token,
     revoke_run_tokens,

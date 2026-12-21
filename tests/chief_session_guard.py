@@ -4,7 +4,7 @@
 the tab to report that it started. A test that opens a chief and ends leaves it waiting, and it
 wakes in a later test, with the home that test patched gone, and opens the database of whatever
 home is current then: another test's, or the throwaway home ``tests/conftest.py`` gives the whole
-process (``pytest_configure``; before it, the developer's real ``~/.pathly``). The same goes for the
+process (``pytest_configure``; before it, the developer's real ``~/.sky-tower``). The same goes for the
 two mirror flusher threads, which outlive every test: one that wakes with a mark still queued opens
 the database of the unpatched home.
 
@@ -59,7 +59,7 @@ def _started_since(before: set[threading.Thread]) -> list[threading.Thread]:
 
 def close_open_chiefs() -> None:
     """Close the chief of every watcher thread that is alive (a no-op for one already closed)."""
-    from pathly_orchestrator.supervisor.chief_session import close_chief
+    from sky_tower_orchestrator.supervisor.chief_session import close_chief
 
     for thread in _named((WATCHER_PREFIX,)):
         close_chief(thread.name[len(WATCHER_PREFIX) :], "test over")
@@ -76,7 +76,7 @@ def _no_watcher_outlives_its_test(request):
         request.getfixturevalue("chief_root")
     except pytest.FixtureLookupError:
         pass
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     before = set(_named(STARTED_BY_TESTS))
     held_before = dict(board_lock._held)

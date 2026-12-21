@@ -1,9 +1,9 @@
 """Stop-hook install: a command that runs, and a repair that keeps the user's hook order.
 
-The installer used to write `python -m pathly_hooks.stop_telemetry`: on a machine with only
+The installer used to write `python -m sky_tower_hooks.stop_telemetry`: on a machine with only
 python3 (or the package in a venv/pipx env) that fails at every session end with exit 127.
 It now writes the interpreter running the installer. A repair also used to drop every
-Pathly entry and append a fresh one, re-ordering the user's hooks on each run.
+Sky Tower entry and append a fresh one, re-ordering the user's hooks on each run.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from _paths import REPO_ROOT
 from install_cli import hooks
 from install_cli.hooks import _apply_hooks, expand_command
 
-CMD = "{python} -m pathly_hooks.stop_telemetry"
+CMD = "{python} -m sky_tower_hooks.stop_telemetry"
 
 
 def _cfg(path, *commands):
@@ -60,9 +60,10 @@ def test_expand_command_leaves_plain_commands_alone():
 
 
 def test_expand_command_uses_the_running_interpreter(monkeypatch):
-    monkeypatch.setattr(sys, "executable", "/venvs/pathly/bin/python")
+    monkeypatch.setattr(sys, "executable", "/venvs/tower/bin/python")
     assert (
-        expand_command(CMD) == "/venvs/pathly/bin/python -m pathly_hooks.stop_telemetry"
+        expand_command(CMD)
+        == "/venvs/tower/bin/python -m sky_tower_hooks.stop_telemetry"
     )
 
 
@@ -73,7 +74,7 @@ def test_expand_command_quotes_an_interpreter_path_with_spaces(monkeypatch):
     assert shlex.split(cmd) == [
         "/opt/my tools/bin/python",
         "-m",
-        "pathly_hooks.stop_telemetry",
+        "sky_tower_hooks.stop_telemetry",
     ]
 
 
@@ -85,19 +86,19 @@ def test_expand_command_falls_back_when_there_is_no_interpreter_path(monkeypatch
 def test_the_installed_hook_has_no_unexpanded_placeholder(settings):
     _apply_hooks("claude", _cfg(settings), dry_run=False, repair=False)
     (cmd,) = _stop_commands(_read(settings))
-    assert "{python}" not in cmd and cmd.endswith("-m pathly_hooks.stop_telemetry")
+    assert "{python}" not in cmd and cmd.endswith("-m sky_tower_hooks.stop_telemetry")
     assert shlex.split(cmd)[0] == sys.executable
 
 
 # ── repair keeps order, is idempotent, preserves the user's file ───────────
 
 
-def test_repair_replaces_the_pathly_hook_in_place(settings):
+def test_repair_replaces_the_tower_hook_in_place(settings):
     _seed(
         settings,
         [
             _hook("first-tool"),
-            _hook("python -m pathly_hooks.stop_telemetry"),  # the broken old command
+            _hook("python -m sky_tower_hooks.stop_telemetry"),  # the broken old command
             _hook("last-tool"),
         ],
     )
@@ -108,20 +109,20 @@ def test_repair_replaces_the_pathly_hook_in_place(settings):
     assert cmds[1] == expand_command(CMD)  # fixed where it was, not moved to the end
 
 
-def test_repair_collapses_duplicate_pathly_groups_into_the_first_slot(settings):
+def test_repair_collapses_duplicate_tower_groups_into_the_first_slot(settings):
     _seed(
         settings,
         [
-            _hook("python -m pathly_hooks.a"),
+            _hook("python -m sky_tower_hooks.a"),
             _hook("other"),
-            _hook("python -m pathly_hooks.b"),
+            _hook("python -m sky_tower_hooks.b"),
         ],
     )
     _apply_hooks("claude", _cfg(settings), dry_run=False, repair=True)
     assert _stop_commands(_read(settings)) == [expand_command(CMD), "other"]
 
 
-def test_repair_keeps_a_users_own_hook_that_shares_a_group_with_pathlys(settings):
+def test_repair_keeps_a_users_own_hook_that_shares_a_group_with_towers(settings):
     _seed(
         settings,
         [
@@ -130,7 +131,7 @@ def test_repair_keeps_a_users_own_hook_that_shares_a_group_with_pathlys(settings
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "python -m pathly_hooks.stop_telemetry",
+                        "command": "python -m sky_tower_hooks.stop_telemetry",
                     },
                     {"type": "command", "command": "my-own-cleanup"},
                 ],
@@ -150,7 +151,7 @@ def test_repair_keeps_a_users_own_hook_that_shares_a_group_with_pathlys(settings
 def test_repair_leaves_other_events_and_settings_alone(settings):
     _seed(
         settings,
-        [_hook("python -m pathly_hooks.stop_telemetry")],
+        [_hook("python -m sky_tower_hooks.stop_telemetry")],
         PreToolUse=[_hook("guard")],
     )
     _apply_hooks("claude", _cfg(settings), dry_run=False, repair=True)
@@ -170,8 +171,8 @@ def test_a_repair_that_changes_nothing_writes_nothing(settings, capsys):
     assert "Updated hooks" not in capsys.readouterr().out
 
 
-def test_without_repair_a_broken_pathly_hook_is_left_for_repair_to_fix(settings):
-    broken = "python -m pathly_hooks.stop_telemetry"
+def test_without_repair_a_broken_tower_hook_is_left_for_repair_to_fix(settings):
+    broken = "python -m sky_tower_hooks.stop_telemetry"
     _seed(settings, [_hook(broken)])
     _apply_hooks("claude", _cfg(settings), dry_run=False, repair=False)
     assert _stop_commands(_read(settings)) == [broken]
@@ -225,7 +226,7 @@ def test_the_installed_stop_hook_runs_with_no_python_on_path(tmp_path):
     assert ran.returncode == 0, ran.stderr
 
     old = subprocess.run(
-        ["/bin/sh", "-c", "python -m pathly_hooks.stop_telemetry"],
+        ["/bin/sh", "-c", "python -m sky_tower_hooks.stop_telemetry"],
         input="{}",
         capture_output=True,
         text=True,

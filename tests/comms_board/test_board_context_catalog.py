@@ -19,8 +19,8 @@ import pytest
 def _no_async(monkeypatch):
     """Stub the async embed + artifact-index daemons so posting/attaching never
     spawns a background thread that races the per-test DB reset."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
-    import pathly_orchestrator.runner.hydrate as _hyd_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.hydrate as _hyd_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
     monkeypatch.setattr(_hyd_mod, "index_artifact_async", lambda *a, **k: None)
@@ -28,7 +28,7 @@ def _no_async(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -60,7 +60,7 @@ def _attach_artifact(client, scope: str, path: str) -> None:
 
 def test_empty_board_is_byte_identical(client):
     """No messages, no artifacts → empty block and all-zero counts (channel omitted)."""
-    from pathly_orchestrator.runner.comms_context import board_context_for
+    from sky_tower_orchestrator.runner.comms_context import board_context_for
 
     counts: dict = {}
     block = board_context_for(
@@ -87,10 +87,10 @@ def test_empty_board_is_byte_identical(client):
 
 def test_catalog_channel_emitted_with_artifact(client):
     """An attached artifact surfaces in the 📚 Catalog channel + counts."""
-    from pathly_orchestrator.runner.comms_context import board_context_for
+    from sky_tower_orchestrator.runner.comms_context import board_context_for
 
     scope = "cat_present"
-    _attach_artifact(client, scope, "pathly/plans/cat_present/DESIGN.md")
+    _attach_artifact(client, scope, "tower/plans/cat_present/DESIGN.md")
 
     counts: dict = {}
     block = board_context_for(
@@ -101,7 +101,7 @@ def test_catalog_channel_emitted_with_artifact(client):
         counts=counts,
     )
     assert "### Catalog" in block
-    assert "pathly/plans/cat_present/DESIGN.md" in block
+    assert "tower/plans/cat_present/DESIGN.md" in block
     # The scoped pull URL is handed to the agent already bounded to its board.
     assert "board=feature&scope=cat_present" in block
     assert counts["catalog"] >= 1
@@ -109,9 +109,9 @@ def test_catalog_channel_emitted_with_artifact(client):
 
 def test_catalog_scope_isolation(client):
     """An artifact on scope A is not enumerated in scope B's catalog."""
-    from pathly_orchestrator.runner.comms_context import board_context_for
+    from sky_tower_orchestrator.runner.comms_context import board_context_for
 
-    _attach_artifact(client, "cat_scope_a", "pathly/plans/cat_scope_a/SECRET.md")
+    _attach_artifact(client, "cat_scope_a", "tower/plans/cat_scope_a/SECRET.md")
 
     counts: dict = {}
     block = board_context_for(

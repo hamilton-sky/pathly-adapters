@@ -39,7 +39,7 @@ def _two_readings(monkeypatch, *readings: dict) -> None:
     """Make the gate see these readings of the body. The real ``_bodies`` cannot produce two that
     differ, so this is the only way to reach the rule that decides on all of them."""
     monkeypatch.setattr(
-        "pathly_orchestrator.http_server.chief_gate._bodies", lambda: list(readings)
+        "sky_tower_orchestrator.http_server.chief_gate._bodies", lambda: list(readings)
     )
 
 
@@ -126,7 +126,7 @@ def test_a_row_with_an_empty_board_is_refused_for_a_feature_the_project_does_not
 @pytest.mark.parametrize("board", [None, ""])
 def test_a_missing_board_is_read_as_the_feature_board(project, board):
     """A column that is NOT NULL cannot hold None, so this asks the function directly."""
-    from pathly_orchestrator.http_server.chief_bind import _in_project
+    from sky_tower_orchestrator.http_server.chief_bind import _in_project
 
     feature_dir(project)
 
@@ -142,8 +142,8 @@ def test_a_missing_board_is_read_as_the_feature_board(project, board):
 def finished(project):
     """``finished("topic", root)`` registers a run that has ended (no history row, not active);
     taken out again after the test."""
-    from pathly_orchestrator.supervisor import registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     topics: list[str] = []
 
@@ -172,7 +172,7 @@ def finished(project):
 def test_a_finished_run_only_the_registry_knows_is_placed_by_its_entry(
     client, project, other_project, finished, status
 ):
-    from pathly_orchestrator.http_server.blueprints.control._helpers import (
+    from sky_tower_orchestrator.http_server.blueprints.control._helpers import (
         ACTIVE_STATUSES,
     )
 

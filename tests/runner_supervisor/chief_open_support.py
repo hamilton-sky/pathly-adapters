@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 from chief_session_guard import _no_watcher_outlives_its_test
 
-from pathly_orchestrator.supervisor import chief_session
-from pathly_orchestrator.supervisor.chief_session import open_chief
+from sky_tower_orchestrator.supervisor import chief_session
+from sky_tower_orchestrator.supervisor.chief_session import open_chief
 
 PROMPT = "---\ntier: operator\n---\nYou are the chief of this project."
 WATCHER_PREFIX = "chief-watch-"
@@ -45,7 +45,7 @@ def project(tmp_path: Path) -> str:
 def chief_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     root = tmp_path / "chief sessions"
     monkeypatch.setattr(chief_session, "_chief_root", lambda: root)
-    monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", "8123")
+    monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", "8123")
     return root
 
 

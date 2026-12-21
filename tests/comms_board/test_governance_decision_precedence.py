@@ -28,9 +28,9 @@ def _decision(text: str, ts: str) -> dict:
 
 
 def _render(monkeypatch, decisions, escalations=()):
-    import pathly_orchestrator.db.queries.comms as cq
-    import pathly_orchestrator.runner.comms_context as cc
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.db.queries.comms as cq
+    import sky_tower_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(cq, "get_pending_decisions", lambda *a, **k: list(decisions))
     monkeypatch.setattr(cq, "get_active_escalations", lambda *a, **k: list(escalations))
@@ -129,7 +129,7 @@ def test_board_runs_get_the_same_governance_rendering_as_flow_runs():
     ordering, no timestamps, no precedence rule, no gate note. That is the path the
     evaluator and single-agent runs take — the very runs the original finding came from —
     so the weaker copy was doing the damage the flow-path fix was written to prevent."""
-    from pathly_orchestrator.supervisor.board_run import _format_board_info
+    from sky_tower_orchestrator.supervisor.board_run import _format_board_info
 
     block = _format_board_info(
         decisions=[_decision(GATE, TS_GATE), _decision(UNBLOCK, TS_UNBLOCK)],
@@ -144,7 +144,7 @@ def test_board_runs_get_the_same_governance_rendering_as_flow_runs():
 
 
 def test_board_info_with_no_governance_renders_nothing_for_it():
-    from pathly_orchestrator.supervisor.board_run import _format_board_info
+    from sky_tower_orchestrator.supervisor.board_run import _format_board_info
 
     assert _format_board_info(decisions=[], escalations=[], recent=[]) == ""
     only_recent = _format_board_info(

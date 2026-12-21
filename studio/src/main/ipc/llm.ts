@@ -66,7 +66,7 @@ async function loadLlamaCpp() {
   } catch (err) {
     llamaLoadError =
       'Local LLM unavailable — node-llama-cpp requires Electron 33+ (Node 22). ' +
-      'Upgrade Electron in devDependencies, or use PATHLY_CHAT_BACKEND=ollama. ' +
+      'Upgrade Electron in devDependencies, or use SKY_TOWER_CHAT_BACKEND=ollama. ' +
       `Original error: ${err instanceof Error ? err.message : String(err)}`
     throw new Error(llamaLoadError)
   }

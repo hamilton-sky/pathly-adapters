@@ -32,7 +32,7 @@ export interface WsRow {
   isRoot: boolean
   /** Folder-like row — toggles instead of selecting. */
   isFolder: boolean
-  /** A feature folder (direct child of pathly/features) — offers "Open board". */
+  /** A feature folder (direct child of tower/features) — offers "Open board". */
   isFeature: boolean
   open: boolean
   /** The currently-selected file. */
@@ -56,11 +56,11 @@ export interface WsMenu {
  */
 export interface WorkspaceTreeController {
   rows: WsRow[]
-  /** The pinned pathly/ subtree, rendered above the project root. Empty if none. */
+  /** The pinned tower/ subtree, rendered above the project root. Empty if none. */
   pinnedRows: WsRow[]
   filter: string
-  /** Which tree the search box filters: the whole project, or only pathly/. */
-  searchScope: 'project' | 'pathly'
+  /** Which tree the search box filters: the whole project, or only tower/. */
+  searchScope: 'project' | 'tower'
   /** How search results render: filtered tree (in place) or a flat results list. */
   searchView: 'tree' | 'list'
   editValue: string
@@ -71,7 +71,7 @@ export interface WorkspaceTreeController {
   toast: string | null
 
   setFilter(v: string): void
-  setSearchScope(scope: 'project' | 'pathly'): void
+  setSearchScope(scope: 'project' | 'tower'): void
   setSearchView(view: 'tree' | 'list'): void
   /** Highlight a file (no open), or toggle a folder. Single-click never opens. */
   select(row: WsRow): void

@@ -2,23 +2,23 @@
 // All USER-triggered, renderer-side — the generating agent never posts to the board. Writes
 // the artifact to a file and posts it as a comms artifact via the existing commsApi.
 
-import { writeFile } from '../../services/pathlyApi'
+import { writeFile } from '../../services/towerApi'
 import { apiPostArtifact } from '../../store/commsApi'
 
-/** Artifact of `pathly/features/<feature>/…` (or legacy `pathly/plans/…`) → that feature's
+/** Artifact of `tower/features/<feature>/…` (or legacy `tower/plans/…`) → that feature's
  *  board; anything else → global. */
 export function boardTargetForFile(filePath: string): {
   feature: string
   board: string
   scope: string
 } {
-  const m = filePath.replace(/\\/g, '/').match(/\/pathly\/(?:features|plans)\/([^/]+)\//)
+  const m = filePath.replace(/\\/g, '/').match(/\/tower\/(?:features|plans)\/([^/]+)\//)
   if (m) return { feature: m[1], board: 'feature', scope: m[1] }
   return { feature: 'global', board: 'global', scope: 'global' }
 }
 
 /**
- * Project-level home for board artifact copies — `<root>/pathly/board-artifacts/<fileName>`.
+ * Project-level home for board artifact copies — `<root>/tower/board-artifacts/<fileName>`.
  * Board copies live HERE, not next to the source, so archiving/moving a plan folder doesn't
  * dangle the board card. `fs.write` creates the dir on demand. Returns '' when no root is
  * known so callers can fall back to a next-to-source path.
@@ -26,7 +26,7 @@ export function boardTargetForFile(filePath: string): {
 export function boardArtifactPath(projectRoot: string, fileName: string): string {
   const root = projectRoot.replace(/\\/g, '/').replace(/\/$/, '')
   if (!root) return ''
-  return `${root}/pathly/board-artifacts/${fileName}`
+  return `${root}/tower/board-artifacts/${fileName}`
 }
 
 /**

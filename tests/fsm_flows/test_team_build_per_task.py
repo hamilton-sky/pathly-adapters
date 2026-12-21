@@ -12,26 +12,26 @@ from pathlib import Path
 import pytest
 import yaml
 
-import pathly_data
-from pathly_orchestrator.fsm.engine_actions import run_gates
-from pathly_orchestrator.fsm.engine_transitions import evaluate_transition_rules
+import sky_tower_data
+from sky_tower_orchestrator.fsm.engine_actions import run_gates
+from sky_tower_orchestrator.fsm.engine_transitions import evaluate_transition_rules
 
 
 def _team_build_flow() -> dict:
-    p = Path(pathly_data.__file__).parent / "core" / "flows" / "team-build.flow.yaml"
+    p = Path(sky_tower_data.__file__).parent / "core" / "flows" / "team-build.flow.yaml"
     return yaml.safe_load(p.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 def _seed_goal(scope: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         get_db(),
@@ -44,8 +44,8 @@ def _seed_goal(scope: str) -> str:
 
 
 def _seed_task(scope: str, gid: str, status: str, deps=None) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     tid = post_message(
@@ -67,8 +67,8 @@ def _seed_task(scope: str, gid: str, status: str, deps=None) -> str:
 
 # ── count helpers ─────────────────────────────────────────────────────────────
 def test_counts_ready_and_incomplete():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_tasks import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_tasks import (
         count_incomplete_tasks_for_goal,
         count_ready_tasks_for_goal,
     )

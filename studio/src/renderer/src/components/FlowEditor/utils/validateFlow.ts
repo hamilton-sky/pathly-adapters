@@ -2,7 +2,7 @@ import type { FlowYaml } from '../../../types'
 
 type FlowValidationScope = 'flow' | 'node' | 'edge' | 'export'
 
-/** Adapters the FSM validator accepts (src/pathly_orchestrator/fsm/state.py `_KNOWN_ADAPTERS`). */
+/** Adapters the FSM validator accepts (src/sky_tower_orchestrator/fsm/state.py `_KNOWN_ADAPTERS`). */
 const KNOWN_ADAPTERS = new Set(['claude', 'codex', 'copilot', 'antigravity'])
 
 export interface FlowValidationIssue {
@@ -137,7 +137,7 @@ export function validateFlow(data: FlowYaml, knownBehaviors: string[] = []): Flo
     }
   }
 
-  // Validate adapter_map — mirrors the FSM validator (src/pathly_orchestrator/fsm/state.py).
+  // Validate adapter_map — mirrors the FSM validator (src/sky_tower_orchestrator/fsm/state.py).
   // A non-empty adapter_map must map to known adapters and declared states. A missing
   // `default` is only a warning: serializeFlow injects 'claude' when the flow is saved.
   const adapterMap = data.adapter_map

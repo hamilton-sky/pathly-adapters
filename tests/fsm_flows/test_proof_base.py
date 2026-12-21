@@ -27,15 +27,15 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.task_proof import get_task
-from pathly_orchestrator.fsm.gates import _proof_record as proof_record
-from pathly_orchestrator.proof import tree
-from pathly_orchestrator.supervisor.task_retry import retry_task
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.task_proof import get_task
+from sky_tower_orchestrator.fsm.gates import _proof_record as proof_record
+from sky_tower_orchestrator.proof import tree
+from sky_tower_orchestrator.supervisor.task_retry import retry_task
 
 FLOOR = {"type": "floor_gate", "on_fail": "FLOOR_FAILURES.md"}
 
@@ -57,7 +57,7 @@ def floored(flow) -> dict:
 def goal_loop() -> dict:
     """``goal-loop`` with one ``floor_gate`` on ``DRAINING->DONE``."""
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/flows/goal-loop.flow.yaml")
         .read_text(encoding="utf-8")
     )

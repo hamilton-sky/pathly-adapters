@@ -30,7 +30,7 @@ function stripAnsi(s: string): string {
 //     answer is written TRUST_ANSWER_DELAY_MS after the screen is seen.
 //   • BYPASS PERMISSIONS — the --dangerously-skip-permissions confirmation.
 //
-// Answering these automatically is the intended behavior here: Pathly is a headless
+// Answering these automatically is the intended behavior here: Sky Tower is a headless
 // orchestrator (no human in the per-step loop), the run already carries an explicit
 // autonomy flag, and cwd is validated under $HOME before spawn. We log every auto-answer
 // so it stays auditable rather than silent.

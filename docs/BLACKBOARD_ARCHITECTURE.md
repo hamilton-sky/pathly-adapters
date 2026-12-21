@@ -1,7 +1,7 @@
-# The Blackboard Architecture — the research, and how Pathly implements it
+# The Blackboard Architecture — the research, and how Sky Tower implements it
 
 _Written 2026-07-22, from an assessment produced by an agent that spent a full session working
-**inside** Pathly's own cadence (the `state-one-authority` dogfood: 3 goals / 10 board tasks,
+**inside** Sky Tower's own cadence (the `state-one-authority` dogfood: 3 goals / 10 board tasks,
 grounded per-task via board context + code intel, statuses posted back to the board). The
 evidence claims below are first-hand._
 
@@ -94,12 +94,12 @@ problem wherever leverage is highest is what "opportunistic" means.
 
 ---
 
-## 3. Pathly's implementation
+## 3. Sky Tower's implementation
 
-Pathly ("a board-driven control plane for orchestrating headless multi-agent software
+Sky Tower ("a board-driven control plane for orchestrating headless multi-agent software
 development") maps onto the anatomy directly:
 
-| Blackboard concept | Pathly realization |
+| Blackboard concept | Sky Tower realization |
 |---|---|
 | Blackboard | The **comms board**: `comms_messages` + `comms_artifacts` in the central SQLite DB, exposed via `/comms/*` |
 | Hypothesis types | **Typed messages**: `decision`, `status`, `question`, `escalation`, `task`, artifacts |
@@ -113,7 +113,7 @@ development") maps onto the anatomy directly:
 
 ```
                  ┌──────────────────────────────────────────────┐
-                 │            PATHLY BOARD (SQLite)             │
+                 │            SKY_TOWER BOARD (SQLite)             │
                  │  global ── project ── feature   (scopes)     │
                  │  decisions · tasks(DAG) · artifacts · Q&A    │
                  │  status · escalations        ← typed rows    │
@@ -136,9 +136,9 @@ development") maps onto the anatomy directly:
 
 > **The agents are deliberately amnesiac, so the board isn't just coordination — it's the
 > entire memory of the system.** Classic KSs were resident processes watching the board;
-> Pathly's are ephemeral CLI one-shots that die after every step. All continuity lives in
+> Sky Tower's are ephemeral CLI one-shots that die after every step. All continuity lives in
 > the substrate. Most agent frameworks bolt memory onto agents (conversation history, vector
-> stores); Pathly inverts it — context is *reconstructed* per spawn from typed, scoped board
+> stores); Sky Tower inverts it — context is *reconstructed* per spawn from typed, scoped board
 > state. The intelligence lives in the substrate and the composition, not in any agent.
 > Sessions are disposable; the board accumulates. That's the blackboard idea taken further
 > than the originals, and it's the correct architecture for LLM agents, where context
@@ -158,11 +158,11 @@ Two more structural moves worth naming:
 
 ### The deliberate deviation
 
-Classic blackboard control is **opportunistic**; Pathly's is mostly **deterministic** (FSM
+Classic blackboard control is **opportunistic**; Sky Tower's is mostly **deterministic** (FSM
 stages, dependency-ordered DAG frontier). Only the evaluator and the decision gate are
 opportunistic. For software delivery this is the right trade — auditability and
-reproducibility beat emergence — but it makes Pathly a **plan-first blackboard**, not a
-discovery-driven one. (BB1 solved "control as reasoning"; Pathly solves "control as
+reproducibility beat emergence — but it makes Sky Tower a **plan-first blackboard**, not a
+discovery-driven one. (BB1 solved "control as reasoning"; Sky Tower solves "control as
 contract.")
 
 ### DAG tasks — the strongest single design
@@ -183,7 +183,7 @@ graph state. Multi-agent variants share memory by **message passing** or a **sha
 transcript**.
 
 ```
-INDUSTRY (session-centric)                 PATHLY (substrate-centric)
+INDUSTRY (session-centric)                 SKY_TOWER (substrate-centric)
 ─────────────────────────                  ──────────────────────────
 ┌─ Agent A ────────────┐                   ┌─ any agent (stateless) ─┐
 │ [msg][msg][msg][msg] │ ← memory IS       │  spawn → context is     │
@@ -198,7 +198,7 @@ INDUSTRY (session-centric)                 PATHLY (substrate-centric)
    dies with the session                   └─────────────────────────┘
 ```
 
-| Dimension | Session-centric (typical frameworks) | Pathly |
+| Dimension | Session-centric (typical frameworks) | Sky Tower |
 |---|---|---|
 | Memory home | Inside the agent (message list, checkpoint, vector store per agent) | Outside every agent (DB-backed board) |
 | Continuity | Dies or degrades with the session; summarization loses structure | Accumulates permanently; typed rows never "compress away" |
@@ -209,7 +209,7 @@ INDUSTRY (session-centric)                 PATHLY (substrate-centric)
 | Crash/restart | Lose or replay the conversation | Any agent respawns; the board is unaffected |
 | Auditability | Read a transcript | Query typed state; exports (`STATE.json`, `BOARD.json`, `EVENTS.jsonl`) for git/audit |
 
-The one-line contrast: **industry frameworks give agents a memory; Pathly gives the *system*
+The one-line contrast: **industry frameworks give agents a memory; Sky Tower gives the *system*
 a memory and makes the agents disposable.** That is the blackboard thesis, executed with
 modern parts (SQLite, HTTP, CLI one-shots, prompt composition).
 

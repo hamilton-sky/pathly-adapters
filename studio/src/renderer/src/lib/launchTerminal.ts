@@ -41,7 +41,7 @@ export async function launchTerminal(params: LaunchTerminalParams): Promise<void
   const kind: TerminalKind = command === 'claude' ? 'claude' : command === 'codex' ? 'codex' : command === 'agy' ? 'antigravity' : 'shell'
   addTab(id, label, pane, kind, plan, stage)
   try {
-    await window.pathly?.terminal?.spawn(id, projectPath, command)
+    await window.tower?.terminal?.spawn(id, projectPath, command)
   } catch (err) {
     surfaceSpawnError(id, err)
   }
@@ -73,13 +73,13 @@ export async function writeToTerminal(
     try {
       if (kind === 'shell') {
         addTab(tabId, 'Shell', 'left', 'shell', plan, stage)
-        await window.pathly?.terminal?.spawn(tabId, projectPath, undefined)
+        await window.tower?.terminal?.spawn(tabId, projectPath, undefined)
       } else if (kind === 'antigravity') {
         addTab(tabId, 'antigravity', 'left', 'antigravity', plan, stage)
-        await window.pathly?.terminal?.spawn(tabId, projectPath, 'agy')
+        await window.tower?.terminal?.spawn(tabId, projectPath, 'agy')
       } else {
         addTab(tabId, kind === 'claude' ? 'claude' : 'codex', 'left', kind, plan, stage)
-        await window.pathly?.terminal?.spawn(tabId, projectPath, kind)
+        await window.tower?.terminal?.spawn(tabId, projectPath, kind)
       }
     } catch (err) {
       surfaceSpawnError(tabId, err)
@@ -101,7 +101,7 @@ export async function writeToTerminal(
       const fallback = setTimeout(resolve, 5000)
       let buf = ''
       const promptPatterns = kind === 'shell' ? ['$ ', '# ', '> '] : ['> ']
-      const unsub = window.pathly?.terminal?.onData(tabId, (data: string) => {
+      const unsub = window.tower?.terminal?.onData(tabId, (data: string) => {
         // Strip ANSI escape codes before scanning for the prompt
         buf += data.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').replace(/\x1b\][\s\S]*?(?:\x07|\x1b\\)/g, '')
         if (promptPatterns.some((p) => buf.includes(p))) {
@@ -123,15 +123,15 @@ export async function writeToTerminal(
   } else if (kind === 'shell') {
     cmdText = sanitized
   } else if (kind === 'antigravity') {
-    cmdText = 'Use Pathly ' + sanitized.replace(/^\/pathly\s*/, '')
+    cmdText = 'Use Sky Tower ' + sanitized.replace(/^\/tower\s*/, '')
   } else {
-    cmdText = 'Use Pathly ' + sanitized.replace(/^\/pathly\s*/, '')
+    cmdText = 'Use Sky Tower ' + sanitized.replace(/^\/tower\s*/, '')
   }
 
   // Send command + Enter as one atomic PTY write so readline processes them together.
   // Splitting into two writes with a delay was racy — the Enter sometimes arrived
   // while Claude Code was still flushing startup output, confusing readline.
-  window.pathly?.terminal?.write(tabId, cmdText + '\r')
+  window.tower?.terminal?.write(tabId, cmdText + '\r')
 
   return tabId
 }

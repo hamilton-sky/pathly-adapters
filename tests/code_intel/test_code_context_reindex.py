@@ -14,7 +14,7 @@ import pytest
 
 @pytest.fixture()
 def cc(monkeypatch):
-    import pathly_orchestrator.runner.code_context as _cc
+    import sky_tower_orchestrator.runner.code_context as _cc
 
     monkeypatch.setattr(_cc, "_resolve_backend", lambda: "cli")
     monkeypatch.setattr(_cc, "_resolve_tool", lambda: "codebase-memory-mcp")

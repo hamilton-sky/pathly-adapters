@@ -3,7 +3,7 @@
 The autouse conftest fixture patches Path.home(), so the 'global' scope lands in a temp dir.
 """
 
-from pathly_orchestrator.skills.abilities import (
+from sky_tower_orchestrator.skills.abilities import (
     ability_segments,
     delete_ability,
     list_abilities,
@@ -25,7 +25,7 @@ def test_write_and_read_project_ability(tmp_path):
     assert row["category"] == "build" and row["name"] == "react-web"
     assert row["label"] == "React web"  # from the first '# ' heading
     assert row["scope"] == "project"
-    assert row["path"].endswith("pathly/abilities/build/react-web.md")
+    assert row["path"].endswith("tower/abilities/build/react-web.md")
     assert read_ability("build/react-web", proj) == row
 
 
@@ -110,8 +110,8 @@ def test_board_run_composes_abilities(tmp_path):
     """supervisor.board_run._compose_skill_body appends the selected ability FILES at spawn,
     and stays byte-identical to the plain board-default compose when none are selected.
     """
-    from pathly_orchestrator.supervisor.board_run import _compose_skill_body
-    from pathly_orchestrator.skills.compose import compose_skill
+    from sky_tower_orchestrator.supervisor.board_run import _compose_skill_body
+    from sky_tower_orchestrator.skills.compose import compose_skill
 
     proj = str(tmp_path / "proj")
     write_ability(

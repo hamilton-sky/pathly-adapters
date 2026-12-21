@@ -32,7 +32,7 @@ function isPathSafe(filePath: string): boolean {
 
 function libraryRoot(): string {
   return app.isPackaged
-    ? path.join(process.resourcesPath, 'pathly-library')
+    ? path.join(process.resourcesPath, 'tower-library')
     : path.resolve(app.getAppPath(), '..')
 }
 
@@ -154,7 +154,7 @@ export function registerFsHandlers(): void {
   })
 
   ipcMain.handle('fs:userHome', async (): Promise<string> => {
-    return path.join(app.getPath('home'), '.pathly')
+    return path.join(app.getPath('home'), '.sky-tower')
   })
 
   ipcMain.handle('fs:appRoot', async (): Promise<string> => {

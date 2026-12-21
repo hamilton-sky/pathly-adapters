@@ -18,7 +18,7 @@ def _no_async_embed(monkeypatch):
     module-global one-time-migration guard in db.connection), which otherwise
     causes intermittent 'no such table: comms_messages' flakes when these tests
     run alongside one another or other comms suites."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -26,7 +26,7 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -106,8 +106,8 @@ def test_comms_supersede_validation(client):
 
 def test_comms_supersede_excluded_from_pending_decisions(client):
     """A superseded decision is excluded from get_pending_decisions()."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_pending_decisions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_pending_decisions
 
     old_id = _post_decision(client, "Use PostgreSQL")
     new_id = _post_decision(client, "Use SQLite")
@@ -131,8 +131,8 @@ def test_comms_supersede_excluded_from_pending_decisions(client):
 
 def test_comms_supersede_message_helper_directly():
     """supersede_message() returns correct status strings."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message, supersede_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message, supersede_message
 
     conn = get_db()
     old_id = post_message(

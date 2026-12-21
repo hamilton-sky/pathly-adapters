@@ -18,7 +18,7 @@ const TOOLS: HqToolSpec[] = [{ name: 'pause_run', description: 'd', parameters: 
 function stubModel(text: string, proposals: HqToolProposal[]) {
   let onDone: (t: string) => void = () => {}
   const chat = vi.fn(async (..._args: unknown[]) => { onDone(text); return { proposals } })
-  Object.assign(window.pathly, {
+  Object.assign(window.tower, {
     llm: {
       chat,
       onToken: () => () => {},

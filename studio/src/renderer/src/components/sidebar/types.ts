@@ -1,7 +1,7 @@
-import type { PathlyItemType } from '../../types'
+import type { SkyTowerItemType } from '../../types'
 
 export interface Section {
   label: string
-  type: PathlyItemType
+  type: SkyTowerItemType
   dir: string
 }

@@ -83,6 +83,6 @@ export const useRunRegistryStore = create<RunRegistryState>()(
       entriesForProject: (projectRoot) =>
         Object.values(get().activeRuns).filter((e) => e.projectRoot === projectRoot),
     }),
-    { name: 'pathly:active-runs' },
+    { name: 'tower:active-runs' },
   ),
 )

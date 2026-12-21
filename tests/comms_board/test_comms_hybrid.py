@@ -15,14 +15,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -60,14 +60,14 @@ def _post(
 
 def test_comms_hybrid_fts_available_flag_exists():
     """_FTS_AVAILABLE is exported from db.connection."""
-    import pathly_orchestrator.db.connection as _conn_mod
+    import sky_tower_orchestrator.db.connection as _conn_mod
 
     assert isinstance(_conn_mod._FTS_AVAILABLE, bool)
 
 
 def test_comms_hybrid_fts_available_is_true_after_migration(client):
     """After get_db() migrations, _FTS_AVAILABLE should be True (FTS5 bundled with SQLite)."""
-    import pathly_orchestrator.db.connection as _conn_mod
+    import sky_tower_orchestrator.db.connection as _conn_mod
 
     _conn_mod.get_db()  # ensure init has run
     assert (
@@ -82,8 +82,8 @@ def test_comms_hybrid_fts_available_is_true_after_migration(client):
 
 def test_comms_hybrid_keyword_returns_matching_message(client):
     """search_by_keyword returns a message whose text matches the query."""
-    import pathly_orchestrator.db.connection as _conn_mod
-    from pathly_orchestrator.db.queries.comms import search_by_keyword
+    import sky_tower_orchestrator.db.connection as _conn_mod
+    from sky_tower_orchestrator.db.queries.comms import search_by_keyword
 
     mid = _post(client, "setupWebGL crash in renderer process")
     conn = _conn_mod.get_db()
@@ -99,8 +99,8 @@ def test_comms_hybrid_keyword_returns_matching_message(client):
 
 def test_comms_hybrid_keyword_empty_boards_returns_empty():
     """search_by_keyword returns [] when boards or scopes is empty."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import search_by_keyword
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import search_by_keyword
 
     conn = get_db()
     assert search_by_keyword(conn, "hello", [], ["demo"]) == []
@@ -109,8 +109,8 @@ def test_comms_hybrid_keyword_empty_boards_returns_empty():
 
 def test_comms_hybrid_keyword_no_match_returns_empty(client):
     """search_by_keyword returns [] when no messages match the query."""
-    from pathly_orchestrator.db.connection import _FTS_AVAILABLE, get_db
-    from pathly_orchestrator.db.queries.comms import search_by_keyword
+    from sky_tower_orchestrator.db.connection import _FTS_AVAILABLE, get_db
+    from sky_tower_orchestrator.db.queries.comms import search_by_keyword
 
     _post(client, "completely unrelated content about authentication")
     conn = get_db()
@@ -131,8 +131,8 @@ def test_comms_hybrid_keyword_no_match_returns_empty(client):
 
 def test_comms_hybrid_returns_message_for_keyword_query(client):
     """search_by_hybrid finds a message by keyword when embedding is None."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import search_by_hybrid
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import search_by_hybrid
 
     mid = _post(client, "setupWebGL crash in renderer process")
     conn = get_db()
@@ -145,8 +145,8 @@ def test_comms_hybrid_returns_message_for_keyword_query(client):
 
 def test_comms_hybrid_ranking_exact_match_ranks_first(client):
     """The message whose text matches the query exactly ranks first in hybrid results."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import search_by_hybrid
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import search_by_hybrid
 
     _post(client, "unrelated content about deployment pipelines")
     _post(client, "another message about logging infrastructure")
@@ -162,8 +162,8 @@ def test_comms_hybrid_ranking_exact_match_ranks_first(client):
 
 def test_comms_hybrid_empty_boards_returns_empty():
     """search_by_hybrid returns [] when boards or scopes is empty."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import search_by_hybrid
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import search_by_hybrid
 
     conn = get_db()
     assert search_by_hybrid(conn, "hello", None, [], ["demo"]) == []
@@ -172,8 +172,8 @@ def test_comms_hybrid_empty_boards_returns_empty():
 
 def test_comms_hybrid_embedding_none_falls_back_to_keyword(client):
     """search_by_hybrid with query_embedding=None uses keyword search only."""
-    import pathly_orchestrator.db.connection as _conn_mod
-    from pathly_orchestrator.db.queries.comms import search_by_hybrid
+    import sky_tower_orchestrator.db.connection as _conn_mod
+    from sky_tower_orchestrator.db.queries.comms import search_by_hybrid
 
     mid = _post(client, "Redis cache invalidation strategy")
     conn = _conn_mod.get_db()
@@ -189,8 +189,8 @@ def test_comms_hybrid_embedding_none_falls_back_to_keyword(client):
 
 def test_comms_hybrid_with_fake_embedding_merges_results(client, monkeypatch):
     """search_by_hybrid merges BM25 and semantic results via RRF."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import search_by_hybrid
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import search_by_hybrid
 
     mid_kw = _post(client, "setupWebGL crash in renderer")
     mid_sem = _post(client, "graphics pipeline initialization failure")
@@ -198,7 +198,7 @@ def test_comms_hybrid_with_fake_embedding_merges_results(client, monkeypatch):
     # Fake embedding returns a non-None list so the semantic path is taken
     fake_embedding = [0.1] * 384
     # Monkeypatch search_by_embedding to return the second message (semantic match)
-    import pathly_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
 
     original_sem = _comms_mod.search_by_embedding
 
@@ -226,6 +226,6 @@ def test_comms_hybrid_with_fake_embedding_merges_results(client, monkeypatch):
 
 def test_comms_hybrid_rrf_constant_value():
     """_RRF_K constant is 60 as specified."""
-    from pathly_orchestrator.db.queries.comms import _RRF_K
+    from sky_tower_orchestrator.db.queries.comms import _RRF_K
 
     assert _RRF_K == 60

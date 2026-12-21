@@ -1,4 +1,4 @@
-// HQ copilot (pathly/features/hq-copilot): when a board is open, HQ's local
+// HQ copilot (tower/features/hq-copilot): when a board is open, HQ's local
 // model answers from a live, token-budgeted board packet that the SERVER
 // assembles. POST /hq/prompt returns the exact system prompt + user turn to
 // send (or a read-only redirect for an action request), plus the manifest of

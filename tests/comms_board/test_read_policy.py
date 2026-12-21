@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from pathly_orchestrator.runner.read_policy import (
+from sky_tower_orchestrator.runner.read_policy import (
     BUILTIN_DEFAULTS,
     NEVER_WITHHELD_TYPES,
     policy_predicate,

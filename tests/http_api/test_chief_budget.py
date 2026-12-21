@@ -129,10 +129,10 @@ def test_the_cost_a_flow_start_runs_at_when_it_states_none_is_start_runs_own():
     route passes ``start_run``; if ``start_run`` changed its default they would part."""
     import inspect
 
-    from pathly_orchestrator.http_server.blueprints.control._cost import (
+    from sky_tower_orchestrator.http_server.blueprints.control._cost import (
         DEFAULT_FLOW_COST_USD,
     )
-    from pathly_orchestrator.supervisor.api import start_run
+    from sky_tower_orchestrator.supervisor.api import start_run
 
     own = inspect.signature(start_run).parameters["max_cost_usd"].default
 
@@ -518,7 +518,7 @@ def test_a_session_has_its_own_count(client, project, other_project, flow_runs):
 
 def test_a_chief_cannot_change_its_own_limit(client, project, flow_runs):
     """``PUT /db/settings/<key>`` is not a route a chief may call (ticket 08)."""
-    from pathly_orchestrator.db.queries.app_settings import get_setting
+    from sky_tower_orchestrator.db.queries.app_settings import get_setting
 
     setting(LIMIT_KEY, "1")
     chief = _chief("operator", project)
@@ -566,7 +566,7 @@ def _columns(conn) -> dict:
 
 
 def test_the_migration_adds_the_column_to_a_database_that_has_the_table():
-    from pathly_orchestrator.db.migrations_chief import add_chief_tables
+    from sky_tower_orchestrator.db.migrations_chief import add_chief_tables
 
     conn = sqlite3.connect(":memory:")
     conn.execute(OLD_CHIEF_SESSIONS)
@@ -585,7 +585,7 @@ def test_the_migration_adds_the_column_to_a_database_that_has_the_table():
 
 
 def test_the_migration_runs_twice_on_an_old_and_on_a_new_database():
-    from pathly_orchestrator.db.migrations_chief import add_chief_tables
+    from sky_tower_orchestrator.db.migrations_chief import add_chief_tables
 
     old, new = sqlite3.connect(":memory:"), sqlite3.connect(":memory:")
     old.execute(OLD_CHIEF_SESSIONS)
@@ -613,7 +613,7 @@ class _AlterFails(sqlite3.Connection):
 
 
 def test_a_failed_alter_that_leaves_the_column_missing_is_not_swallowed():
-    from pathly_orchestrator.db.migrations_chief import add_chief_tables
+    from sky_tower_orchestrator.db.migrations_chief import add_chief_tables
 
     conn = sqlite3.connect(":memory:", factory=_AlterFails)
     conn.execute(OLD_CHIEF_SESSIONS)
@@ -625,7 +625,7 @@ def test_a_failed_alter_that_leaves_the_column_missing_is_not_swallowed():
 
 
 def test_a_column_another_connection_added_first_is_not_an_error():
-    from pathly_orchestrator.db.migrations_chief import add_chief_tables
+    from sky_tower_orchestrator.db.migrations_chief import add_chief_tables
 
     conn = sqlite3.connect(":memory:", factory=_AlterFails)
     conn.also_adds = True
@@ -637,7 +637,9 @@ def test_a_column_another_connection_added_first_is_not_an_error():
 
 
 def test_the_additive_migrations_run_twice_on_the_live_database(project):
-    from pathly_orchestrator.db.migrations_incremental import _add_additive_migrations
+    from sky_tower_orchestrator.db.migrations_incremental import (
+        _add_additive_migrations,
+    )
 
     chief = _chief("operator", project)
     db().execute("UPDATE chief_sessions SET runs_started = 4")

@@ -1,0 +1,98 @@
+import type { FlowYaml } from '../types'
+
+export const readFile        = (path: string): Promise<string | null>                                         => window.tower.fs.read(path)
+export const writeFile       = (path: string, content: string): Promise<void>                                 => window.tower.fs.write(path, content)
+export const deleteFile      = (path: string): Promise<void>                                                  => window.tower.fs.delete(path)
+export const listDir         = (dir: string): Promise<string[]>                                               => window.tower.fs.list(dir)
+export const listDirs        = (dir: string): Promise<string[]>                                               => window.tower.fs.listDirs(dir)
+export const getAppRoot      = (): Promise<string>                                                            => window.tower.fs.appRoot()
+export const pickFolder      = (): Promise<string | null>                                                     => window.tower.fs.pickFolder()
+const publish         = (cwd: string): Promise<number | null>                                         => window.tower.shell.publish(cwd)
+export const upgrade         = (): Promise<number | null>                                                    => window.tower.shell.upgrade()
+export const onPublishOutput = (cb: (line: string) => void): (() => void)                                    => window.tower.shell.onOutput(cb)
+export const openWindow      = (path: string): Promise<void>                                                  => window.tower.shell.openWindow(path)
+const openSlide       = (filePath: string): Promise<void>                                             => window.tower.shell.openSlide(filePath)
+export const getDsPort       = (): Promise<number>                                                           => window.tower.shell.dsPort()
+const fsmPing         = (): Promise<boolean>                                                           => window.tower.fsm.ping()
+const watchStart      = (projectPath: string, topic: string): Promise<void>                           => window.tower.watch.start(projectPath, topic)
+const onWatchEvent    = (cb: (data: { path: string; content: string }) => void): (() => void)         => window.tower.watch.onEvent(cb)
+
+/** Directories a fresh Sky Tower workspace ships with. `project` is the PROJECT-scope
+ *  home (its board's artifacts land in tower/project/artifacts/), so it's scaffolded
+ *  up front like `features` rather than appearing only on first project artifact. */
+const SKY_TOWER_SCAFFOLD_DIRS = ['features', 'project', 'debugs', 'explorations', 'lessons']
+
+/**
+ * Ensure a picked folder is a Sky Tower workspace: if it has no tower/ directory,
+ * create tower/ with its core sub-dirs so the workspace sidebar (and its pinned
+ * tower section) always has something to show. Best-effort — never blocks open.
+ */
+export async function scaffoldSkyTowerWorkspace(root: string): Promise<void> {
+  try {
+    const dirs = await window.tower.fs.listDirs(root).catch(() => [] as string[])
+    if (dirs.includes('tower')) return
+    for (const d of SKY_TOWER_SCAFFOLD_DIRS) {
+      await window.tower.fs.write(`${root}/tower/${d}/.gitkeep`, '')
+    }
+  } catch {
+    /* ignore — scaffolding is best-effort */
+  }
+}
+
+
+
+async function fetchFlow(name: string): Promise<{ name: string; flow_yaml: string; file_path: string } | null> {
+  const { apiFetch } = await import('../lib/config')
+  try {
+    const r = await apiFetch(`/flows/${encodeURIComponent(name)}`)
+    if (!r.ok) return null
+    return r.json()
+  } catch {
+    return null
+  }
+}
+
+export async function saveFlow(name: string, flow_yaml: string): Promise<void> {
+  const { apiFetch } = await import('../lib/config')
+  await apiFetch(`/flows/${encodeURIComponent(name)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ flow_yaml }),
+  })
+}
+
+export async function fetchFlowGraph(
+  name: string
+): Promise<{ name: string; graph: FlowYaml } | null> {
+  const { apiFetch } = await import('../lib/config')
+  try {
+    const r = await apiFetch(`/flows/${encodeURIComponent(name)}/graph`)
+    if (!r.ok) return null
+    return r.json()
+  } catch {
+    return null
+  }
+}
+
+export async function saveFlowGraph(name: string, graph: FlowYaml): Promise<void> {
+  const { apiFetch } = await import('../lib/config')
+  await apiFetch(`/flows/${encodeURIComponent(name)}/graph`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ graph }),
+  })
+}
+
+/** Mark a feature DONE from the board (the goals-section "Mark done" button).
+ *  POSTs the DB-API mark-done route, which writes the fsm_state row — so the
+ *  /db/features card leaves its seeded initial state and renders DONE —
+ *  and logs a STATE_TRANSITION. Resolves on 2xx; throws otherwise so the caller reverts. */
+export async function markFeatureDone(projectPath: string, featureId: string): Promise<void> {
+  const { apiFetch } = await import('../lib/config')
+  const r = await apiFetch(`/db/features/${encodeURIComponent(featureId)}/done`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project_root: projectPath }),
+  })
+  if (!r.ok) throw new Error(`mark-done failed: ${r.status}`)
+}

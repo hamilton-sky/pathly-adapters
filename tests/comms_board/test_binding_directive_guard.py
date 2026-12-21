@@ -41,9 +41,9 @@ from chief_human_support import (
 )
 from directives_support import TEXT, _recency_path, _token_of
 
-from pathly_orchestrator.board_mirror import hydrate_board
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.http_server.run_identity import CallerIdentity
+from sky_tower_orchestrator.board_mirror import hydrate_board
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.http_server.run_identity import CallerIdentity
 
 # --- /comms/post with supersedes ------------------------------------------------------
 
@@ -82,7 +82,7 @@ def test_no_other_role_retires_one_either(client, project, chief_root, role):
             "scope": project,
             "supersedes": [old],
         },
-        headers={"X-Pathly-Run-Token": _token_of(role, project)},
+        headers={"X-Tower-Run-Token": _token_of(role, project)},
     )
 
     assert resp.status_code == 200, resp.get_data(as_text=True)
@@ -94,14 +94,14 @@ def test_no_other_role_retires_one_either(client, project, chief_root, role):
 def test_a_post_with_no_token_does_not_retire_one(
     client, project, chief_root, monkeypatch, secret
 ):
-    from pathly_orchestrator.http_server import middleware
+    from sky_tower_orchestrator.http_server import middleware
 
     opened = open_session(project, chief_root)
     old = directive(client, opened)
     headers = {}
     if secret:
         monkeypatch.setattr(middleware, "_api_secret", SECRET)
-        headers["X-Pathly-Secret"] = SECRET
+        headers["X-Tower-Secret"] = SECRET
 
     resp = decision(client, None, project, supersedes=[old], headers=headers)
 
@@ -127,7 +127,7 @@ def test_the_chief_retires_a_directive_by_posting_over_it(client, project, chief
             "scope": project,
             "supersedes": [old],
         },
-        headers={"X-Pathly-Run-Token": opened.run_token},
+        headers={"X-Tower-Run-Token": opened.run_token},
     )
 
     assert resp.status_code == 200, resp.get_data(as_text=True)
@@ -182,13 +182,13 @@ def test_a_request_with_no_token_cannot_supersede_one(client, project, chief_roo
 def test_the_server_secret_alone_cannot_supersede_one(
     client, project, chief_root, monkeypatch, origin
 ):
-    from pathly_orchestrator.http_server import middleware
+    from sky_tower_orchestrator.http_server import middleware
 
     monkeypatch.setattr(middleware, "_api_secret", SECRET)
     opened = open_session(project, chief_root)
     old = directive(client, opened)
     new = directive(client, opened, text="Use spaces.")
-    headers = {"X-Pathly-Secret": SECRET}
+    headers = {"X-Tower-Secret": SECRET}
     if origin:
         headers["Origin"] = "http://localhost:5173"
 
@@ -263,7 +263,7 @@ def test_not_even_the_chief_deletes_one(client, project, chief_root):
 def test_the_delete_refusal_is_in_the_db_function_for_every_caller(
     client, project, chief_root
 ):
-    from pathly_orchestrator.db.queries.comms import soft_delete_message
+    from sky_tower_orchestrator.db.queries.comms import soft_delete_message
 
     opened = open_session(project, chief_root)
     old = directive(client, opened)
@@ -314,7 +314,7 @@ def test_a_directive_a_builder_has_read_is_refused_as_binding_not_as_locked(
 def test_the_db_function_answers_binding_for_a_directive_a_builder_has_read(
     client, project, chief_root, force
 ):
-    from pathly_orchestrator.db.queries.comms import soft_delete_message
+    from sky_tower_orchestrator.db.queries.comms import soft_delete_message
 
     opened = open_session(project, chief_root)
     old = directive(client, opened)
@@ -410,13 +410,13 @@ def test_a_project_board_file_row_comes_back_as_an_ordinary_decision(project, tm
 def test_hydrate_over_http_plants_nothing(client, project, tmp_path):
     root = tmp_path / "proj"
     write_board(
-        root / "pathly" / "project" / "BOARD.json",
+        root / "tower" / "project" / "BOARD.json",
         "project",
         project,
         [forged("planted-3", "project", project)],
     )
     write_board(
-        root / "pathly" / "features" / "feat-y" / "BOARD.json",
+        root / "tower" / "features" / "feat-y" / "BOARD.json",
         "feature",
         "feat-y",
         [forged("planted-4", "project", project, text="from a feature file")],
@@ -453,7 +453,7 @@ def test_hydrate_over_http_plants_nothing(client, project, tmp_path):
     ids=lambda v: f"{v.kind}-{v.role}" if hasattr(v, "kind") else str(v),
 )
 def test_only_a_live_run_whose_role_is_chief_may_retire(identity, may):
-    from pathly_orchestrator.http_server.blueprints.comms._supersede_on_post import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._supersede_on_post import (
         chief_may_retire,
     )
 
@@ -461,7 +461,7 @@ def test_only_a_live_run_whose_role_is_chief_may_retire(identity, may):
 
 
 def test_is_binding_reads_the_column_the_standing_orders_query_reads(project):
-    from pathly_orchestrator.http_server.blueprints.comms._supersede_on_post import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._supersede_on_post import (
         is_binding,
     )
 
@@ -477,7 +477,7 @@ def test_is_binding_reads_the_column_the_standing_orders_query_reads(project):
 
 @pytest.mark.parametrize("flag", [0, 1, 2, -1])
 def test_is_binding_and_the_standing_orders_query_never_disagree(project, flag):
-    from pathly_orchestrator.http_server.blueprints.comms._supersede_on_post import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._supersede_on_post import (
         is_binding,
     )
 
@@ -491,7 +491,7 @@ def test_the_delete_guard_and_the_standing_orders_query_never_disagree(project, 
     """``soft_delete_message`` reads ``binding`` in its own statement: it must refuse exactly
     the rows the standing-orders query lists (``force`` or not, so ``locked`` cannot hide it).
     """
-    from pathly_orchestrator.db.queries.comms import soft_delete_message
+    from sky_tower_orchestrator.db.queries.comms import soft_delete_message
 
     mid = binding_support.post("Never push.", scope=project, binding=flag)
     standing = mid in standing_ids(project)
@@ -503,7 +503,7 @@ def test_the_delete_guard_and_the_standing_orders_query_never_disagree(project, 
 
 
 def test_apply_supersedes_outside_a_request_does_not_retire_one(project):
-    from pathly_orchestrator.http_server.blueprints.comms._supersede_on_post import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._supersede_on_post import (
         apply_supersedes,
     )
 

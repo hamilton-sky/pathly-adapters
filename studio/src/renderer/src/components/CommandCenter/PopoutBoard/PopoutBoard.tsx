@@ -22,7 +22,7 @@ interface PopoutBoardProps {
 }
 
 // A single board torn off into its own OS window. It talks to the same local
-// Pathly server (127.0.0.1:8765) as the main window — each window opens its own
+// Sky Tower server (127.0.0.1:8765) as the main window — each window opens its own
 // HTTP + SSE connection, so this stays fully live. projectStore does NOT persist
 // projectPath, so it is seeded here from the query param the opener passed.
 export function PopoutBoard({ scope, feature, project, name }: PopoutBoardProps): JSX.Element {

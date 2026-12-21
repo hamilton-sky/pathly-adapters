@@ -10,7 +10,7 @@
 // Paths assume this file sits at:
 //   src/components/MarkdownEditor/AnalysisGalleryPanel/analysisSidecar.ts
 
-import { readFile, writeFile, deleteFile } from '../../../services/pathlyApi'
+import { readFile, writeFile, deleteFile } from '../../../services/towerApi'
 import {
   type AnalysisSidecar,
   type AnalysisEntry,

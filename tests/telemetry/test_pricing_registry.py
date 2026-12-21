@@ -1,7 +1,7 @@
 """Unit tests for PricingRegistry.compute()."""
 
 import pytest
-from pathly_orchestrator.http_server.telemetry_registry import PricingRegistry
+from sky_tower_orchestrator.http_server.telemetry_registry import PricingRegistry
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_claude_sonnet_estimated(registry):
 
 
 def test_estimate_cost_infers_provider_from_model_prefix():
-    from pathly_orchestrator.db.pricing import estimate_cost
+    from sky_tower_orchestrator.db.pricing import estimate_cost
 
     cost, source = estimate_cost("gpt-4o", 1_000_000, 0)
     assert source == "estimated"
@@ -85,7 +85,7 @@ def test_estimate_cost_infers_provider_from_model_prefix():
 
 
 def test_estimate_cost_zero_tokens_is_unpriced():
-    from pathly_orchestrator.db.pricing import estimate_cost
+    from sky_tower_orchestrator.db.pricing import estimate_cost
 
     cost, source = estimate_cost("claude-x", 0, 0)
     assert (cost, source) == (0.0, "unpriced")

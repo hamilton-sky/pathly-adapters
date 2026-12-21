@@ -12,14 +12,14 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -27,8 +27,8 @@ def client():
 
 
 def _post_goal(scope: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         get_db(),
@@ -42,8 +42,8 @@ def _post_goal(scope: str) -> str:
 
 
 def _post_task(scope: str, goal_id: str, status: str = "pending", deps=None) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     tid = post_message(
@@ -94,7 +94,7 @@ def test_goals_rollup_counts_by_status(client):
 
 def test_ready_updates_as_deps_complete(client):
     """A task blocked behind a dep becomes ready once the dep is done."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     scope = "grm-ready"
     g = _post_goal(scope)

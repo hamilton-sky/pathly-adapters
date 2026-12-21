@@ -6,7 +6,7 @@ goal_id[:8] for uniqueness. This matters most for multi-goal features, where you
 goals/backend-.../ , goals/frontend-.../ , goals/db-.../ side by side.
 """
 
-from pathly_orchestrator.supervisor.slug import _slugify
+from sky_tower_orchestrator.supervisor.slug import _slugify
 
 
 def test_readable_base_is_first_meaningful_words():

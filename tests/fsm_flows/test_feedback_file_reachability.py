@@ -24,19 +24,19 @@ from importlib.resources import files
 import pytest
 import yaml
 
-from pathly_orchestrator.fsm import route_feedback
+from sky_tower_orchestrator.fsm import route_feedback
 
 
 def _flow(name: str) -> dict:
     return yaml.safe_load(
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath(f"core/flows/{name}.flow.yaml")
         .read_text(encoding="utf-8")
     )
 
 
 def _route(tmp_path, flow: str, filename: str) -> dict | None:
-    storage = tmp_path / "pathly" / "features" / "topic-a"
+    storage = tmp_path / "tower" / "features" / "topic-a"
     (storage / "feedback").mkdir(parents=True, exist_ok=True)
     (storage / "feedback" / filename).write_text("blocked\n", encoding="utf-8")
     return route_feedback(_flow(flow), storage)

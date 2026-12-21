@@ -1,6 +1,6 @@
 """T1 — the end-to-end GOLDEN-PATH smoke test (production-readiness P0).
 
-The canonical Pathly loop is: a goal is decomposed into a task DAG, and an executor DRAINS
+The canonical Sky Tower loop is: a goal is decomposed into a task DAG, and an executor DRAINS
 that DAG to DONE. Every piece exists in isolation — test_dag_scheduler_db.py covers
 claim/fail/reclaim at the DB layer; test_runner_fsm_integration.py covers the FSM/team driver —
 but NOTHING drove `goal -> executor dispatch -> scheduler drain -> DONE` as one flow. That seam
@@ -33,14 +33,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Posting a message must not spawn a background embed thread mid-test."""
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 def _seed_goal(conn, scope: str) -> str:
     """Insert a real goal row (executor is set via executor_override at dispatch)."""
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         conn,
@@ -53,7 +53,7 @@ def _seed_goal(conn, scope: str) -> str:
 
 
 def _seed_task(conn, scope: str, goal_id: str, text: str, depends_on=None) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -93,11 +93,11 @@ def _drain_goal(
     scheduler, the real DB. `_run_stage_via_terminal` is the one thing stubbed — it is the CLI
     spawn — patched on the `supervisor` package because `fan_out._drain` calls it from there.
     """
-    import pathly_orchestrator.supervisor as _sup
-    from pathly_orchestrator.supervisor import fan_out
-    from pathly_orchestrator.supervisor.goal_decomposer import board_run_topic
-    from pathly_orchestrator.supervisor.goal_executor import _LOOP_FLOW
-    from pathly_orchestrator.supervisor.state import RunnerState
+    import sky_tower_orchestrator.supervisor as _sup
+    from sky_tower_orchestrator.supervisor import fan_out
+    from sky_tower_orchestrator.supervisor.goal_decomposer import board_run_topic
+    from sky_tower_orchestrator.supervisor.goal_executor import _LOOP_FLOW
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     def _fake(state, instructions, adapter, model, run_id, broadcast_fn, **_kw):
         return spawn(state, instructions, adapter, model, run_id, broadcast_fn)
@@ -130,7 +130,7 @@ def test_goal_loop_drains_dag_to_done(tmp_path, monkeypatch):
     """GOLDEN PATH: a goal + a 3-task DAG (B depends on A; C independent) drains to DONE through
     the REAL loop executor. Assert every task reaches 'done' via real claim->complete, the
     scheduler's own tally agrees, and the dependency is respected (A runs before B)."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "golden-path-drain"
@@ -171,7 +171,7 @@ def test_goal_loop_cascades_block_on_failure(tmp_path, monkeypatch):
     cascades to 'blocked'; an independent task still completes. Exercises fail_task via the real
     loop, not just the DB query — so a broken agent halts its branch, loudly, not silently.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "golden-path-fail"
@@ -210,7 +210,7 @@ def test_goal_loop_fails_task_on_failure_outcome(tmp_path, monkeypatch):
     (explicit error / non-zero exit / outcome='failed') must mark the task FAILED — not 'done' just
     because the process didn't raise. A clean process exit over broken work is the exact hole.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "golden-path-fail-outcome"
@@ -245,7 +245,7 @@ def test_goal_loop_surfaces_deadlocked_dag(tmp_path, monkeypatch):
     never becomes ready, so the frontier drains leaving it pending forever. The executor must
     SURFACE that as deadlocked/blocked, not return a clean-looking result that hides stuck work.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "golden-path-deadlock"
@@ -275,7 +275,7 @@ def test_goal_loop_spawns_headless_not_interactive(tmp_path, monkeypatch):
     and wrote ZERO AGENT_DONE, so the task failed on the exit-code floor and its dependent cascaded to
     blocked. Assert the executor hands the spawn a headless state so the real one-shot argv carries the
     prompt."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "loop-headless"
@@ -304,7 +304,7 @@ def test_goal_loop_posts_supervisor_progress(tmp_path, monkeypatch):
     headless loop run shows no board progress at all (only the final card-drain), which is exactly
     what a live run exposed. (The single executor gets the equivalent via the /comms/tasks handlers.)
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "loop-progress"
@@ -332,7 +332,7 @@ def test_goal_loop_broadcast_task_done_carries_text(tmp_path, monkeypatch):
     """The loop's task_done/task_failed SSE events must carry the task TEXT, so Studio can toast a
     meaningful label instead of a bare id. The renderer's task-completion toast reads `data.text`.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "loop-bcast"

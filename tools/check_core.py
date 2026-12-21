@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pathly core consistency checker.
+Sky Tower core consistency checker.
 Verifies:
   1. No bare plans/, explorations/, or debugs/ path references in core/
   2. Skill/agent files referenced in SKILLS_OVERVIEW.md exist on disk
@@ -13,8 +13,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CORE = os.path.join(ROOT, "src", "pathly_data", "core")
-ADAPTERS = os.path.join(ROOT, "src", "pathly_data", "adapters")
+CORE = os.path.join(ROOT, "src", "sky_tower_data", "core")
+ADAPTERS = os.path.join(ROOT, "src", "sky_tower_data", "adapters")
 ADAPTER_NAMES = ["claude", "codex", "copilot"]
 
 failures: list[str] = []
@@ -26,7 +26,7 @@ BARE_PATH_PATTERN = re.compile(
     re.IGNORECASE
 )
 # Patterns that are already correctly prefixed — skip these
-ALREADY_PREFIXED = re.compile(r'pathly/(plans|explorations|debugs)/')
+ALREADY_PREFIXED = re.compile(r'tower/(plans|explorations|debugs)/')
 
 def check_bare_paths() -> None:
     for dirpath, _, filenames in os.walk(CORE):
@@ -62,11 +62,11 @@ def check_doc_references() -> None:
     with open(overview, encoding='utf-8') as f:
         content = f.read()
     for m in SKILL_REF_PATTERN.finditer(content):
-        target = os.path.join(ROOT, "src", "pathly_data", "core", "skills", m.group(1) + ".md")
+        target = os.path.join(ROOT, "src", "sky_tower_data", "core", "skills", m.group(1) + ".md")
         if not os.path.exists(target):
             failures.append(f"DEAD_REF  SKILLS_OVERVIEW.md → core/skills/{m.group(1)}.md not found")
     for m in AGENT_REF_PATTERN.finditer(content):
-        target = os.path.join(ROOT, "src", "pathly_data", "core", "agents", m.group(1) + ".md")
+        target = os.path.join(ROOT, "src", "sky_tower_data", "core", "agents", m.group(1) + ".md")
         if not os.path.exists(target):
             failures.append(f"DEAD_REF  SKILLS_OVERVIEW.md → core/agents/{m.group(1)}.md not found")
 
@@ -112,7 +112,7 @@ def check_cross_references() -> None:
                 for lineno, line in enumerate(f, 1):
                     for m in CROSS_REF_PATTERN.finditer(line):
                         target_rel = m.group(1)  # e.g. core/skills/flow/go.md
-                        target = os.path.join(ROOT, "src", "pathly_data", target_rel)
+                        target = os.path.join(ROOT, "src", "sky_tower_data", target_rel)
                         if not os.path.exists(target):
                             failures.append(
                                 f"DEAD_XREF  {rel}:{lineno}  {target_rel} not found"

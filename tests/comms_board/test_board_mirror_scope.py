@@ -2,7 +2,7 @@
 
 ``board_from_scope`` used to call any scope with a ``/`` a project board, so a relative or
 traversing scope (``../proj-b``, ``/a/../b``) made ``write_board_mirror`` create
-``<scope>/pathly/project/BOARD.json`` wherever the path led, relative to the server's working
+``<scope>/tower/project/BOARD.json`` wherever the path led, relative to the server's working
 directory included. The scope is request-derived (it is the scope of a posted row), so the
 mirror now answers only a normalised absolute root on the project board and one plain folder
 name on a feature board, and ignores anything else. Every spelling a caller really sends keeps
@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator import board_mirror
-from pathly_orchestrator.board_mirror import (
+from sky_tower_orchestrator import board_mirror
+from sky_tower_orchestrator.board_mirror import (
     board_from_scope,
     board_mirror_path,
     flush_dirty,
@@ -23,8 +23,8 @@ from pathly_orchestrator.board_mirror import (
     mark_board_dirty_by_scope,
     write_board_mirror,
 )
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
 ROOTS = [
     "/home/me/proj",
@@ -70,7 +70,7 @@ REFUSED = [
 
 def _mirrors(root):
     """The board mirrors under ``root``, apart from the global one in the fake home."""
-    return [p for p in root.rglob("BOARD.json") if ".pathly" not in p.parts]
+    return [p for p in root.rglob("BOARD.json") if ".sky-tower" not in p.parts]
 
 
 @pytest.fixture(autouse=True)
@@ -152,7 +152,7 @@ def test_a_feature_mirror_path_is_one_plain_folder_name(tmp_path, scope):
 def test_a_plain_name_has_a_feature_mirror_path(tmp_path, name):
     path = board_mirror_path("feature", name, str(tmp_path))
 
-    assert path == tmp_path / "pathly" / "features" / name / "BOARD.json"
+    assert path == tmp_path / "tower" / "features" / name / "BOARD.json"
 
 
 def test_a_relative_traversing_scope_plants_nothing_through_the_hook(
@@ -199,4 +199,4 @@ def test_a_legitimate_project_root_still_gets_its_mirror(tmp_path, root):
     mark_board_dirty_by_scope(scope)
     flush_dirty(get_db())
 
-    assert (folder / "pathly" / "project" / "BOARD.json").is_file()
+    assert (folder / "tower" / "project" / "BOARD.json").is_file()

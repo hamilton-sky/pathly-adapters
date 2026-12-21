@@ -1,4 +1,4 @@
-import pathly_telemetry.storage as storage_mod
+import sky_tower_telemetry.storage as storage_mod
 
 
 def test_activity_rotates_at_5mb(tmp_path, monkeypatch):

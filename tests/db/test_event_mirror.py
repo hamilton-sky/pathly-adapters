@@ -13,11 +13,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pathly_orchestrator.event_mirror as em
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.fsm_events import append_event as db_append_event
-from pathly_orchestrator.event_mirror import (
+import sky_tower_orchestrator.event_mirror as em
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.fsm_events import append_event as db_append_event
+from sky_tower_orchestrator.event_mirror import (
     backfill_event_mirrors,
     event_mirror_path,
     flush_dirty,
@@ -32,8 +32,8 @@ def _reset_dirty() -> None:
 
 
 def _feature_dir(tmp_path: Path, feature: str) -> Path:
-    """A flat feature dir <root>/pathly/features/<feature> (created)."""
-    d = tmp_path / "proj" / "pathly" / "features" / feature
+    """A flat feature dir <root>/tower/features/<feature> (created)."""
+    d = tmp_path / "proj" / "tower" / "features" / feature
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -42,7 +42,7 @@ def _feature_dir(tmp_path: Path, feature: str) -> Path:
 
 
 def test_event_mirror_path_appends_events_jsonl(tmp_path):
-    d = tmp_path / "pathly" / "features" / "feat"
+    d = tmp_path / "tower" / "features" / "feat"
     assert event_mirror_path(d) == d / "EVENTS.jsonl"
 
 
@@ -179,7 +179,7 @@ def test_backfill_skips_feature_without_dir_on_disk(tmp_path):
     )
     backfill_event_mirrors(conn)  # must not raise
     assert not (
-        Path(root) / "pathly" / "features" / "ghost-feature" / "EVENTS.jsonl"
+        Path(root) / "tower" / "features" / "ghost-feature" / "EVENTS.jsonl"
     ).exists()
 
 

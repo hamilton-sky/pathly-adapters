@@ -1,5 +1,5 @@
 import pytest
-from pathly_orchestrator.storage_paths import _is_unsafe_topic, _safe_topic
+from sky_tower_orchestrator.storage_paths import _is_unsafe_topic, _safe_topic
 
 
 def test_normal_slug_passes_through():
@@ -18,7 +18,7 @@ def test_absolute_forward_slash_raises():
 
 
 def test_absolute_backslash_path_raises():
-    topic = "C:\\Users\\Yafit\\pathly-adapters"
+    topic = "C:\\Users\\Yafit\\sky-tower"
     with pytest.raises(ValueError, match="unsafe topic"):
         _safe_topic(topic)
 

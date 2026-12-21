@@ -17,10 +17,10 @@ import importlib.util
 import inspect
 import textwrap
 
-HELPER_PACKAGE = "pathly_orchestrator.http_server.blueprints"
+HELPER_PACKAGE = "sky_tower_orchestrator.http_server.blueprints"
 # Outside ``blueprints/``, the one module a view hands the request's body to: the answer routes
 # read ``answer`` through ``chief_cite.answer_text(data)`` (chief-agent 10).
-BODY_HELPER_MODULES = ("pathly_orchestrator.http_server.chief_cite",)
+BODY_HELPER_MODULES = ("sky_tower_orchestrator.http_server.chief_cite",)
 # A helper takes the request's body under one of these parameter names.
 BODY_PARAMETERS = {"body", "data"}
 _READERS = {"read_json_body", "get_json"}

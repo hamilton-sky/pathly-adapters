@@ -1,4 +1,4 @@
-// The chief's session routes (pathly/features/chief-agent): GET /chief/presets, GET
+// The chief's session routes (tower/features/chief-agent): GET /chief/presets, GET
 // /chief/session, POST /chief/open, POST /chief/close, and its notices (chief-autopilot 08):
 // GET /chief/notices, POST /chief/notices/read. The server resolves a chief's tier from the
 // preset name and enforces it; Studio only shows what these routes report. Reads are fail-soft
@@ -111,7 +111,7 @@ export async function openChief(req: OpenChiefRequest): Promise<OpenChiefResult>
     }
     return { ok: false, status: res.status, error: String(data.error ?? `HTTP ${res.status}`) }
   } catch (err) {
-    return { ok: false, status: 0, error: `Pathly server unreachable: ${String(err)}` }
+    return { ok: false, status: 0, error: `Sky Tower server unreachable: ${String(err)}` }
   }
 }
 

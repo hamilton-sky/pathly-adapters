@@ -51,7 +51,7 @@ export function ModelSelector(): JSX.Element {
   // Check LLM backend availability once on mount (with timeout to avoid hanging on Electron <33)
   useEffect(() => {
     const timeout = setTimeout(() => setLlmAvailable(false), 4000)
-    window.pathly.llm.isAvailable()
+    window.tower.llm.isAvailable()
       .then((ok) => { clearTimeout(timeout); setLlmAvailable(ok) })
       .catch(() => { clearTimeout(timeout); setLlmAvailable(false) })
     return () => clearTimeout(timeout)
@@ -59,7 +59,7 @@ export function ModelSelector(): JSX.Element {
 
   // Sync Ollama state
   useEffect(() => {
-    window.pathly.llm.ollamaAvailable()
+    window.tower.llm.ollamaAvailable()
       .then(({ available, models }) => setOllama(available, models))
       .catch(() => setOllama(false, []))
   }, [setOllama])
@@ -141,7 +141,7 @@ export function ModelSelector(): JSX.Element {
     setLastProgress(prev => ({ ...prev, [modelId]: 0 }))
     setProgress(modelId, 1)
 
-    const removeDl = window.pathly.llm.onDownloadProgress(({ modelId: id, pct }) => {
+    const removeDl = window.tower.llm.onDownloadProgress(({ modelId: id, pct }) => {
       if (id !== modelId && id !== tag) return
       setProgress(modelId, Math.max(1, pct))
       setProgressText(prev => ({ ...prev, [modelId]: `downloading… ${pct}%` }))
@@ -155,11 +155,11 @@ export function ModelSelector(): JSX.Element {
           if (text) setProgressText(prev => ({ ...prev, [modelId]: text }))
         })
         // Refresh Ollama model list
-        const { models } = await window.pathly.llm.ollamaAvailable()
+        const { models } = await window.tower.llm.ollamaAvailable()
         setOllama(true, models)
       } else {
         // GGUF download (requires Electron 33+ / node-llama-cpp v3)
-        const removeLoad = window.pathly.llm.onLoadProgress(({ pct, text }) => {
+        const removeLoad = window.tower.llm.onLoadProgress(({ pct, text }) => {
           setProgress(modelId, pct)
           if (text) setProgressText(prev => ({ ...prev, [modelId]: text }))
         })

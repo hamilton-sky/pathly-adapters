@@ -21,8 +21,8 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.supervisor.registry import get_run
-from pathly_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.supervisor.state import RunnerState
 
 SCOPE = "feat-unf"
 DRAIN_DAG_CLAIM = {"run_id": "$GOAL_ID-single"}
@@ -30,7 +30,7 @@ DRAIN_DAG_CLAIM = {"run_id": "$GOAL_ID-single"}
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -38,8 +38,8 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_reconciliation_window(monkeypatch):
     """The early-advance path starts a billing window that waits for the PTY; none comes here."""
-    import pathly_orchestrator.supervisor.terminal as _terminal
-    from pathly_orchestrator.supervisor.registry import drop_run
+    import sky_tower_orchestrator.supervisor.terminal as _terminal
+    from sky_tower_orchestrator.supervisor.registry import drop_run
 
     monkeypatch.setattr(
         _terminal, "_reconciliation_window", lambda run, *a, **k: drop_run(run.run_id)
@@ -48,7 +48,7 @@ def _no_reconciliation_window(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -56,7 +56,7 @@ def client():
 
 
 def _state(tmp_path: Path) -> RunnerState:
-    storage = tmp_path / "pathly" / "features" / SCOPE
+    storage = tmp_path / "tower" / "features" / SCOPE
     storage.mkdir(parents=True, exist_ok=True)
     state = RunnerState(
         topic=SCOPE,
@@ -75,8 +75,8 @@ def _state(tmp_path: Path) -> RunnerState:
 
 
 def _task(text: str = "Build X. Files: a. Done when: b.", deps=None) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     tid = post_message(
@@ -91,7 +91,7 @@ def _task(text: str = "Build X. Files: a. Done when: b.", deps=None) -> str:
 
 
 def _row(tid: str) -> dict:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -121,9 +121,9 @@ def _spawn(
     """Run one board spawn. Its agent claims ``tid`` with drain-dag's literal body and its run
     token, optionally marks it done, optionally writes its own success AGENT_DONE, then ends.
     """
-    from pathly_orchestrator import eventlog
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.terminal import _run_stage_via_terminal
+    from sky_tower_orchestrator import eventlog
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.terminal import _run_stage_via_terminal
 
     state = _state(tmp_path)
     seen: dict = {}
@@ -134,7 +134,7 @@ def _spawn(
         r = client.post(
             "/comms/tasks/claim",
             json={"message_id": tid, **DRAIN_DAG_CLAIM},
-            headers={"X-Pathly-Run-Token": payload["run_token"]},
+            headers={"X-Tower-Run-Token": payload["run_token"]},
         )
         seen["claim"] = r.get_json()
         if finish_task:
@@ -176,7 +176,7 @@ def _detail(client, run_id: str) -> dict:
 
 
 def _last_agent_done(run_id: str) -> dict:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     rows = (
         get_db()
@@ -192,7 +192,7 @@ def _last_agent_done(run_id: str) -> dict:
 
 
 def _invocation_rows(run_id: str) -> int:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -274,8 +274,8 @@ def test_the_freed_task_is_claimed_by_the_next_run(client, tmp_path):
 
 
 def test_at_the_attempt_limit_the_task_fails_and_escalates(client, tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), "goal.task_max_attempts", "2")
     tid = _task()
@@ -316,7 +316,7 @@ def test_a_run_whose_task_is_done_keeps_success(client, tmp_path):
 
 
 def _events_of(event_type: str, run_id: str) -> list:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     rows = (
         get_db()

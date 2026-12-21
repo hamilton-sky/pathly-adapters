@@ -12,7 +12,7 @@ export function StepQueue(): JSX.Element {
 
   async function handleApprove(step: AutomationStep): Promise<void> {
     try {
-      const result = await window.pathly.automation.executeStep(step.action)
+      const result = await window.tower.automation.executeStep(step.action)
       if (result.success) {
         advanceToNext()
       } else {

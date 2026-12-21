@@ -20,8 +20,8 @@ from chief_human_support import (
 from directives_support import _post, _recency_path, _row
 from mirror_drain_support import _mirrors_are_drained
 
-from pathly_orchestrator.http_server.blueprints.comms import directives
-from pathly_orchestrator.http_server.run_identity import CallerIdentity
+from sky_tower_orchestrator.http_server.blueprints.comms import directives
+from sky_tower_orchestrator.http_server.run_identity import CallerIdentity
 
 
 def _identity_that_changes_after_the_first_lookup(monkeypatch) -> list[CallerIdentity]:

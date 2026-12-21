@@ -189,7 +189,7 @@
   opacity: 0.7;
 }
 
-/* Layer colour on the card: ability = accent, locked Pathly fragment = muted + inert. */
+/* Layer colour on the card: ability = accent, locked Sky Tower fragment = muted + inert. */
 .cellCard[data-layer='ability'] {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--bg-surface1));
 }

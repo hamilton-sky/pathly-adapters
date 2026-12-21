@@ -81,8 +81,6 @@ openai==2.31.0
 orjson==3.11.7
 packaging==26.0
 pandas==3.0.0
--e git+https://github.com/hamilton-sky/pathly-adapters.git@fb4d83bffad472c128d942a0282d1a58825c7661#egg=pathly_adapters
--e git+https://github.com/hamilton-sky/pathly.git@e7f07eb89cd77999696d97844bc0801e1b495614#egg=pathly_engine&subdirectory=pathly-engine
 pathspec==1.1.1
 pdfminer.six==20251230
 pdfplumber==0.11.9
@@ -167,3 +165,4 @@ userpath==1.9.2
 uv==0.8.3
 uvicorn==0.40.0
 Werkzeug==3.1.8
+-e .

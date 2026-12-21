@@ -5,7 +5,7 @@ import { useTerminalStore } from '../store/terminalStore'
 import { useToastStore } from '../store/toastStore'
 import { attachProgress } from './shared/RunPill/progress'
 import type { TerminalTab } from '../types/terminal'
-import { apiFetch, PATHLY_API_BASE } from '../lib/config'
+import { apiFetch, SKY_TOWER_API_BASE } from '../lib/config'
 import * as xtermRegistry from './Terminal/xtermRegistry'
 
 /**
@@ -30,7 +30,7 @@ export function TerminalSpawnListener(): null {
     // per-line → done toasts the Markdown Editor already shows (via the shared attachProgress),
     // instead of a separate ad-hoc mechanism. Keyed by tab so onExit can finish + clean up.
     const progressByTab = new Map<string, { stop: () => void; label: string }>()
-    const exitUnsub = window.pathly.terminal.onExit((tabId: string, exitCode?: number) => {
+    const exitUnsub = window.tower.terminal.onExit((tabId: string, exitCode?: number) => {
       const entry = progressByTab.get(tabId)
       if (!entry) return
       entry.stop()
@@ -87,8 +87,8 @@ export function TerminalSpawnListener(): null {
       // The per-run identity token (best-effort mint → may be absent). Handed to the main
       // process only, which puts it in the child env; never stored in the renderer or logged.
       const runToken = typeof data.run_token === 'string' && data.run_token ? data.run_token : undefined
-      void window.pathly.terminal.registerRunner(tab_id, topic, run_id, label, category, runToken)
-        .then(() => window.pathly.terminal.spawn(tab_id, cwd, undefined, argv, initialInput))
+      void window.tower.terminal.registerRunner(tab_id, topic, run_id, label, category, runToken)
+        .then(() => window.tower.terminal.spawn(tab_id, cwd, undefined, argv, initialInput))
         .then(() => {
           useTerminalStore.getState().updateTabStatus(tab_id, 'running')
           apiFetch('/runner/terminal/started', {
@@ -103,14 +103,14 @@ export function TerminalSpawnListener(): null {
     const killTerminal = (tabId: string | undefined): void => {
       const id = tabId ?? useRunnerStore.getState().activeRunnerTabId
       if (!id) return
-      void window.pathly.terminal.kill(id).catch(() => { /* PTY may already be gone */ })
+      void window.tower.terminal.kill(id).catch(() => { /* PTY may already be gone */ })
       xtermRegistry.dispose(id)
       useTerminalStore.getState().closeTab(id)
     }
 
     const connect = (): void => {
       try {
-        es = new EventSource(`${PATHLY_API_BASE}/events/spawn`)
+        es = new EventSource(`${SKY_TOWER_API_BASE}/events/spawn`)
         es.onopen = () => { retry = 0 }
         es.onmessage = (e: MessageEvent) => {
           try {

@@ -12,7 +12,7 @@ vi.mock('../../../../services/aiRouter', async () => {
     }),
   }
 })
-vi.mock('../../../../services/pathlyApi', () => ({
+vi.mock('../../../../services/towerApi', () => ({
   readFile: vi.fn().mockResolvedValue('# Doc\n## Storage\nWAL.\n## API\nroutes.\n'),
   deleteFile: vi.fn().mockResolvedValue(true),
 }))
@@ -29,14 +29,14 @@ vi.mock('../../../../store/commsApi', () => ({
 }))
 
 import * as aiRouter from '../../../../services/aiRouter'
-import * as pathlyApi from '../../../../services/pathlyApi'
+import * as towerApi from '../../../../services/towerApi'
 import * as commsApi from '../../../../store/commsApi'
 import * as skillCompose from '../../../../services/skillCompose'
 import { AI_SELECTION_OFF } from '../../../../services/aiRouter'
 import { summarizeArtifact } from './summarizeArtifact'
 
 const runJob = aiRouter.runJob as ReturnType<typeof vi.fn>
-const readFile = pathlyApi.readFile as ReturnType<typeof vi.fn>
+const readFile = towerApi.readFile as ReturnType<typeof vi.fn>
 const composeClientSkill = skillCompose.composeClientSkill as ReturnType<typeof vi.fn>
 const fetchArtifacts = commsApi.fetchArtifacts as ReturnType<typeof vi.fn>
 const apiEditMessage = commsApi.apiEditMessage as ReturnType<typeof vi.fn>

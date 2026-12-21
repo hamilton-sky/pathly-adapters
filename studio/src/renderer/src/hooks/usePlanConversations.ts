@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
-import { readFile } from '../services/pathlyApi'
+import { readFile } from '../services/towerApi'
 import type { ConvRow } from '../types'
 
 // Columns that are never the human-readable title
@@ -76,7 +76,7 @@ function usePlanConversations(topicOverride?: string | null): { planConvs: ConvR
     if (!projectPath || !topic) { setPlanConvs([]); return }
     async function loadPlan(): Promise<void> {
       try {
-        const md = await readFile(`${projectPath}/pathly/features/${topic}/PROGRESS.md`)
+        const md = await readFile(`${projectPath}/tower/features/${topic}/PROGRESS.md`)
         if (!md) { setPlanConvs([]); return }
         setPlanConvs(parseProgressMd(md))
       } catch { setPlanConvs([]) }

@@ -127,7 +127,7 @@ export function useDraftDiff(originalPath: string, draftPath: string, comments: 
   useEffect(() => {
     setLoading(true)
     setError(false)
-    Promise.all([window.pathly.fs.read(originalPath), window.pathly.fs.read(draftPath)])
+    Promise.all([window.tower.fs.read(originalPath), window.tower.fs.read(draftPath)])
       .then(([orig, draft]) => {
         setOriginalText(orig ?? '')
         const origSections = parseIntoSections(orig ?? '')
@@ -166,7 +166,7 @@ export function useDraftDiff(originalPath: string, draftPath: string, comments: 
   useEffect(() => {
     if (loading || error) return
     const interval = setInterval(() => {
-      window.pathly.fs
+      window.tower.fs
         .read(draftPath)
         .then((content) => {
           if (content === null) setError(true)

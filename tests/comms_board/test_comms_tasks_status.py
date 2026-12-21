@@ -16,14 +16,14 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -47,7 +47,7 @@ def _post_task(client, text: str, scope: str) -> str:
 
 
 def _make_task_pending(message_id: str) -> None:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     conn.execute(
@@ -58,7 +58,7 @@ def _make_task_pending(message_id: str) -> None:
 
 def _status_texts(scope: str) -> list[str]:
     """Guaranteed supervisor-side status lines posted for a scope, oldest first."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     rows = conn.execute(

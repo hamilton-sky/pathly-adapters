@@ -26,7 +26,7 @@ import time
 
 import pytest
 
-from pathly_orchestrator.supervisor import fan_out
+from sky_tower_orchestrator.supervisor import fan_out
 
 
 class _FakeState:
@@ -53,7 +53,7 @@ def _flow(parallel_states=None) -> dict:
 
 def _make_task(conn, scope: str, text: str, lane: str = "default", files=None) -> str:
     """A pending task. `files=None` mirrors every DAG production posts today (undeclared)."""
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -135,7 +135,7 @@ def test_bodiless_entry_is_opt_in_with_defaults_not_absent():
 
 def test_non_parallel_state_spawns_once_with_identical_arguments(monkeypatch):
     """No parallel_states entry -> exactly one _run_stage_via_terminal, args unchanged."""
-    import pathly_orchestrator.supervisor as _sup
+    import sky_tower_orchestrator.supervisor as _sup
 
     calls: list = []
 
@@ -171,7 +171,7 @@ def test_non_parallel_state_spawns_once_with_identical_arguments(monkeypatch):
 
 
 def test_parallel_state_drains_every_ready_task(monkeypatch):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "fanout-drain"
@@ -179,7 +179,7 @@ def test_parallel_state_drains_every_ready_task(monkeypatch):
 
     records: dict = {}
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor._run_stage_via_terminal",
+        "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
         _make_fake_spawn(records, sleep_s=0.02, cost=0.25),
     )
 
@@ -211,7 +211,7 @@ def test_serial_isolation_is_pinned_even_when_yaml_asks_for_lane(monkeypatch):
     whose footprints are undeclared. Same observable behaviour, sounder reason: this is the
     exact shape of every DAG production posts today.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "fanout-serial"
@@ -219,7 +219,7 @@ def test_serial_isolation_is_pinned_even_when_yaml_asks_for_lane(monkeypatch):
 
     records: dict = {}
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor._run_stage_via_terminal",
+        "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
         _make_fake_spawn(records, sleep_s=0.05),
     )
 
@@ -248,8 +248,8 @@ def test_a_failing_task_makes_the_stage_report_failure(monkeypatch, tmp_path):
     The stage does NOT hard-fail: `_loop` surfaces a self-reported failure as a
     RUNNER_WARNING and lets the gate decide, which is the documented join semantics.
     """
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     conn = get_db()
     set_setting(conn, "goal.task_max_attempts", "1")  # escalate on first failure
@@ -259,7 +259,7 @@ def test_a_failing_task_makes_the_stage_report_failure(monkeypatch, tmp_path):
 
     records: dict = {}
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor._run_stage_via_terminal",
+        "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
         _make_fake_spawn(records, sleep_s=0.01, fail_for={bad_id}),
     )
 
@@ -279,13 +279,13 @@ def test_a_failing_task_makes_the_stage_report_failure(monkeypatch, tmp_path):
     assert ok_id in result["result"]["completed"], "a sibling lane still completes"
 
     # The join: require_tasks_done sees the unfinished task and blocks the transition.
-    from pathly_orchestrator.db.queries.comms_tasks import (
+    from sky_tower_orchestrator.db.queries.comms_tasks import (
         count_incomplete_tasks_for_scope,
     )
 
     assert count_incomplete_tasks_for_scope(conn, "feature", scope) >= 1
 
-    from pathly_orchestrator.fsm.gates.tasks import check_require_tasks_done
+    from sky_tower_orchestrator.fsm.gates.tasks import check_require_tasks_done
 
     # The gate exactly as team-build.flow.yaml declares it (it writes on_fail feedback).
     blocked = check_require_tasks_done(
@@ -303,7 +303,7 @@ def test_a_failing_task_makes_the_stage_report_failure(monkeypatch, tmp_path):
 
 def test_abort_mid_drain_stops_scheduling(monkeypatch):
     """The FSM's own _abort_flag is folded into scheduler_loop's abort_check."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "fanout-abort"
@@ -319,7 +319,7 @@ def test_abort_mid_drain_stops_scheduling(monkeypatch):
         return {"ok": True}
 
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor._run_stage_via_terminal", _spawn
+        "sky_tower_orchestrator.supervisor._run_stage_via_terminal", _spawn
     )
 
     fan_out.run_stage(
@@ -331,14 +331,14 @@ def test_abort_mid_drain_stops_scheduling(monkeypatch):
 
 def test_workers_get_the_stages_autonomy_and_no_session(monkeypatch):
     """A fan-out worker inherits the stage's autonomy posture; session is always None."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     scope = "fanout-kwargs"
     _make_task(get_db(), scope, "task-a", lane="a")
 
     records: dict = {}
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor._run_stage_via_terminal",
+        "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
         _make_fake_spawn(records, sleep_s=0.0),
     )
 
@@ -375,7 +375,7 @@ def test_goal_loop_is_the_one_packaged_state_that_takes_the_fan_out_branch():
 
     from tests._paths import SRC
 
-    flow_dir = SRC / "pathly_data" / "core" / "flows"
+    flow_dir = SRC / "sky_tower_data" / "core" / "flows"
     flows = sorted(flow_dir.glob("*.flow.yaml"))
     assert len(flows) == 10, "guard against this check silently finding nothing"
 
@@ -403,7 +403,7 @@ def test_load_flow_config_degrades_to_the_single_spawn_path():
 
 def _drain_parallel(monkeypatch, scope, tasks, config, sleep_s=0.12):
     """Drain `tasks` [(lane, files)] through run_stage with `config`; return the records."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     ids = [
@@ -412,7 +412,7 @@ def _drain_parallel(monkeypatch, scope, tasks, config, sleep_s=0.12):
     ]
     records: dict = {}
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor._run_stage_via_terminal",
+        "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
         _make_fake_spawn(records, sleep_s=sleep_s),
     )
     fan_out.run_stage(
@@ -527,7 +527,7 @@ def test_the_audit_is_re_run_every_round_not_once(monkeypatch):
     file in different lanes. A drain that audited only at start would see a safe frontier
     and then run the conflicting pair concurrently.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "d-reaudit"
@@ -544,7 +544,7 @@ def test_the_audit_is_re_run_every_round_not_once(monkeypatch):
 
     records: dict = {}
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor._run_stage_via_terminal",
+        "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
         _make_fake_spawn(records, sleep_s=0.12),
     )
     fan_out.run_stage(

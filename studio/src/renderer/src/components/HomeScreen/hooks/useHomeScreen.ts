@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../../../store'
-import { pickFolder, openWindow, scaffoldPathlyWorkspace } from '../../../services/pathlyApi'
+import { pickFolder, openWindow, scaffoldSkyTowerWorkspace } from '../../../services/towerApi'
 import type { ProjectEntry } from '../../../types'
 
 type Tab = 'projects' | 'getting-started' | 'settings'
@@ -10,28 +10,28 @@ export function useHomeScreen() {
   const { addProject, setProjectPath, updateProject, setActiveTopic } = useStore()
 
   const [activeTab, setActiveTab] = useState<Tab>(
-    (localStorage.getItem('pathly-home-tab') as Tab) ?? 'projects'
+    (localStorage.getItem('tower-home-tab') as Tab) ?? 'projects'
   )
   const [viewMode, setViewMode] = useState<ViewMode>(
-    (localStorage.getItem('pathly-home-view') as ViewMode) ?? 'grid'
+    (localStorage.getItem('tower-home-view') as ViewMode) ?? 'grid'
   )
   const [hideDone, setHideDone] = useState(true)
   const [visibleCount, setVisibleCount] = useState(6)
 
   function handleTab(tab: Tab): void {
-    localStorage.setItem('pathly-home-tab', tab)
+    localStorage.setItem('tower-home-tab', tab)
     setActiveTab(tab)
   }
 
   function handleViewMode(mode: ViewMode): void {
-    localStorage.setItem('pathly-home-view', mode)
+    localStorage.setItem('tower-home-view', mode)
     setViewMode(mode)
   }
 
   async function handleOpenFolder(): Promise<void> {
     const folderPath = await pickFolder()
     if (!folderPath) return
-    await scaffoldPathlyWorkspace(folderPath)
+    await scaffoldSkyTowerWorkspace(folderPath)
     const name = folderPath.split(/[/\\]/).filter(Boolean).pop() ?? folderPath
     addProject({ path: folderPath, name, lastOpened: Date.now() })
   }

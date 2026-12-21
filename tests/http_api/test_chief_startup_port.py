@@ -1,7 +1,7 @@
 """chief-agent 20, B7: a second server started on a busy port leaves the first server's chief open.
 
 ``main()`` closes every chief session of the shared database before it serves. A second
-``pathly-fsm`` started by mistake on the port the first one serves therefore revoked the running
+``tower-fsm`` started by mistake on the port the first one serves therefore revoked the running
 server's chief (token revoked, folder removed, tab left dead) and only then died with "address
 already in use". ``main()`` now first asks whether something already answers on the host and port
 it is about to serve (a TCP connect to 127.0.0.1 when the host is a wildcard address; any error
@@ -28,11 +28,11 @@ from chief_gate_support import _chief, project
 
 SCRIPT = """
 import importlib, json
-app_module = importlib.import_module("pathly_orchestrator.http_server.app")
-import pathly_orchestrator.runner.embeddings as embeddings
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief as queries
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token, resolve_run_token
+app_module = importlib.import_module("sky_tower_orchestrator.http_server.app")
+import sky_tower_orchestrator.runner.embeddings as embeddings
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief as queries
+from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token, resolve_run_token
 
 embeddings.warm = lambda: None
 served = []
@@ -80,9 +80,9 @@ def _run_main(tmp_path: Path, port: int) -> tuple[dict, str]:
         "HOME": str(home),
         "USERPROFILE": str(home),
         "PYTHONPATH": str(SRC),
-        "PATHLY_FSM_HTTP_PORT": str(port),
+        "SKY_TOWER_FSM_HTTP_PORT": str(port),
     }
-    env.pop("PATHLY_FSM_HTTP_HOST", None)
+    env.pop("SKY_TOWER_FSM_HTTP_HOST", None)
     done = subprocess.run(
         [sys.executable, "-c", SCRIPT],
         env=env,
@@ -125,7 +125,7 @@ def test_main_closes_the_sessions_when_nothing_answers_on_its_port(tmp_path):
 
 
 def _answers(host: str, port: int) -> bool:
-    from pathly_orchestrator.supervisor.chief_session import something_answers
+    from sky_tower_orchestrator.supervisor.chief_session import something_answers
 
     return something_answers(host, port)
 
@@ -162,9 +162,9 @@ def test_any_error_counts_as_nothing_answers(host, port):
 
 
 def test_the_cleanup_with_no_arguments_still_closes_every_open_session(project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
-    from pathly_orchestrator.supervisor.chief_session import chief_startup_cleanup
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
+    from sky_tower_orchestrator.supervisor.chief_session import chief_startup_cleanup
 
     chief = _chief("status", project)
 

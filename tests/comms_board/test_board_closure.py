@@ -20,7 +20,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -45,8 +45,8 @@ def _agent_headers(role="evaluator", board="feature", scope="closure-demo"):
     """A live run token for an agent on *board*/*scope* — /comms/tasks/status needs one."""
     import uuid
 
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     token = mint_run_token(
         get_db(),
@@ -57,11 +57,11 @@ def _agent_headers(role="evaluator", board="feature", scope="closure-demo"):
         board,
         scope,
     )
-    return {"X-Pathly-Run-Token": token}
+    return {"X-Tower-Run-Token": token}
 
 
 def _superseded_by(message_id):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -85,8 +85,8 @@ def test_post_with_supersedes_retires_the_named_decision(client):
 
 def test_superseded_decision_leaves_the_governance_block(client):
     """The point of the write path: a retired decision stops being injected as live truth."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_pending_decisions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_pending_decisions
 
     old = _decision(client, "GATE: do not build until the human answers")
     new = _decision(
@@ -119,12 +119,12 @@ def test_supersedes_reports_per_id_verdicts_without_failing_the_post(client):
 def test_a_message_cannot_supersede_itself(client):
     """Self-supersession would retire the very post being made — get_pending_decisions
     filters on superseded_by IS NULL."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_pending_decisions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_pending_decisions
 
     posted = _decision(client, "self-referential decision")
     # The id isn't knowable before the post, so exercise the guard directly.
-    from pathly_orchestrator.http_server.blueprints.comms._supersede_on_post import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._supersede_on_post import (
         apply_supersedes,
     )
 
@@ -215,7 +215,7 @@ def test_malformed_supersedes_is_rejected_before_anything_is_written(client, bad
 
 
 def test_supersedes_is_capped(client):
-    from pathly_orchestrator.http_server.blueprints.comms._supersede_on_post import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._supersede_on_post import (
         MAX_SUPERSEDES,
         validate_supersedes,
     )
@@ -225,7 +225,7 @@ def test_supersedes_is_capped(client):
 
 
 def test_supersedes_is_deduplicated_and_absent_field_stays_none():
-    from pathly_orchestrator.http_server.blueprints.comms._supersede_on_post import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._supersede_on_post import (
         validate_supersedes,
     )
 
@@ -245,7 +245,7 @@ def _task(client, text, **extra):
 
 
 def _task_status(message_id):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -379,7 +379,7 @@ def test_status_refuses_a_task_on_another_board(client):
 
 
 def test_status_line_is_stamped_as_the_calling_run(client):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     tid = _task(client, "stamped settle")["message_id"]
     client.post(
@@ -529,9 +529,9 @@ def test_single_task_id_form_is_accepted(client):
 def test_write_state_stamps_the_flow_name(tmp_path, monkeypatch):
     """ "DONE" alone cannot distinguish consultation's DONE (decomposed, nothing built)
     from team's DONE (shipped)."""
-    from pathly_orchestrator import eventlog
+    from sky_tower_orchestrator import eventlog
 
-    feature_dir = tmp_path / "pathly" / "features" / "stamp-demo"
+    feature_dir = tmp_path / "tower" / "features" / "stamp-demo"
     feature_dir.mkdir(parents=True)
     captured: dict = {}
     monkeypatch.setattr(
@@ -549,9 +549,9 @@ def test_write_state_stamps_the_flow_name(tmp_path, monkeypatch):
 
 
 def test_write_state_without_a_flow_does_not_erase_the_stamp(tmp_path, monkeypatch):
-    from pathly_orchestrator import eventlog
+    from sky_tower_orchestrator import eventlog
 
-    feature_dir = tmp_path / "pathly" / "features" / "stamp-demo-2"
+    feature_dir = tmp_path / "tower" / "features" / "stamp-demo-2"
     feature_dir.mkdir(parents=True)
     captured: dict = {}
     monkeypatch.setattr(
@@ -570,7 +570,9 @@ def test_delivery_flows_gate_done_on_tasks_done():
     from tests._paths import SRC
 
     def gates_for(flow):
-        with open(SRC / "pathly_data" / "core" / "flows" / f"{flow}.flow.yaml") as fh:
+        with open(
+            SRC / "sky_tower_data" / "core" / "flows" / f"{flow}.flow.yaml"
+        ) as fh:
             return yaml.safe_load(fh).get("gates") or {}
 
     for delivery in ("team", "team-build"):
@@ -585,7 +587,7 @@ def test_wildcard_gates_survive_the_db_round_trip():
     """run_gates honours "->TARGET", but gates are persisted per-EDGE — a wildcard matches no
     edge row and was dropped on the way into the DB. Flows load DB-first, so the gate would
     silently not fire."""
-    from pathly_orchestrator.db.queries.flow_graph_ops import (
+    from sky_tower_orchestrator.db.queries.flow_graph_ops import (
         _assemble_from_parts,
         _decompose_flow_dict,
     )

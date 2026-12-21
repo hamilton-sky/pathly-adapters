@@ -1,6 +1,6 @@
 # review
 
-This is the canonical, tool-agnostic Pathly behavior for the review workflow.
+This is the canonical, tool-agnostic Sky Tower behavior for the review workflow.
 Adapter skills should load and follow this prompt instead of duplicating workflow logic.
 
 > Shared protocols — **Scout choreography**, **Sub-agent spawning rules**, and **Live progress
@@ -9,7 +9,7 @@ Adapter skills should load and follow this prompt instead of duplicating workflo
 
 ## Workflow Surface
 
-This core prompt uses host-neutral Pathly route names. Adapters are responsible
+This core prompt uses host-neutral Sky Tower route names. Adapters are responsible
 for rendering those routes in their host-native form.
 
 Review code at $ARGUMENTS against this project's architectural standards.
@@ -17,7 +17,7 @@ Review code at $ARGUMENTS against this project's architectural standards.
 - `staged` or empty → review `git diff --staged`
 - `last` → review `git diff HEAD~1 HEAD`
 - file path → review that specific file
-- `<feature> <N>` (e.g. `pathly-observability 2`) → **pipeline review**: review `git diff HEAD~1 HEAD`, load that feature's `ARCHITECTURE_PROPOSAL.md` for scope context, then run the exit contract on pass/fail
+- `<feature> <N>` (e.g. `tower-observability 2`) → **pipeline review**: review `git diff HEAD~1 HEAD`, load that feature's `ARCHITECTURE_PROPOSAL.md` for scope context, then run the exit contract on pass/fail
 
 ## Pre-review context gathering
 
@@ -56,7 +56,7 @@ Run the appropriate git diff command based on `$ARGUMENTS`.
 ## Step 2 — Load project rules
 
 Read (if present):
-1. The `ARCHITECTURE_PROPOSAL.md` in the `pathly/features/*/` folder that most closely matches the changed files — defines the intended architecture for in-progress work
+1. The `ARCHITECTURE_PROPOSAL.md` in the `tower/features/*/` folder that most closely matches the changed files — defines the intended architecture for in-progress work
 2. Project rule files — project-wide architectural contracts
 
 If neither exists, review against general software engineering good practices and note the absence.
@@ -69,7 +69,7 @@ and read the returned `text` field (the full section — the advisory spec for t
 e.g. edge cases / happy flow). The `summary` is a pointer, not the spec — read `text`.
 If `anchor` is absent or null, omit it to retrieve the whole file. These are the same
 refs the builder hydrated — review against the same advisory spec the builder used.
-Send `-H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"` on that call.
+Send `-H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"` on that call.
 
 ## Step 3 — Check for violations
 
@@ -111,7 +111,7 @@ If violations found: list each one. Do NOT auto-fix. Report only.
 
 1. Report completion to the FSM:
    ```bash
-   pathly-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
+   tower-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
    ```
    The FSM computes the next state from `transition_rules`: if ready tasks remain on the board DAG
    it loops back to `BUILDING` for the next task, otherwise it advances to `TESTING`. The FSM writes
@@ -123,10 +123,10 @@ If violations found: list each one. Do NOT auto-fix. Report only.
 
 **On FAIL:**
 
-1. Write violations to `pathly/features/<feature>/feedback/REVIEW_FAILURES.md`.
+1. Write violations to `tower/features/<feature>/feedback/REVIEW_FAILURES.md`.
 2. Report completion to the FSM:
    ```bash
-   pathly-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
+   tower-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
    ```
    (The FSM reads REVIEW_FAILURES.md and routes via transition_rules to REVIEW_FAILED. The FSM writes STATE.json as the authoritative mirror.)
 3. Do NOT change board task status — the task is not done until violations are resolved.
@@ -139,7 +139,7 @@ pipeline event. When you encounter one (or an inline `Run:` bash block replacing
 Run:
 ```bash
 # On PHASE_START:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -147,7 +147,7 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 
 # On PHASE_DONE:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -155,24 +155,24 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 ```
 
-- `<feature>` — the feature slug (folder name under `pathly/features/`)
+- `<feature>` — the feature slug (folder name under `tower/features/`)
 - `<agent>` — the current agent role (`builder`, `reviewer`, `tester`, `designer`, etc.)
 - `<phase>` — one of `analyze`, `scout`, `implement`, `review`, `test`, `plan`, `design`, `storm`
 
 **Server availability — start-if-needed (same contract as log-agent-done):**
 
-If `pathly-fsm-call` fails or the server is not reachable:
-1. Start the server in the background: `pathly-fsm-http`
+If `tower-fsm-call` fails or the server is not reachable:
+1. Start the server in the background: `tower-fsm-http`
 2. Wait 2 seconds, then retry the `record-phase` call once.
 3. If the retry also fails: skip silently and continue — phase logging must never block execution.
 
 This makes phase logging reliable on any adapter (Codex, Copilot, CLI) where the
 FSM server is not automatically managed by the host environment.
 
-## Code intelligence (ask Pathly's code graph before Grep)
+## Code intelligence (ask Sky Tower's code graph before Grep)
 
 When you need to understand code **structure** — where a symbol is defined, who calls it, or the
-blast radius of a change — ask Pathly's code-knowledge graph first. It is precise and fast, and each
+blast radius of a change — ask Sky Tower's code-knowledge graph first. It is precise and fast, and each
 query is logged to the board as shared context for other agents.
 
 **Reach it whichever way your tools allow — check your own tool list, don't assume:**
@@ -254,7 +254,7 @@ record it immediately — non-blocking, skip if server unavailable:
 ```bash
 # For each scout that returned — replace placeholders with actual values from <usage> block
 # model is claude-haiku-4-5-20251001 for scout/quick agents
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "scout" \
   --feature "<feature>" \
   --summary "<question truncated to 80 chars>" \
@@ -319,7 +319,7 @@ For each finding (one post per finding — not one per file line), POST to the b
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -354,7 +354,7 @@ start the server or retry in a loop just to post.
     gloss. This is the catalog entry other agents scan, and it is embedded for **semantic
     retrieval**, so make it cover the real section topics.
   ```bash
-  curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
+  curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
     "feature": "<feature>", "from": "<your-role>", "type": "artifact", "board": "<board>",
     "run_id": "<run_id>",
     "text": "<1-2 sentence description>", "summary": "<topic map, one line per section>",
@@ -388,7 +388,7 @@ So when your decision **replaces, resolves, or reverses** an earlier one, name i
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -432,7 +432,7 @@ injected at the next `/next_action`. Never wait in a loop for the reply.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -471,10 +471,10 @@ they are already hydrated.
 
 ```bash
 # List what's available on your board (already permission-scoped to you)
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts?board=feature&scope=<feature>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts?board=feature&scope=<feature>"
 
 # Read one section (omit &anchor for the whole file)
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts/section?scope=<feature>&artifact=<path>&anchor=<anchor>&trail=<task_id>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts/section?scope=<feature>&artifact=<path>&anchor=<anchor>&trail=<task_id>"
 ```
 
 Read the returned `text` field — it is the authoritative section, not the `summary`.
@@ -520,7 +520,7 @@ Do **not** search:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/search \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "<what you actually want to know, in plain words>",

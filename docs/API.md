@@ -1,6 +1,6 @@
 # FSM HTTP Server API Reference
 
-The FSM HTTP server (`pathly-fsm-http`) exposes a REST API on `http://127.0.0.1:8765` by default.
+The FSM HTTP server (`tower-fsm-http`) exposes a REST API on `http://127.0.0.1:8765` by default.
 
 All request bodies must be `application/json`. All responses are JSON unless otherwise noted.
 
@@ -9,14 +9,14 @@ from rate limiting entirely.
 
 ## Authentication
 
-Requests require the `X-Pathly-Secret` header (or a `token` query parameter). The secret is a
-64-char hex token auto-generated on first run and stored at `~/.pathly/server_secret.txt`.
+Requests require the `X-Tower-Secret` header (or a `token` query parameter). The secret is a
+64-char hex token auto-generated on first run and stored at `~/.sky-tower/server_secret.txt`.
 Studio reads and injects it automatically.
 
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -X POST http://127.0.0.1:8765/next_action \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '...'
 ```
@@ -24,7 +24,7 @@ curl -X POST http://127.0.0.1:8765/next_action \
 The secret's real job is blocking browser-origin CSRF, not gating local agents: it is only
 enforced for **browser-origin requests** (any request carrying an `Origin` header) or
 **non-loopback callers**. A local `curl`/CLI call from `127.0.0.1` with no `Origin` header — the
-normal case for a Pathly agent calling its own FSM server — is let through without the header.
+normal case for a Sky Tower agent calling its own FSM server — is let through without the header.
 `GET /health` and `GET /events/*` are always exempt (SSE streams are additionally secured by
 loopback-only binding).
 
@@ -42,7 +42,7 @@ Returns server liveness status.
 ```json
 {
   "status": "ok",
-  "server": "pathly-fsm-http"
+  "server": "tower-fsm-http"
 }
 ```
 
@@ -83,9 +83,9 @@ The response shape is determined by the FSM `next_action` implementation. It inc
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/next_action \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "flow": "team",
@@ -131,9 +131,9 @@ The response shape is determined by the FSM `complete_stage` implementation. It 
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/complete_stage \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "flow": "team",
@@ -145,7 +145,7 @@ curl -s -X POST http://localhost:8765/complete_stage \
 With an optional decision:
 ```bash
 curl -s -X POST http://localhost:8765/complete_stage \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "flow": "team",
@@ -159,7 +159,7 @@ curl -s -X POST http://localhost:8765/complete_stage \
 
 ## POST /record_activity
 
-Appends an activity record to `~/.pathly/activity.jsonl`. Used by agents to report token usage and work summaries for telemetry.
+Appends an activity record to `~/.sky-tower/activity.jsonl`. Used by agents to report token usage and work summaries for telemetry.
 
 **Required fields**
 
@@ -196,9 +196,9 @@ Appends an activity record to `~/.pathly/activity.jsonl`. Used by agents to repo
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/record_activity \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "agent": "builder",
@@ -215,7 +215,7 @@ curl -s -X POST http://localhost:8765/record_activity \
 
 These endpoints back the Board -> Goals -> Task-DAG model (see the root `CLAUDE.md` "Comms
 board" section). Full route inventory for the rest of `/comms/*` lives in
-[src/pathly_orchestrator/CLAUDE.md](../src/pathly_orchestrator/CLAUDE.md#comms-board-endpoints-multi-agent-message-board).
+[src/sky_tower_orchestrator/CLAUDE.md](../src/sky_tower_orchestrator/CLAUDE.md#comms-board-endpoints-multi-agent-message-board).
 
 ## GET /comms/goals
 
@@ -263,9 +263,9 @@ separately and joining them client-side.
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s "http://localhost:8765/comms/goals?feature=my-feature" \
-  -H "X-Pathly-Secret: $SECRET"
+  -H "X-Tower-Secret: $SECRET"
 ```
 
 ---
@@ -273,7 +273,7 @@ curl -s "http://localhost:8765/comms/goals?feature=my-feature" \
 ## POST /comms/project/decompose
 
 Decomposes a big spec dropped on the PROJECT board into 2-5 sibling FEATURE cards, each
-scaffolded under `pathly/features/<slug>/`.
+scaffolded under `tower/features/<slug>/`.
 
 **Required fields**
 
@@ -307,9 +307,9 @@ plus `rigor` and `project`. `consultation` returns `{"ok": true, "run_id": "..."
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/comms/project/decompose \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "project_root": "/home/user/myproject",
@@ -354,9 +354,9 @@ Same shape as `/comms/project/decompose`, with `feature` in place of `project`.
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/comms/features/decompose \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "my-feature",
@@ -409,9 +409,9 @@ view — independent of the goal executor's `single`/`loop`/`team` strategies.
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/comms/tasks/run \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "message_id": "msg-abc123",
@@ -450,9 +450,9 @@ reverts the task from `in_progress` back to `pending`.
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/comms/tasks/stop \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{"message_id": "msg-abc123"}'
 ```
@@ -494,16 +494,16 @@ running the goal.
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s "http://localhost:8765/comms/goals/refs-coverage?goal_id=msg-abc123" \
-  -H "X-Pathly-Secret: $SECRET"
+  -H "X-Tower-Secret: $SECRET"
 ```
 
 ---
 
 ## POST /code/query
 
-Code-intelligence proxy: an agent asks Pathly for code structure over HTTP, and Pathly proxies
+Code-intelligence proxy: an agent asks Sky Tower for code structure over HTTP, and Sky Tower proxies
 the query to the shared `codebase-memory-mcp` backend. Never returns a 500 on a backend
 miss — a missing/disabled backend or a malformed backend response degrades to a safe-null
 envelope (`"result": null`) so the caller falls back to Grep instead of crashing. Results are
@@ -534,7 +534,7 @@ not an error).
 {
   "ok": true,
   "op": "callers",
-  "target": "src/pathly_orchestrator/runner/invoke.py",
+  "target": "src/sky_tower_orchestrator/runner/invoke.py",
   "result": "...",
   "backend": "cli",
   "cached": false
@@ -555,13 +555,13 @@ When denied by the role gate, the response also includes `"reason"` (`"disabled"
 
 **Example**
 ```bash
-SECRET=$(cat ~/.pathly/server_secret.txt)
+SECRET=$(cat ~/.sky-tower/server_secret.txt)
 curl -s -X POST http://localhost:8765/code/query \
-  -H "X-Pathly-Secret: $SECRET" \
+  -H "X-Tower-Secret: $SECRET" \
   -H "Content-Type: application/json" \
   -d '{
     "op": "callers",
-    "target": "src/pathly_orchestrator/runner/invoke.py",
+    "target": "src/sky_tower_orchestrator/runner/invoke.py",
     "role": "builder"
   }'
 ```
@@ -570,7 +570,7 @@ curl -s -X POST http://localhost:8765/code/query \
 
 ## GET /events/stream
 
-Server-Sent Events (SSE) stream. Tails `<feature-home>/EVENTS.jsonl` under the given project root — the feature home resolves to `pathly/features/<topic>/` first, falling back to the legacy `pathly/plans/<topic>/` — and pushes new lines to connected clients in real time. Used by the Pathly Studio UI.
+Server-Sent Events (SSE) stream. Tails `<feature-home>/EVENTS.jsonl` under the given project root — the feature home resolves to `tower/features/<topic>/` first, falling back to the legacy `tower/plans/<topic>/` — and pushes new lines to connected clients in real time. Used by the Sky Tower UI.
 
 **Query parameters**
 
@@ -607,7 +607,7 @@ While idle the server sends keepalive comments every ~25 seconds to prevent prox
 |---|---|
 | `Cache-Control` | `no-cache` |
 | `X-Accel-Buffering` | `no` |
-| `Access-Control-Allow-Origin` | Value of `PATHLY_CORS_ORIGIN` env var, or `*` if unset |
+| `Access-Control-Allow-Origin` | Value of `SKY_TOWER_CORS_ORIGIN` env var, or `*` if unset |
 
 **Error responses**
 

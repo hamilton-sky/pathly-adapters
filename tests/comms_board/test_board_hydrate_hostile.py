@@ -18,9 +18,9 @@ import pytest
 from binding_guard_support import _no_embedding_threads, message, write_board
 from chief_human_support import project
 
-from pathly_orchestrator.board_mirror import hydrate_board, hydrate_project
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import get_all_messages
+from sky_tower_orchestrator.board_mirror import hydrate_board, hydrate_project
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import get_all_messages
 
 MADE = "2026-01-01T00:00:00+00:00"
 UNHASHABLE = [[], [1], {}, {"id": "x"}, [[]], [{}]]
@@ -206,7 +206,7 @@ def test_one_hostile_entry_in_the_project_file_does_not_stop_the_other_boards(
     )  # first: opening the DB rewrites the global BOARD.json (an empty one)
     root = Path(project)
     poison = _poison(kind, project)
-    project_file = root / "pathly" / "project" / "BOARD.json"
+    project_file = root / "tower" / "project" / "BOARD.json"
     if poison is None:
         project_file.parent.mkdir(parents=True)
         project_file.write_text("[1, 2, 3]", encoding="utf-8")
@@ -215,9 +215,9 @@ def test_one_hostile_entry_in_the_project_file_does_not_stop_the_other_boards(
     for feat in ("feat-a", "feat-b"):
         rows = [message(f"{feat}-row", "feature", feat)]
         write_board(
-            root / "pathly" / "features" / feat / "BOARD.json", "feature", feat, rows
+            root / "tower" / "features" / feat / "BOARD.json", "feature", feat, rows
         )
-    global_file = Path.home() / ".pathly" / "global" / "BOARD.json"
+    global_file = Path.home() / ".sky-tower" / "global" / "BOARD.json"
     write_board(global_file, "global", "global", [message("g-row", "global", "global")])
 
     result = hydrate_project(conn, project)

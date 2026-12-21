@@ -24,7 +24,7 @@ function stubLlm() {
       finish = () => { done('summary'); resolve({ proposals: [] }) }
     })),
   }
-  Object.assign(window.pathly, { llm })
+  Object.assign(window.tower, { llm })
   return {
     llm,
     stream: (t: string): void => { partial += t; token(t) },

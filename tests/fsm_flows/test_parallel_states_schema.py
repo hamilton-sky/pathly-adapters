@@ -6,7 +6,7 @@ changes — the last test here pins that for all nine packaged flows.
 
 Nothing READS the key yet; Phase C is what branches on it. Validating it first is the point
 of the phasing: a typo'd state name or a `max_workers: 0` is caught by
-`pathly-validate-flow` rather than silently doing nothing at run time.
+`tower-validate-flow` rather than silently doing nothing at run time.
 """
 
 from __future__ import annotations
@@ -16,17 +16,17 @@ import pathlib
 import pytest
 import yaml
 
-from pathly_orchestrator.fsm.state import validate_flow_dict
+from sky_tower_orchestrator.fsm.state import validate_flow_dict
 
 from tests._paths import SRC
 
-_FLOW_DIR = SRC / "pathly_data" / "core" / "flows"
+_FLOW_DIR = SRC / "sky_tower_data" / "core" / "flows"
 
 
 def _flow(parallel_states=None) -> dict:
     """A minimal flow that validates clean, optionally carrying a parallel_states block."""
     flow = {
-        "storage_path": "pathly/features/{feature}",
+        "storage_path": "tower/features/{feature}",
         "states": ["PLANNING", "BUILDING", "DONE"],
         "transitions": {"PLANNING": ["BUILDING"], "BUILDING": ["DONE"]},
         "agent_map": {"PLANNING": "planner", "BUILDING": "builder"},
@@ -114,8 +114,8 @@ def test_worktree_validates_but_warns_that_it_is_a_stub():
 
 def test_isolation_vocab_matches_the_isolation_module():
     """The vocabulary is not a free-standing list — each name has an implementation."""
-    from pathly_orchestrator.supervisor import isolation as _iso
-    from pathly_orchestrator.fsm.state import _ISOLATION_VOCAB
+    from sky_tower_orchestrator.supervisor import isolation as _iso
+    from sky_tower_orchestrator.fsm.state import _ISOLATION_VOCAB
 
     for name in _ISOLATION_VOCAB:
         assert hasattr(_iso, f"{name.capitalize()}Isolation"), name

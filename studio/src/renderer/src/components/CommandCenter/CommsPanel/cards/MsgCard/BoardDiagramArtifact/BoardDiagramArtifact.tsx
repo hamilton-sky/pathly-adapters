@@ -37,7 +37,7 @@ export default function BoardDiagramArtifact({ message, style }: Props) {
   useEffect(() => {
     if (!message.artifactPath) return
     let active = true
-    void window.pathly.fs.read(message.artifactPath).then((c) => {
+    void window.tower.fs.read(message.artifactPath).then((c) => {
       if (active) setContent(c ?? '')
     })
     return () => {

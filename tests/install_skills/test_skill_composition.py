@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from pathly_orchestrator.db.migrations import _run_migrations
-from pathly_orchestrator.db.queries.skill_composition import (
+from sky_tower_orchestrator.db.migrations import _run_migrations
+from sky_tower_orchestrator.db.queries.skill_composition import (
     delete_composition_override,
     get_composition_overrides,
     set_composition_override,
@@ -60,9 +60,9 @@ def test_override_path_normalization_matches():
 
 
 def test_effective_manifest_empty_is_identical_to_base(monkeypatch):
-    from pathly_orchestrator import compose
-    import pathly_orchestrator.db.connection as dbconn
-    import pathly_orchestrator.db.queries.skill_composition as sc
+    from sky_tower_orchestrator import compose
+    import sky_tower_orchestrator.db.connection as dbconn
+    import sky_tower_orchestrator.db.queries.skill_composition as sc
 
     monkeypatch.setattr(dbconn, "get_db", lambda *a, **k: None)
     monkeypatch.setattr(sc, "get_composition_overrides", lambda conn, pr=None: {})
@@ -70,9 +70,9 @@ def test_effective_manifest_empty_is_identical_to_base(monkeypatch):
 
 
 def test_effective_manifest_applies_override(monkeypatch):
-    from pathly_orchestrator import compose
-    import pathly_orchestrator.db.connection as dbconn
-    import pathly_orchestrator.db.queries.skill_composition as sc
+    from sky_tower_orchestrator import compose
+    import sky_tower_orchestrator.db.connection as dbconn
+    import sky_tower_orchestrator.db.queries.skill_composition as sc
 
     monkeypatch.setattr(dbconn, "get_db", lambda *a, **k: None)
     monkeypatch.setattr(
@@ -89,8 +89,8 @@ def test_effective_manifest_applies_override(monkeypatch):
 
 
 def test_effective_manifest_failsafe_on_db_error(monkeypatch):
-    from pathly_orchestrator import compose
-    import pathly_orchestrator.db.connection as dbconn
+    from sky_tower_orchestrator import compose
+    import sky_tower_orchestrator.db.connection as dbconn
 
     def _boom(*a, **k):
         raise RuntimeError("db down")

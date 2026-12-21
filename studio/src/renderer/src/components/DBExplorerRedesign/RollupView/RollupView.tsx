@@ -57,7 +57,7 @@ function toCards(rollup: DbRollup): RollupCard[] {
 
 /**
  * Roll-up (Σ) view — feature → project → global cost aggregation. Self-fetches
- * from window.pathly.db.rollup(projectPath) and maps DbRollup → the card shape.
+ * from window.tower.db.rollup(projectPath) and maps DbRollup → the card shape.
  */
 export function RollupView(): JSX.Element {
   const projectPath = useProjectStore((s) => s.projectPath)
@@ -67,7 +67,7 @@ export function RollupView(): JSX.Element {
   useEffect(() => {
     let alive = true
     setLoading(true)
-    window.pathly.db
+    window.tower.db
       .rollup(projectPath || undefined)
       .then((rollup) => { if (alive) setCards(rollup ? toCards(rollup) : []) })
       .catch(() => { if (alive) setCards([]) })

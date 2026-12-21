@@ -19,7 +19,7 @@ interface ExportResponse {
 const ADAPTERS: Array<{ id: string; label: string }> = [
   { id: 'claude', label: 'Claude (~/.claude)' },
   { id: 'codex', label: 'Codex (~/.codex + ~/.agents)' },
-  { id: 'copilot', label: 'Copilot (~/.vscode/extensions/pathly)' },
+  { id: 'copilot', label: 'Copilot (~/.vscode/extensions/tower)' },
   { id: 'antigravity', label: 'Antigravity (~/.gemini/antigravity-cli)' },
 ]
 
@@ -85,8 +85,8 @@ export function ExportSettings(): JSX.Element {
     <div className={ss.section}>
       <div className={ss.sectionTitle}>Export</div>
       <div className={ss.hint}>
-        Publish Pathly skills &amp; agents to a CLI adapter. The runner needs none of
-        this; this is for using <code>/pathly</code> interactively.
+        Publish Sky Tower skills &amp; agents to a CLI adapter. The runner needs none of
+        this; this is for using <code>/tower</code> interactively.
       </div>
 
       <div className={s.adapterGrid}>
@@ -115,7 +115,7 @@ export function ExportSettings(): JSX.Element {
       <div className={ss.sectionTitle}>Extra skills to expose</div>
       <div className={ss.hint}>
         The two board on-ramps always install. Check a pipeline skill to expose it as a{' '}
-        <code>/pathly</code> command; uncheck to remove it on the next Export (needs Repair
+        <code>/tower</code> command; uncheck to remove it on the next Export (needs Repair
         on). Reflects <strong>{pickerAdapter}</strong>.
       </div>
       <ExportSkillPicker adapter={pickerAdapter} onChange={setSkillSelection} />
@@ -140,7 +140,7 @@ export function ExportSettings(): JSX.Element {
         >
           {running ? 'Exporting…' : 'Export'}
         </button>
-        {running && <span className={s.spinner}>Running pathly-setup…</span>}
+        {running && <span className={s.spinner}>Running tower-setup…</span>}
         {error && <span style={undefined}>{error}</span>}
       </div>
 

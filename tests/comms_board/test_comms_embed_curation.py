@@ -14,7 +14,7 @@ import pytest
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -37,7 +37,7 @@ def _post_msg(client, msg_type: str, text: str = "test message") -> str:
 
 def _embedding_exists(message_id: str) -> bool:
     """Check whether a comms_embeddings row exists for message_id."""
-    from pathly_orchestrator.db.connection import _VEC_AVAILABLE, get_db
+    from sky_tower_orchestrator.db.connection import _VEC_AVAILABLE, get_db
 
     if not _VEC_AVAILABLE:
         # Vec table doesn't exist — test is trivially satisfied (nothing embedded)
@@ -56,7 +56,7 @@ def _embedding_exists(message_id: str) -> bool:
 
 def test_embed_types_constant_contains_expected_types():
     """_EMBED_TYPES frozenset contains the six high-value message types."""
-    from pathly_orchestrator.http_server.blueprints.comms import _EMBED_TYPES
+    from sky_tower_orchestrator.http_server.blueprints.comms import _EMBED_TYPES
 
     assert "decision" in _EMBED_TYPES
     assert "discovery" in _EMBED_TYPES
@@ -68,7 +68,7 @@ def test_embed_types_constant_contains_expected_types():
 
 def test_embed_types_excludes_transient_types():
     """_EMBED_TYPES does NOT include transient message types."""
-    from pathly_orchestrator.http_server.blueprints.comms import _EMBED_TYPES
+    from sky_tower_orchestrator.http_server.blueprints.comms import _EMBED_TYPES
 
     for transient in ("status", "nudge", "question", "answer", "task"):
         assert (
@@ -85,14 +85,14 @@ def test_comms_embed_curation_status_not_embedded(client, monkeypatch):
     """Posting a 'status' message does NOT call _embed_async."""
     calls: list[str] = []
 
-    import pathly_orchestrator.http_server.blueprints.comms as _comms_mod
+    import sky_tower_orchestrator.http_server.blueprints.comms as _comms_mod
 
     def _fake_embed_async(message_id: str, text: str) -> None:
         calls.append(message_id)
 
     # The blueprint imports embed_async inside the route via lazy import —
     # patch at the runner.embeddings module level so the import resolves to our fake.
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", _fake_embed_async)
 
@@ -104,7 +104,7 @@ def test_comms_embed_curation_decision_is_embedded(client, monkeypatch):
     """Posting a 'decision' message DOES call _embed_async."""
     calls: list[str] = []
 
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     def _fake_embed_async(message_id: str, text: str) -> None:
         calls.append(message_id)
@@ -119,7 +119,7 @@ def test_comms_embed_curation_nudge_not_embedded(client, monkeypatch):
     """Posting a 'nudge' message does NOT call _embed_async."""
     calls: list[str] = []
 
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     def _fake_embed_async(message_id: str, text: str) -> None:
         calls.append(message_id)
@@ -134,7 +134,7 @@ def test_comms_embed_curation_discovery_is_embedded(client, monkeypatch):
     """Posting a 'discovery' message DOES call _embed_async."""
     calls: list[str] = []
 
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     def _fake_embed_async(message_id: str, text: str) -> None:
         calls.append(message_id)
@@ -149,7 +149,7 @@ def test_comms_embed_curation_all_transient_types_skipped(client, monkeypatch):
     """All transient types (status, nudge, question, answer, task) skip embedding."""
     calls: list[str] = []
 
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     def _fake_embed_async(message_id: str, text: str) -> None:
         calls.append(message_id)

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../../store'
-import { readFile, writeFile } from '../../services/pathlyApi'
+import { readFile, writeFile } from '../../services/towerApi'
 import type { Props, Transition, Gate, TransitionRule, FeedbackRoute, BlockMap } from './types'
 import { generateYaml } from './utils'
 import { StepIndicator } from './StepIndicator/StepIndicator'
@@ -23,7 +23,7 @@ import styles from './FlowWizard.module.css'
 const TOTAL_STEPS = 6
 
 export function FlowWizard({ onClose, onCreated }: Props): JSX.Element {
-  const { pathlyUserHome } = useStore()
+  const { towerUserHome } = useStore()
 
   const [step, setStep] = useState(0)
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
@@ -43,7 +43,7 @@ export function FlowWizard({ onClose, onCreated }: Props): JSX.Element {
     { tag: 'TEST_FAILURES', agent: 'builder' },
   ])
   const [transitionRules, setTransitionRules] = useState<Record<string, TransitionRule>>({})
-  const [storagePath, setStoragePath] = useState('pathly/features/{topic}/')
+  const [storagePath, setStoragePath] = useState('tower/features/{topic}/')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [stepErrors, setStepErrors] = useState<Record<number, Record<string, string>>>({})
@@ -61,7 +61,7 @@ export function FlowWizard({ onClose, onCreated }: Props): JSX.Element {
     [flowName, storagePath, validStates, agentMap, transitions, gates, feedbackRoutes, transitionRules, adapterMap, blockMap]
   )
 
-  const draftPath = pathlyUserHome ? `${pathlyUserHome}/flows/${DRAFT_FILE_NAME}` : ''
+  const draftPath = towerUserHome ? `${towerUserHome}/flows/${DRAFT_FILE_NAME}` : ''
 
   useEffect(() => {
     let cancelled = false
@@ -248,12 +248,12 @@ export function FlowWizard({ onClose, onCreated }: Props): JSX.Element {
   }
 
   async function handleSave(): Promise<void> {
-    if (!pathlyUserHome) {
+    if (!towerUserHome) {
       setSaveError('User library path is not available')
       return
     }
     const trimmedName = flowName.trim()
-    const filePath = `${pathlyUserHome}/flows/${trimmedName}.flow.yaml`
+    const filePath = `${towerUserHome}/flows/${trimmedName}.flow.yaml`
     setSaving(true)
     try {
       await writeFile(filePath, yamlPreview)

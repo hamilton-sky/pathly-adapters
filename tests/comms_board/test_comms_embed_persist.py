@@ -16,7 +16,7 @@ import pytest
 
 def test_no_stale_vec_available_binding():
     """comms_embeddings must NOT hold its own _VEC_AVAILABLE name (the by-value copy)."""
-    import pathly_orchestrator.db.queries.comms_embeddings as E
+    import sky_tower_orchestrator.db.queries.comms_embeddings as E
 
     assert not hasattr(E, "_VEC_AVAILABLE"), (
         "comms_embeddings re-introduced a by-value `from ..connection import "
@@ -27,8 +27,8 @@ def test_no_stale_vec_available_binding():
 
 def test_store_embedding_persists_when_vec_available():
     """With vec available, store_embedding actually writes a row — not a no-op."""
-    import pathly_orchestrator.db.connection as _conn_mod
-    from pathly_orchestrator.db.queries.comms_embeddings import store_embedding
+    import sky_tower_orchestrator.db.connection as _conn_mod
+    from sky_tower_orchestrator.db.queries.comms_embeddings import store_embedding
 
     conn = _conn_mod.get_db()
     if not _conn_mod._VEC_AVAILABLE:
@@ -53,7 +53,7 @@ def test_store_embedding_persists_when_vec_available():
 
 def test_retrieval_status_shape():
     """retrieval_status() exposes vec/fts availability + embedding count for /health."""
-    from pathly_orchestrator.db.connection import get_db, retrieval_status
+    from sky_tower_orchestrator.db.connection import get_db, retrieval_status
 
     st = retrieval_status(get_db())
     assert set(st) >= {"vec_available", "fts_available", "embeddings_rows"}

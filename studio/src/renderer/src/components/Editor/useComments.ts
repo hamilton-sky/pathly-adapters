@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { readFile, writeFile } from '../../services/pathlyApi'
+import { readFile, writeFile } from '../../services/towerApi'
 
 export const COMMENT_COLORS = ['yellow', 'green', 'blue', 'purple', 'orange'] as const
 export type CommentColor = typeof COMMENT_COLORS[number]

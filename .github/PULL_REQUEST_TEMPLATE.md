@@ -16,7 +16,7 @@
 
 If you added or removed an adapter, confirm all four places are updated:
 
-- [ ] `src/pathly_data/adapters/<name>/` directory created/removed
+- [ ] `src/sky_tower_data/adapters/<name>/` directory created/removed
 - [ ] `install_cli/orchestrate.py` — `ALLOWED_HOSTS`
 - [ ] `install_cli/detect.py` — `_HOST_MARKERS`
-- [ ] `pathly_orchestrator/fsm/state.py` — `_KNOWN_ADAPTERS`
+- [ ] `sky_tower_orchestrator/fsm/state.py` — `_KNOWN_ADAPTERS`

@@ -57,13 +57,13 @@ export function Terminal(): JSX.Element {
       const { tabId } = (e as CustomEvent<{ tabId: string }>).detail
       setTimeout(() => xtermRegistry.focus(tabId), 60)
     }
-    document.addEventListener('pathly:focus-terminal-tab', handler)
-    return () => document.removeEventListener('pathly:focus-terminal-tab', handler)
+    document.addEventListener('tower:focus-terminal-tab', handler)
+    return () => document.removeEventListener('tower:focus-terminal-tab', handler)
   }, [])
 
   // Listen for PTY exit â€" write an exit marker into the shared xterm
   useEffect(() => {
-    const api = window.pathly?.terminal
+    const api = window.tower?.terminal
     if (!api) return
     return api.onExit((tabId) => {
       xtermRegistry.write(tabId, '\r\n[process exited]\r\n')
@@ -78,7 +78,7 @@ export function Terminal(): JSX.Element {
   }
 
   const killTab = async (id: string): Promise<void> => {
-    try { await window.pathly?.terminal?.kill(id) } catch { /* PTY may already be dead */ }
+    try { await window.tower?.terminal?.kill(id) } catch { /* PTY may already be dead */ }
     xtermRegistry.dispose(id)
     closeTab(id)
   }
@@ -97,7 +97,7 @@ export function Terminal(): JSX.Element {
     const tab = tabs.find((t) => t.id === id)
     if (!tab) return
     try {
-      await window.pathly?.terminal?.popout(id, tab.label)
+      await window.tower?.terminal?.popout(id, tab.label)
     } catch { return }
     // Popout transferred PTY ownership to the new BrowserWindow. The local
     // xterm instance is no longer wired to the PTY; dispose it cleanly so any

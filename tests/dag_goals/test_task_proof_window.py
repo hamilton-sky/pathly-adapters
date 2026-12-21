@@ -34,7 +34,7 @@ def _run_id(task_id: str) -> str:
 
 
 def test_a_run_id_that_is_not_a_dag_task_passes_straight_through(tmp_path):
-    from pathly_orchestrator.supervisor import task_proof
+    from sky_tower_orchestrator.supervisor import task_proof
 
     state = State(make_repo(tmp_path))
     calls: list = []
@@ -53,8 +53,8 @@ def test_a_run_id_that_is_not_a_dag_task_passes_straight_through(tmp_path):
 def test_without_a_spawn_it_resolves_the_terminal_spawn_when_called(
     tmp_path, monkeypatch
 ):
-    import pathly_orchestrator.supervisor as sup
-    from pathly_orchestrator.supervisor import task_proof
+    import sky_tower_orchestrator.supervisor as sup
+    from sky_tower_orchestrator.supervisor import task_proof
 
     wrapped = task_proof.wrap(None)
     calls: list = []
@@ -71,7 +71,7 @@ def test_without_a_spawn_it_resolves_the_terminal_spawn_when_called(
 
 
 def test_a_spawn_that_raises_or_reports_failure_is_returned_as_it_is(tmp_path):
-    from pathly_orchestrator.supervisor import task_proof
+    from sky_tower_orchestrator.supervisor import task_proof
 
     state = State(make_repo(tmp_path))
     tid = add_task(RED_TEXT)
@@ -95,9 +95,9 @@ def test_a_spawn_that_raises_or_reports_failure_is_returned_as_it_is(tmp_path):
 
 def _overlapping(tmp_path, a_files, b_files):
     """Task A's spawn runs task B's wrapped spawn inside it: their windows overlap."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import claim_task
-    from pathly_orchestrator.supervisor import task_proof
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
 
     repo = make_repo(tmp_path)
     state = State(repo)
@@ -139,9 +139,9 @@ def test_a_path_nobody_declared_counts_against_every_overlapping_task(tmp_path):
 
 
 def test_the_error_names_each_failing_part_and_stays_within_4000_characters(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import claim_task
-    from pathly_orchestrator.supervisor import task_proof
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
 
     repo = make_repo(tmp_path)
     state = State(repo)

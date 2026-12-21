@@ -47,7 +47,7 @@ export function useChiefLauncher(projectRoot: string, onOpened: () => void) {
         if (cancelled) return
         setList(presets)
         setSession(sess)
-        if (!presets) setError('Could not reach the Pathly server.')
+        if (!presets) setError('Could not reach the Sky Tower server.')
       },
     )
     return () => {

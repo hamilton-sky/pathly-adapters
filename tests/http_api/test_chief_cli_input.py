@@ -1,8 +1,8 @@
-"""Input to `pathly api` that is not valid text, and the server secret (chief-agent 17).
+"""Input to `tower api` that is not valid text, and the server secret (chief-agent 17).
 
 * A body, a path or a standard input that is not valid UTF-8 is a usage error (exit 2, nothing
-  sent), never a traceback: ``pathly api POST /x $'{"a":"\\xff"}'`` and ``printf '\\xff{}' |
-  pathly api POST /x -`` used to die with a UnicodeError and exit 1, the code that means "the
+  sent), never a traceback: ``tower api POST /x $'{"a":"\\xff"}'`` and ``printf '\\xff{}' |
+  tower api POST /x -`` used to die with a UnicodeError and exit 1, the code that means "the
   server answered with an error or is not there".
 * The server secret is read once per command and, like the run token, never printed: not in the
   answer, and not in the text of a connection error either.
@@ -17,7 +17,7 @@ import sys
 
 import pytest
 from _paths import SRC
-from chief_cli_support import pathly, released_port, stub
+from chief_cli_support import tower, released_port, stub
 
 NOT_UTF8 = os.fsdecode(b'{"a":"\xff"}')
 
@@ -27,21 +27,21 @@ def _no_traceback(ran) -> None:
 
 
 def test_a_body_argument_that_is_not_valid_utf8_is_a_usage_error_and_sends_nothing(
-    stub, pathly
+    stub, tower
 ):
     assert "\udcff" in NOT_UTF8
 
-    ran = pathly("api", "POST", "/comms/post", NOT_UTF8, token="tok")
+    ran = tower("api", "POST", "/comms/post", NOT_UTF8, token="tok")
 
     assert ran.code == 2, ran
     assert ran.out == ""
-    assert "UTF-8" in ran.err and "usage: pathly" in ran.err
+    assert "UTF-8" in ran.err and "usage: tower" in ran.err
     _no_traceback(ran)
     assert stub.got == []
 
 
-def test_a_path_that_is_not_valid_utf8_is_a_usage_error_and_sends_nothing(stub, pathly):
-    ran = pathly(
+def test_a_path_that_is_not_valid_utf8_is_a_usage_error_and_sends_nothing(stub, tower):
+    ran = tower(
         "api", "GET", "/runs?project_root=/home/" + os.fsdecode(b"\xff"), token="tok"
     )
 
@@ -52,21 +52,21 @@ def test_a_path_that_is_not_valid_utf8_is_a_usage_error_and_sends_nothing(stub, 
 
 
 def test_a_standard_input_that_is_not_valid_utf8_is_a_usage_error_and_sends_nothing(
-    stub, pathly
+    stub, tower
 ):
-    ran = pathly("api", "POST", "/comms/post", "-", token="tok", stdin=b"\xff{}")
+    ran = tower("api", "POST", "/comms/post", "-", token="tok", stdin=b"\xff{}")
 
     assert ran.code == 2, ran
     assert ran.out == ""
-    assert "UTF-8" in ran.err and "usage: pathly" in ran.err
+    assert "UTF-8" in ran.err and "usage: tower" in ran.err
     _no_traceback(ran)
     assert stub.got == []
 
 
-def test_a_standard_input_that_is_valid_utf8_still_goes_through_as_it_is(stub, pathly):
+def test_a_standard_input_that_is_valid_utf8_still_goes_through_as_it_is(stub, tower):
     given = '{"text": "café"}'
 
-    ran = pathly(
+    ran = tower(
         "api", "POST", "/comms/post", "-", token="tok", stdin=given.encode("utf-8")
     )
 
@@ -77,17 +77,17 @@ def test_a_standard_input_that_is_valid_utf8_still_goes_through_as_it_is(stub, p
 def _process(
     args: list[str], stdin: bytes, port: int, tmp_path, more_env: dict | None = None
 ) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PATHLY_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SKY_TOWER_")}
     env.update(
         PYTHONPATH=str(SRC),
         HOME=str(tmp_path),
         USERPROFILE=str(tmp_path),
-        PATHLY_FSM_HTTP_PORT=str(port),
-        PATHLY_RUN_TOKEN="tok",
+        SKY_TOWER_FSM_HTTP_PORT=str(port),
+        SKY_TOWER_RUN_TOKEN="tok",
     )
     env.update(more_env or {})
     return subprocess.run(
-        [sys.executable, "-m", "pathly_orchestrator.chief_cli", *args],
+        [sys.executable, "-m", "sky_tower_orchestrator.chief_cli", *args],
         input=stdin,
         capture_output=True,
         env=env,
@@ -106,7 +106,7 @@ def _process(
 def test_the_two_commands_that_used_to_traceback_exit_2_as_a_process(
     stub, tmp_path, args, stdin
 ):
-    port = int(os.environ["PATHLY_FSM_HTTP_PORT"])
+    port = int(os.environ["SKY_TOWER_FSM_HTTP_PORT"])
 
     done = _process(args, stdin, port, tmp_path)
 
@@ -126,7 +126,7 @@ WORDS = "café \u2014 \u65e5\u672c\u8a9e"
 
 
 def _port() -> int:
-    return int(os.environ["PATHLY_FSM_HTTP_PORT"])
+    return int(os.environ["SKY_TOWER_FSM_HTTP_PORT"])
 
 
 def test_a_body_on_standard_input_is_read_as_utf8_whatever_the_console_code_page_is(
@@ -171,18 +171,18 @@ def test_a_usage_error_is_printed_as_utf8_whatever_the_console_code_page_is(
 
 
 def test_an_error_that_holds_the_server_secret_is_printed_without_it(
-    pathly, monkeypatch
+    tower, monkeypatch
 ):
-    from pathly_orchestrator import chief_cli
+    from sky_tower_orchestrator import chief_cli
 
-    monkeypatch.setenv("PATHLY_API_SECRET", "the-server-secret-9876")
+    monkeypatch.setenv("SKY_TOWER_API_SECRET", "the-server-secret-9876")
 
     def refuse(*_args):
         raise OSError("refused for the-server-secret-9876 and tok-in-error")
 
     monkeypatch.setattr(chief_cli, "_send", refuse)
 
-    ran = pathly("api", "GET", "/comms", token="tok-in-error")
+    ran = tower("api", "GET", "/comms", token="tok-in-error")
 
     assert ran.code == 1, ran
     assert "refused for" in ran.err
@@ -191,12 +191,12 @@ def test_an_error_that_holds_the_server_secret_is_printed_without_it(
 
 
 def test_an_answer_that_holds_the_server_secret_is_printed_without_it(
-    stub, pathly, monkeypatch
+    stub, tower, monkeypatch
 ):
-    monkeypatch.setenv("PATHLY_API_SECRET", "the-server-secret-9876")
+    monkeypatch.setenv("SKY_TOWER_API_SECRET", "the-server-secret-9876")
     stub.body = b'{"echo": "the-server-secret-9876"}'
 
-    ran = pathly("api", "GET", "/comms", token="tok")
+    ran = tower("api", "GET", "/comms", token="tok")
 
     assert ran.code == 0
     assert "the-server-secret-9876" not in ran.out + ran.err
@@ -205,9 +205,9 @@ def test_an_answer_that_holds_the_server_secret_is_printed_without_it(
 
 @pytest.mark.parametrize("reachable", [True, False], ids=["answered", "unreachable"])
 def test_the_server_secret_is_read_once_per_command(
-    stub, pathly, monkeypatch, reachable
+    stub, tower, monkeypatch, reachable
 ):
-    from pathly_orchestrator import chief_cli
+    from sky_tower_orchestrator import chief_cli
 
     reads: list[int] = []
 
@@ -217,11 +217,11 @@ def test_the_server_secret_is_read_once_per_command(
 
     monkeypatch.setattr(chief_cli, "_load_secret", counted)
     if not reachable:
-        monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", str(released_port()))
+        monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", str(released_port()))
 
-    ran = pathly("api", "GET", "/comms", token="tok")
+    ran = tower("api", "GET", "/comms", token="tok")
 
     assert ran.code == (0 if reachable else 1), ran
     assert len(reads) == 1
     if reachable:
-        assert stub.got[0]["headers"]["x-pathly-secret"] == "the-server-secret-9876"
+        assert stub.got[0]["headers"]["x-tower-secret"] == "the-server-secret-9876"

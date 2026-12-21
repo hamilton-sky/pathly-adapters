@@ -15,14 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.run_tokens import lookup_run_token
-from pathly_orchestrator.db.queries.task_waits import park_task
-from pathly_orchestrator.supervisor import consult_run
-from pathly_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.run_tokens import lookup_run_token
+from sky_tower_orchestrator.db.queries.task_waits import park_task
+from sky_tower_orchestrator.supervisor import consult_run
+from sky_tower_orchestrator.supervisor.registry import get_run
 
 BOARD, SCOPE = "feature", "feat-consult-billing"
 TASK_TEXT = "Build the export button. Files: export.py. Done when: it exports."
@@ -32,7 +32,7 @@ COST = 0.42
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -42,12 +42,12 @@ def _slow_path(monkeypatch):
     """The spawn returns on the PTY result (no early-advance watcher or billing thread), so the
     synthetic AGENT_DONE and the BILLING_UPDATE are written before ``start_consult`` returns.
     """
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "0")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "0")
 
 
 @pytest.fixture()
 def project(tmp_path: Path) -> Path:
-    (tmp_path / "pathly" / "features" / SCOPE).mkdir(parents=True)
+    (tmp_path / "tower" / "features" / SCOPE).mkdir(parents=True)
     return tmp_path
 
 
@@ -93,10 +93,10 @@ class HostSpawn:
             self.tokens.append(lookup_run_token(get_db(), payload.get("run_token")))
             run_id = payload["run_id"]
             if self.write_agent_done:
-                from pathly_orchestrator.eventlog import append_event
+                from sky_tower_orchestrator.eventlog import append_event
 
                 append_event(
-                    str(self.project / "pathly" / "features" / SCOPE),
+                    str(self.project / "tower" / "features" / SCOPE),
                     {
                         "type": "AGENT_DONE",
                         "agent": kwargs["agent"],
@@ -181,6 +181,6 @@ def test_the_consults_run_token_names_the_asked_role(project):
     [("consult", "consult"), ("board-run", "single"), ("team-build", "flow")],
 )
 def test_spawn_category(flow, category):
-    from pathly_orchestrator.fsm_compose_vars import spawn_category
+    from sky_tower_orchestrator.fsm_compose_vars import spawn_category
 
     assert spawn_category(flow) == category

@@ -1,13 +1,13 @@
-"""chief-agent 17: `pathly api`, the three built-in styles and the `chief-connect` fragment.
+"""chief-agent 17: `tower api`, the three built-in styles and the `chief-connect` fragment.
 
-Without this ticket nobody can use the chief: the claude chief may run only ``Bash(pathly *)``
-(ticket 06, which also denies curl), no ``pathly`` command exists and no style has a text. The
+Without this ticket nobody can use the chief: the claude chief may run only ``Bash(tower *)``
+(ticket 06, which also denies curl), no ``tower`` command exists and no style has a text. The
 tests run the real command against the real app on a free port (``server``), with the real chief
 gate in front of every route, and read what the server was sent from the wrapper that records it.
 
 The prompt a chief is pasted is two parts: the style (built in, or the user's own file) and the
 ``chief-connect`` fragment the server appends to every chief prompt, so a saved style cannot drop
-its rules. The last tests read the texts: they may name only ``pathly`` commands (the chief is
+its rules. The last tests read the texts: they may name only ``tower`` commands (the chief is
 denied the rest) and the fragment carries the prompt-injection paragraph.
 """
 
@@ -25,7 +25,7 @@ from chief_cli_support import (
     _no_watcher_outlives_its_test,
     fragment_text,
     host,
-    pathly,
+    tower,
     server,
 )
 from chief_gate_support import _chief, app, client, project
@@ -34,7 +34,7 @@ STYLES = ["status", "planner", "operator"]
 
 
 def _presets():
-    from pathly_orchestrator.supervisor import chief_presets
+    from sky_tower_orchestrator.supervisor import chief_presets
 
     return chief_presets
 
@@ -47,7 +47,7 @@ def _open(client, project, **body):
 
 def _expected_start(style: str) -> str:
     """The pasted prompt up to the part that names the project: the style, then the fragment."""
-    from pathly_orchestrator.supervisor.chief_tiers import strip_front_matter
+    from sky_tower_orchestrator.supervisor.chief_tiers import strip_front_matter
 
     return strip_front_matter(style).strip() + "\n\n" + fragment_text().strip()
 
@@ -56,12 +56,12 @@ def _expected_start(style: str) -> str:
 
 
 def test_get_the_chief_session_with_an_operator_token_exits_0_and_prints_the_session(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("operator", project)
     target = f"/chief/session?project_root={quote(str(project))}"
 
-    ran = pathly("api", "GET", target, token=chief.token)
+    ran = tower("api", "GET", target, token=chief.token)
 
     assert ran.code == 0, ran
     session = json.loads(ran.out)
@@ -73,14 +73,14 @@ def test_get_the_chief_session_with_an_operator_token_exits_0_and_prints_the_ses
 
 
 def test_a_status_chiefs_post_exits_1_and_prints_the_gates_403_body(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("status", project)
     body = json.dumps(
         {"feature": "demo", "from": "chief", "type": "note", "text": "hi"}
     )
 
-    ran = pathly("api", "POST", "/comms/post", body, token=chief.token)
+    ran = tower("api", "POST", "/comms/post", body, token=chief.token)
 
     assert ran.code == 1, ran
     refusal = json.loads(ran.out)
@@ -95,28 +95,28 @@ def test_a_status_chiefs_post_exits_1_and_prints_the_gates_403_body(
     "token", [NO_TOKEN, "", "   "], ids=["unset", "empty", "blank"]
 )
 def test_without_a_token_it_exits_2_names_the_variable_and_the_server_sees_nothing(
-    server, pathly, token
+    server, tower, token
 ):
-    ran = pathly("api", "GET", "/comms", token=token)
+    ran = tower("api", "GET", "/comms", token=token)
 
     assert ran.code == 2, ran
     assert ran.out == ""
     assert ran.err.strip() == MISSING_TOKEN
-    assert "PATHLY_RUN_TOKEN" in ran.err
+    assert "SKY_TOWER_RUN_TOKEN" in ran.err
     assert server.requests == []
 
 
-def test_the_token_never_reaches_stdout_or_stderr(server, pathly, project):
+def test_the_token_never_reaches_stdout_or_stderr(server, tower, project):
     chief = _chief("status", project)
     session = f"/chief/session?project_root={quote(str(project))}"
 
     runs = [
-        pathly("api", "GET", session, token=chief.token),
-        pathly("api", "GET", "/no/such/route", token=chief.token),
-        pathly("api", "POST", "/comms/post", "{}", token=chief.token),
-        pathly("api", "GET", "/comms", token=NO_TOKEN),
-        pathly("help", token=chief.token),
-        pathly("api", token=chief.token),
+        tower("api", "GET", session, token=chief.token),
+        tower("api", "GET", "/no/such/route", token=chief.token),
+        tower("api", "POST", "/comms/post", "{}", token=chief.token),
+        tower("api", "GET", "/comms", token=NO_TOKEN),
+        tower("help", token=chief.token),
+        tower("api", token=chief.token),
     ]
 
     assert [ran.code for ran in runs] == [0, 1, 1, 2, 0, 2]
@@ -170,7 +170,7 @@ USER_STYLE = "You are a terse chief. Do what the user says and nothing else."
 def test_a_user_style_file_is_used_without_a_prompt_and_still_gets_the_fragment(
     client, host: Host, project
 ):
-    from pathly_orchestrator.skills.prompt_files import write_prompt_file
+    from sky_tower_orchestrator.skills.prompt_files import write_prompt_file
 
     write_prompt_file(
         "chief",
@@ -197,7 +197,7 @@ def test_a_user_file_named_for_a_custom_preset_opens_without_a_prompt_in_the_fil
 ):
     # The ticket: a user file `chief/<preset>` wins. A preset with no built-in text but a file
     # is not the 400 above: the file is its style, and its front matter names its tier.
-    from pathly_orchestrator.skills.prompt_files import write_prompt_file
+    from sky_tower_orchestrator.skills.prompt_files import write_prompt_file
 
     write_prompt_file(
         "chief", "custom", front_matter + USER_STYLE, project_root=str(project)
@@ -254,23 +254,23 @@ def _fenced_lines(text: str) -> list[str]:
 
 
 @pytest.mark.parametrize("name", [*STYLES, "chief-connect"])
-def test_a_text_names_only_pathly_commands(name):
+def test_a_text_names_only_tower_commands(name):
     text = _texts()[name]
 
-    assert set(re.findall(r"\bpathly ([a-z][\w-]*)", text)) <= SUBCOMMANDS
+    assert set(re.findall(r"\btower ([a-z][\w-]*)", text)) <= SUBCOMMANDS
     for word in FORBIDDEN:
         assert not re.search(rf"\b{word}\b", text, re.IGNORECASE), word
     for line in _fenced_lines(text):
-        assert line.startswith("pathly "), line
+        assert line.startswith("tower "), line
 
 
 def test_the_fragment_teaches_the_command_and_its_help():
     text = fragment_text()
 
-    assert "pathly help" in text
-    assert re.search(r"\bpathly api (GET|POST) '?/", text)
+    assert "tower help" in text
+    assert re.search(r"\btower api (GET|POST) '?/", text)
     assert (
-        '`pathly api` sends `-H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"` for you'
+        '`tower api` sends `-H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"` for you'
         in text
     )
 

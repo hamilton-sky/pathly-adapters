@@ -13,42 +13,42 @@ export async function getEngine(
 ): Promise<void> {
   let removeProgress: (() => void) | undefined
   if (onProgress) {
-    removeProgress = window.pathly.llm.onLoadProgress(({ pct, text }) => onProgress(pct, text))
+    removeProgress = window.tower.llm.onLoadProgress(({ pct, text }) => onProgress(pct, text))
   }
   try {
-    await window.pathly.llm.load(modelId)
+    await window.tower.llm.load(modelId)
   } finally {
     removeProgress?.()
   }
 }
 
 export async function getCachedModelIds(): Promise<string[]> {
-  return window.pathly.llm.listCached()
+  return window.tower.llm.listCached()
 }
 
 export async function downloadModel(
   modelId: string,
   onProgress: (pct: number, text?: string) => void
 ): Promise<void> {
-  const removeDownload = window.pathly.llm.onDownloadProgress(({ modelId: id, pct }) => {
+  const removeDownload = window.tower.llm.onDownloadProgress(({ modelId: id, pct }) => {
     if (id === modelId) onProgress(pct, `downloading… ${pct}%`)
   })
   try {
-    await window.pathly.llm.download(modelId)
+    await window.tower.llm.download(modelId)
   } finally {
     removeDownload()
   }
 
-  const removeLoad = window.pathly.llm.onLoadProgress(({ pct, text }) => onProgress(pct, text))
+  const removeLoad = window.tower.llm.onLoadProgress(({ pct, text }) => onProgress(pct, text))
   try {
-    await window.pathly.llm.load(modelId)
+    await window.tower.llm.load(modelId)
   } finally {
     removeLoad()
   }
 }
 
 export async function deleteModel(modelId: string): Promise<void> {
-  await window.pathly.llm.delete(modelId)
+  await window.tower.llm.delete(modelId)
 }
 
 type ChatOpts = { maxTokens?: number; contextSize?: number; thoughtBudget?: number; showReasoning?: boolean; tools?: HqToolSpec[] }
@@ -65,12 +65,12 @@ async function chatOnce(
 ): Promise<{ text: string; proposals: HqToolProposal[] }> {
   let text = ''
   let error: string | null = null
-  const removeToken = window.pathly.llm.onToken(onChunk)
-  const removeDone = window.pathly.llm.onDone((fullText) => { text = fullText })
-  const removeError = window.pathly.llm.onError((msg) => { error = msg })
+  const removeToken = window.tower.llm.onToken(onChunk)
+  const removeDone = window.tower.llm.onDone((fullText) => { text = fullText })
+  const removeError = window.tower.llm.onError((msg) => { error = msg })
   try {
     // main sends llm:done / llm:error before this invoke resolves.
-    const res = await window.pathly.llm.chat(prompt, systemPrompt, modelId, opts)
+    const res = await window.tower.llm.chat(prompt, systemPrompt, modelId, opts)
     if (error) throw new Error(error)
     return { text, proposals: res?.proposals ?? [] }
   } finally {
@@ -120,31 +120,31 @@ export async function askLlmBackground(prompt: string, modelId: string, opts: Ch
 /** HQ's Stop: ends HQ's answer (running or still queued, on either runtime);
  *  never a summary. */
 export function abortLlm(): void {
-  stopChat(() => { window.pathly.llm.abort().catch(() => {}) })
+  stopChat(() => { window.tower.llm.abort().catch(() => {}) })
 }
 
 // ── Ollama backend (works on any Electron version) ────────────────────────────
 
 async function checkOllama(): Promise<{ available: boolean; models: string[] }> {
-  return window.pathly.llm.ollamaAvailable()
+  return window.tower.llm.ollamaAvailable()
 }
 
 export async function pullOllamaModel(
   ollamaId: string,
   onProgress: (pct: number, text?: string) => void
 ): Promise<void> {
-  const removeDownload = window.pathly.llm.onDownloadProgress(({ modelId: id, pct }) => {
+  const removeDownload = window.tower.llm.onDownloadProgress(({ modelId: id, pct }) => {
     if (id === ollamaId) onProgress(pct, `downloading… ${pct}%`)
   })
   try {
-    await window.pathly.llm.ollamaPull(ollamaId)
+    await window.tower.llm.ollamaPull(ollamaId)
   } finally {
     removeDownload()
   }
 }
 
 export async function deleteOllamaModel(ollamaId: string): Promise<void> {
-  await window.pathly.llm.ollamaDelete(ollamaId)
+  await window.tower.llm.ollamaDelete(ollamaId)
 }
 
 /** HQ's answer on Ollama. Queued as HQ's 'chat' call like the built-in one: it
@@ -162,16 +162,16 @@ export async function askOllama(
   numCtx?: number
 ): Promise<string> {
   return runLocal('chat', () => new Promise<string>((resolve, reject) => {
-    const removeToken = window.pathly.llm.onToken(onChunk)
-    const removeDone = window.pathly.llm.onDone((fullText) => {
+    const removeToken = window.tower.llm.onToken(onChunk)
+    const removeDone = window.tower.llm.onDone((fullText) => {
       removeToken(); removeDone(); removeError()
       resolve(fullText)
     })
-    const removeError = window.pathly.llm.onError((msg) => {
+    const removeError = window.tower.llm.onError((msg) => {
       removeToken(); removeDone(); removeError()
       reject(new Error(msg))
     })
-    window.pathly.llm.ollamaChat(prompt, systemPrompt, ollamaModelId, think, numCtx).catch((err) => {
+    window.tower.llm.ollamaChat(prompt, systemPrompt, ollamaModelId, think, numCtx).catch((err) => {
       removeToken(); removeDone(); removeError()
       reject(err)
     })

@@ -10,7 +10,7 @@ import pytest
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -32,7 +32,7 @@ def _post(client, text: str = "hello") -> str:
 
 
 def _set_read_by(message_id: str, readers: list[str]) -> None:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     conn.execute(

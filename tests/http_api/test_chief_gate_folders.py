@@ -1,7 +1,7 @@
 """chief-agent 08: a name a route makes a folder of is one folder name.
 
 ``/comms/features/decompose`` joins ``feature``, and ``/comms/run`` of an evaluator on a
-feature or global board joins ``scope``, into ``<project_root>/pathly/features/``.
+feature or global board joins ``scope``, into ``<project_root>/tower/features/``.
 """
 
 from __future__ import annotations
@@ -22,12 +22,12 @@ from chief_gate_support import (
     started,
 )
 
-# `/comms/features/decompose` makes `<project_root>/pathly/features/<feature>` and hands the
+# `/comms/features/decompose` makes `<project_root>/tower/features/<feature>` and hands the
 # string to the run as its storage path, so the feature is a folder name.
 
 RIGORS = ["light", "full", "consultation"]
 ROUTE_REFUSES = [
-    "../../../proj-b/pathly/features/planted",
+    "../../../proj-b/tower/features/planted",
     "../../../proj-b/planted",
     "../planted",
     "a/../../planted",
@@ -50,9 +50,11 @@ def consultations(monkeypatch):
         calls.append(kwargs)
         return SimpleNamespace(run_id="consult-1")
 
-    monkeypatch.setattr("pathly_orchestrator.supervisor.api.start_run", fake_start_run)
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor.goal_executor._reset_fsm_state_for_flow",
+        "sky_tower_orchestrator.supervisor.api.start_run", fake_start_run
+    )
+    monkeypatch.setattr(
+        "sky_tower_orchestrator.supervisor.goal_executor._reset_fsm_state_for_flow",
         lambda *a, **k: None,
     )
     return calls
@@ -130,7 +132,7 @@ def test_the_route_plants_nothing_for_a_feature_that_is_a_path(
     assert resp.get_json()["reason"] == "invalid_feature"
     assert started == [] and consultations == []
     assert list(other_project.rglob("*")) == []
-    assert not (project / "pathly" / "planted").exists()
+    assert not (project / "tower" / "planted").exists()
 
 
 @pytest.mark.parametrize("rigor", RIGORS)
@@ -142,18 +144,18 @@ def test_the_route_still_makes_the_folder_of_a_plain_feature(
     )
 
     assert resp.status_code == 200, resp.get_data(as_text=True)
-    assert (project / "pathly" / "features" / "export-csv").is_dir()
+    assert (project / "tower" / "features" / "export-csv").is_dir()
 
 
 # `/comms/run` of an evaluator on a feature or global board saves a reply that posted no
-# BOARD_EVAL artifact to `<project_root>/pathly/features/<scope>/artifacts/`, so its scope is a
+# BOARD_EVAL artifact to `<project_root>/tower/features/<scope>/artifacts/`, so its scope is a
 # folder name there too (a project board's scope is the root itself, and is bound as such).
 
 
 def _wait_for_the_board_run(board: str, scope: str) -> None:
     import time
 
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     deadline = time.monotonic() + 10
     while board_lock.holder(board, scope) is not None and time.monotonic() < deadline:
@@ -165,11 +167,11 @@ def _wait_for_the_board_run(board: str, scope: str) -> None:
 def evaluator_reply(monkeypatch):
     """Spawn no agent; the evaluator's run ends at once with a reply and no artifact."""
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor.board_run._default_spawn",
+        "sky_tower_orchestrator.supervisor.board_run._default_spawn",
         lambda **kwargs: {"result": "a real analysis of the board"},
     )
     monkeypatch.setattr(
-        "pathly_orchestrator.http_server.sse._broadcast_runner", lambda *a, **k: None
+        "sky_tower_orchestrator.http_server.sse._broadcast_runner", lambda *a, **k: None
     )
 
 
@@ -193,7 +195,7 @@ def test_the_route_saves_an_evaluation_inside_the_project(
     assert resp.status_code == 200, resp.get_data(as_text=True)
     _wait_for_the_board_run("global", "demo-board")
 
-    saved = project / "pathly" / "features" / "demo-board" / "artifacts"
+    saved = project / "tower" / "features" / "demo-board" / "artifacts"
     assert (saved / "BOARD_EVAL.md").is_file()
 
 

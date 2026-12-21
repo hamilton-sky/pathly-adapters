@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import json
 
-from pathly_orchestrator.board_mirror import hydrate_board, hydrate_project
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_artifacts import (
+from sky_tower_orchestrator.board_mirror import hydrate_board, hydrate_project
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_artifacts import (
     insert_artifact,
     insert_artifact_row,
 )
-from pathly_orchestrator.db.queries.comms_messages import (
+from sky_tower_orchestrator.db.queries.comms_messages import (
     get_all_messages,
     insert_message_row,
     post_message,
@@ -128,7 +128,7 @@ def test_insert_artifact_row_round_trip_preserves_all_fields():
     aid = insert_artifact(
         conn,
         message_id=mid,
-        path="pathly/features/s-rt2/NOTES.md",
+        path="tower/features/s-rt2/NOTES.md",
         type="md",
         title="Notes",
         summary="a summary",
@@ -174,7 +174,7 @@ def test_insert_artifact_row_idempotent_on_id_collision():
     aid = insert_artifact(
         conn,
         message_id=mid,
-        path="pathly/features/s-rt5/A.md",
+        path="tower/features/s-rt5/A.md",
         type="md",
         title="original",
     )
@@ -256,7 +256,7 @@ def test_hydrate_board_imports_into_empty_db(tmp_path):
             {
                 "id": "a1",
                 "message_id": "m1",
-                "path": "pathly/features/s-hydrate/NOTES.md",
+                "path": "tower/features/s-hydrate/NOTES.md",
                 "type": "md",
                 "title": "Notes",
                 "summary": "a summary",
@@ -281,7 +281,7 @@ def test_hydrate_board_imports_into_empty_db(tmp_path):
         "SELECT * FROM comms_artifacts WHERE message_id=?", ("m1",)
     ).fetchall()
     assert len(artifacts) == 1
-    assert artifacts[0]["path"] == "pathly/features/s-hydrate/NOTES.md"
+    assert artifacts[0]["path"] == "tower/features/s-hydrate/NOTES.md"
     assert artifacts[0]["summary"] == "a summary"
 
 
@@ -344,11 +344,11 @@ def test_hydrate_project_discovers_and_hydrates_project_and_feature_boards(tmp_p
         "artifacts": [],
     }
 
-    project_path = root_dir / "pathly" / "project" / "BOARD.json"
+    project_path = root_dir / "tower" / "project" / "BOARD.json"
     project_path.parent.mkdir(parents=True)
     project_path.write_text(json.dumps(project_snapshot), encoding="utf-8")
 
-    feature_path = root_dir / "pathly" / "features" / "feat-h" / "BOARD.json"
+    feature_path = root_dir / "tower" / "features" / "feat-h" / "BOARD.json"
     feature_path.parent.mkdir(parents=True)
     feature_path.write_text(json.dumps(feature_snapshot), encoding="utf-8")
 
@@ -379,14 +379,14 @@ def test_hydrate_project_discovers_and_hydrates_project_and_feature_boards(tmp_p
         ],
         "artifacts": [],
     }
-    already_path = root_dir / "pathly" / "features" / "feat-already" / "BOARD.json"
+    already_path = root_dir / "tower" / "features" / "feat-already" / "BOARD.json"
     already_path.parent.mkdir(parents=True)
     already_path.write_text(json.dumps(already_snapshot), encoding="utf-8")
 
     result = hydrate_project(conn, str(root_dir))
 
     # "global" is skipped: db/migrations.py's startup backfill_board_mirrors always writes an
-    # (empty) ~/.pathly/global/BOARD.json, so it exists independently of this test's
+    # (empty) ~/.sky-tower/global/BOARD.json, so it exists independently of this test's
     # project_root, is picked up too and adds nothing.
     assert result["hydrated"] == [norm_root, "feat-h"]
     assert "feat-already" not in result["hydrated"]
@@ -407,7 +407,7 @@ def test_hydrate_project_skips_nonexistent_project_and_feature_files(tmp_path):
 
     result = hydrate_project(conn, str(root_dir))
 
-    # No pathly/project or pathly/features/* on disk -> neither is attempted. "global"
+    # No tower/project or tower/features/* on disk -> neither is attempted. "global"
     # is still processed (its BOARD.json always exists via the startup backfill), and
     # is empty (0 messages/artifacts) since nothing was posted to it in this test: a file
     # that adds nothing is skipped, not hydrated.

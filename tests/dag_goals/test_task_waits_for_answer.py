@@ -22,8 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.supervisor.registry import get_run
-from pathly_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.supervisor.state import RunnerState
 
 SCOPE = "feat-wait"
 DRAIN_DAG_CLAIM = {"run_id": "$GOAL_ID-single"}
@@ -32,7 +32,7 @@ WAITING = "waiting_for_answer"
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -40,8 +40,8 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_reconciliation_window(monkeypatch):
     """The billing window waits for a PTY result that no real process sends here."""
-    import pathly_orchestrator.supervisor.terminal as _terminal
-    from pathly_orchestrator.supervisor.registry import drop_run
+    import sky_tower_orchestrator.supervisor.terminal as _terminal
+    from sky_tower_orchestrator.supervisor.registry import drop_run
 
     monkeypatch.setattr(
         _terminal, "_reconciliation_window", lambda run, *a, **k: drop_run(run.run_id)
@@ -50,7 +50,7 @@ def _no_reconciliation_window(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -58,13 +58,13 @@ def client():
 
 
 def _conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 def _state(tmp_path: Path) -> RunnerState:
-    storage = tmp_path / "pathly" / "features" / SCOPE
+    storage = tmp_path / "tower" / "features" / SCOPE
     storage.mkdir(parents=True, exist_ok=True)
     state = RunnerState(
         topic=SCOPE,
@@ -83,7 +83,7 @@ def _state(tmp_path: Path) -> RunnerState:
 
 
 def _task(text: str = "Build X. Files: a. Done when: b.", deps=None) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = _conn()
     tid = post_message(
@@ -122,7 +122,7 @@ def _spawn(
     """Run one board spawn. Its agent claims ``tid`` with drain-dag's literal body and its run
     token, posts each ``(to, text)`` question with that token, optionally marks the task done,
     then ends without an ``AGENT_DONE`` of its own."""
-    from pathly_orchestrator.supervisor.terminal import _run_stage_via_terminal
+    from sky_tower_orchestrator.supervisor.terminal import _run_stage_via_terminal
 
     state = _state(tmp_path)
     seen: dict = {"questions": []}
@@ -130,7 +130,7 @@ def _spawn(
     def broadcast(_topic, payload):
         if payload.get("type") != "TERMINAL_SPAWN":
             return
-        headers = {"X-Pathly-Run-Token": payload["run_token"]}
+        headers = {"X-Tower-Run-Token": payload["run_token"]}
         r = client.post(
             "/comms/tasks/claim",
             json={"message_id": tid, **DRAIN_DAG_CLAIM},
@@ -234,7 +234,7 @@ def test_a_run_that_asked_parks_its_task_and_fails_waiting(client, tmp_path):
 
 
 def test_three_waits_spend_no_retry(client, tmp_path):
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(_conn(), "goal.task_max_attempts", "2")
     tid = _task()
@@ -259,7 +259,7 @@ def test_three_waits_spend_no_retry(client, tmp_path):
 
 
 def test_the_loop_retry_limit_counts_attempts_minus_waits(client):
-    from pathly_orchestrator.supervisor.task_retry import resolve_task_failure
+    from sky_tower_orchestrator.supervisor.task_retry import resolve_task_failure
 
     conn = _conn()
     tid = _task()
@@ -329,7 +329,7 @@ def test_with_two_questions_it_waits_for_both(client, tmp_path):
 
 
 def test_a_dependent_of_the_parked_task_is_not_deadlocked(client, tmp_path):
-    from pathly_orchestrator.supervisor.task_retry import detect_deadlocks
+    from sky_tower_orchestrator.supervisor.task_retry import detect_deadlocks
 
     tid = _task()
     child = _task("Build Y after X.", deps=[tid])

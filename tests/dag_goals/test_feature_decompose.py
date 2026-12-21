@@ -14,19 +14,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-import pathly_data
+import sky_tower_data
 
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture(autouse=True)
 def _clear_file_claims():
-    from pathly_orchestrator.supervisor import file_claims
+    from sky_tower_orchestrator.supervisor import file_claims
 
     file_claims._claims.clear()
     yield
@@ -35,7 +35,7 @@ def _clear_file_claims():
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -44,7 +44,7 @@ def client():
 
 def _flow() -> dict:
     p = (
-        Path(pathly_data.__file__).parent
+        Path(sky_tower_data.__file__).parent
         / "core"
         / "flows"
         / "feature-consultation.flow.yaml"
@@ -53,8 +53,8 @@ def _flow() -> dict:
 
 
 def _seed_goal(scope: str, deps=None, refs=None) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     gid = post_message(
@@ -71,7 +71,7 @@ def _seed_goal(scope: str, deps=None, refs=None) -> str:
 
 # ── (c) route dispatch per rigor ──────────────────────────────────────────────
 def test_light_dispatch_uses_feature_decompose_skill(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     seen: dict = {}
 
@@ -88,7 +88,7 @@ def test_light_dispatch_uses_feature_decompose_skill(client, monkeypatch):
 
 
 def test_full_dispatch_uses_plan_skill(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     seen: dict = {}
 
@@ -105,7 +105,7 @@ def test_full_dispatch_uses_plan_skill(client, monkeypatch):
 
 
 def test_consultation_dispatch_starts_feature_consultation_flow(client, monkeypatch):
-    import pathly_orchestrator.supervisor.api as _api
+    import sky_tower_orchestrator.supervisor.api as _api
 
     seen: dict = {}
 
@@ -141,8 +141,8 @@ def test_missing_feature_is_400_not_500(client):
 
 # ── (a)/(b) goal seeding + count contract ─────────────────────────────────────
 def test_count_goals_for_feature_and_stored_deps_refs():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_counts import count_goals_for_feature
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_counts import count_goals_for_feature
 
     scope = "featdec-count"
     _seed_goal(scope)
@@ -159,7 +159,7 @@ def test_count_goals_for_feature_and_stored_deps_refs():
 
 # ── (d) goal-count gate on PLANNING ───────────────────────────────────────────
 def test_goal_count_gate_routes_by_count(tmp_path):
-    from pathly_orchestrator.fsm.engine_transitions import evaluate_transition_rules
+    from sky_tower_orchestrator.fsm.engine_transitions import evaluate_transition_rules
 
     flow = _flow()
     _seed_goal("featdec-gate-lo")  # only 1 goal
@@ -193,7 +193,7 @@ def test_feature_consultation_flow_shape():
 
 
 def test_feature_decompose_skill_composes_and_emits_goal():
-    from pathly_orchestrator.skills.compose import compose_skill
+    from sky_tower_orchestrator.skills.compose import compose_skill
 
     body = compose_skill("planning/feature-decompose", "claude")
     assert len(body) > 500

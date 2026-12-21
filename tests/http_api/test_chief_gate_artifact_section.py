@@ -38,7 +38,7 @@ def _artifact(client, path) -> str:
         },
     )
     assert resp.status_code == 200, resp.get_data(as_text=True)
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()

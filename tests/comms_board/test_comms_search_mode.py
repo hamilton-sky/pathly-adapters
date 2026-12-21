@@ -22,14 +22,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -88,7 +88,7 @@ def _search(
 
 def test_comms_search_mode_semantic_returns_200(client, monkeypatch):
     """mode='semantic' returns HTTP 200."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
@@ -102,8 +102,8 @@ def test_comms_search_mode_semantic_with_none_embedding_falls_back_to_keyword(
 ):
     """mode='semantic' with embed()=None degrades to keyword search — an honest
     literal match, never recency padding (which made every query "match")."""
-    import pathly_orchestrator.db.connection as _conn_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.connection as _conn_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     _conn_mod.get_db()  # ensure init has run so _FTS_AVAILABLE is set
     if not _conn_mod._FTS_AVAILABLE:
@@ -122,8 +122,8 @@ def test_comms_search_mode_semantic_regression_same_as_default_path(
     client, monkeypatch
 ):
     """mode='semantic' produces same result as direct search_by_embedding call."""
-    import pathly_orchestrator.db.queries.comms as _comms_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     fake_embedding = [0.0] * 384
     monkeypatch.setattr(_emb_mod, "embed", lambda text: fake_embedding)
@@ -161,7 +161,7 @@ def test_comms_search_mode_keyword_returns_200(client):
 
 def test_comms_search_mode_keyword_finds_exact_term(client):
     """mode='keyword' finds a message whose text contains the query term."""
-    import pathly_orchestrator.db.connection as _conn_mod
+    import sky_tower_orchestrator.db.connection as _conn_mod
 
     _conn_mod.get_db()  # ensure init has run so _FTS_AVAILABLE is set
     if not _conn_mod._FTS_AVAILABLE:
@@ -181,8 +181,8 @@ def test_comms_search_mode_keyword_finds_exact_term(client):
 
 def test_comms_search_mode_hybrid_is_default(client, monkeypatch):
     """When mode is absent, hybrid is the default (search_by_hybrid is called)."""
-    import pathly_orchestrator.db.queries.comms as _comms_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
@@ -204,8 +204,8 @@ def test_comms_search_mode_hybrid_is_default(client, monkeypatch):
 
 def test_comms_search_mode_hybrid_explicit(client, monkeypatch):
     """Explicit mode='hybrid' calls search_by_hybrid."""
-    import pathly_orchestrator.db.queries.comms as _comms_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
@@ -232,8 +232,8 @@ def test_comms_search_mode_hybrid_explicit(client, monkeypatch):
 
 def test_comms_search_mode_invalid_falls_back_to_hybrid(client, monkeypatch):
     """An invalid mode value falls back to hybrid without error."""
-    import pathly_orchestrator.db.queries.comms as _comms_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
@@ -268,8 +268,8 @@ def test_comms_search_mode_invalid_falls_back_to_hybrid(client, monkeypatch):
 def test_comms_search_hybrid_no_results_returns_empty(client, monkeypatch):
     """A query matching nothing returns [] — a search result must be a match,
     not merely the newest row on the board (the old recency-padding fallback)."""
-    import pathly_orchestrator.db.queries.comms as _comms_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
     monkeypatch.setattr(_comms_mod, "search_by_hybrid", lambda *a, **k: [])
@@ -282,8 +282,8 @@ def test_comms_search_hybrid_no_results_returns_empty(client, monkeypatch):
 def test_comms_search_hybrid_keyword_hits_bypass_distance_floor(client, monkeypatch):
     """BM25 keyword hits survive even when the semantic arm floors everything —
     a literal token match is valid regardless of embedding distance."""
-    import pathly_orchestrator.db.queries.comms_embeddings as _emb_q
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms_embeddings as _emb_q
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: [0.0] * 384)
     monkeypatch.setattr(
@@ -300,8 +300,8 @@ def test_comms_search_hybrid_keyword_hits_bypass_distance_floor(client, monkeypa
 def test_comms_search_hybrid_tags_match_source(client, monkeypatch):
     """Each hybrid row is tagged _match_source (keyword|semantic) so the client can
     group by the arm that matched, plus _distance for ordering semantic hits."""
-    import pathly_orchestrator.db.queries.comms_embeddings as _emb_q
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms_embeddings as _emb_q
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: [0.0] * 384)
     monkeypatch.setattr(
@@ -325,7 +325,7 @@ def test_comms_search_hybrid_tags_match_source(client, monkeypatch):
 
 
 def _fts_ready():
-    import pathly_orchestrator.db.connection as _conn_mod
+    import sky_tower_orchestrator.db.connection as _conn_mod
 
     _conn_mod.get_db()
     return _conn_mod._FTS_AVAILABLE
@@ -370,7 +370,7 @@ def test_comms_search_malformed_body_is_400_not_500(client):
 
 def test_comms_search_keyword_mode_skips_embedding(client, monkeypatch):
     """Keyword mode must not run the model forward-pass — only hybrid/semantic need it."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     calls: list = []
     monkeypatch.setattr(_emb_mod, "embed", lambda t: calls.append(t) or None)
@@ -381,7 +381,7 @@ def test_comms_search_keyword_mode_skips_embedding(client, monkeypatch):
 
 def test_comms_search_long_query_capped_before_embed(client, monkeypatch):
     """A multi-KB query is truncated before it reaches the (lock-held) embedder."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     seen: list = []
     monkeypatch.setattr(_emb_mod, "embed", lambda t: seen.append(len(t)) or None)
@@ -394,8 +394,8 @@ def test_comms_search_long_query_capped_before_embed(client, monkeypatch):
 
 def test_comms_search_k_bounded_and_rejects_bool(client, monkeypatch):
     """k is clamped to [1, 50] and bool (an int subclass) is rejected, not read as 1."""
-    import pathly_orchestrator.db.queries.comms as _comms_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda t: None)
     seen: list = []
@@ -413,7 +413,7 @@ def test_comms_search_k_bounded_and_rejects_bool(client, monkeypatch):
 def test_hybrid_reattaches_matched_chunk_on_dual_hit(monkeypatch):
     """A row matched by BOTH arms keeps the semantic child-chunk (the bm25 row, which
     wins the RRF merge, has none) so the 'matched on' line survives the overlap."""
-    import pathly_orchestrator.db.queries.comms_embeddings as _emb_q
+    import sky_tower_orchestrator.db.queries.comms_embeddings as _emb_q
 
     monkeypatch.setattr(
         _emb_q, "search_by_keyword", lambda *a, **k: [{"id": "m1", "text": "t"}]
@@ -437,7 +437,7 @@ def test_embedder_transient_failure_retries_not_permanent_latch(monkeypatch):
     it retries (up to the cap) and reports its state via embedder_status()."""
     import sys
     import types
-    import pathly_orchestrator.runner.embeddings as e
+    import sky_tower_orchestrator.runner.embeddings as e
 
     monkeypatch.setattr(e, "_model", None)
     monkeypatch.setattr(e, "_model_unavailable", False)
@@ -470,8 +470,8 @@ def test_embedder_transient_failure_retries_not_permanent_latch(monkeypatch):
 
 def test_comms_search_mode_retrieve_board_context_calls_hybrid(client, monkeypatch):
     """retrieve_board_context() delegates to search_by_hybrid for context retrieval."""
-    import pathly_orchestrator.db.queries.comms as _comms_mod
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.db.queries.comms as _comms_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
@@ -487,7 +487,7 @@ def test_comms_search_mode_retrieve_board_context_calls_hybrid(client, monkeypat
 
     _post(client, "cache strategy discovery")
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     retrieve_board_context(
         topic="demo",
@@ -503,13 +503,13 @@ def test_comms_search_mode_retrieve_board_context_calls_hybrid(client, monkeypat
 
 def test_comms_search_mode_retrieve_board_context_returns_block(client, monkeypatch):
     """retrieve_board_context still returns a valid block after switching to hybrid."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
     _post(client, "Auth bug: session tokens expire too fast")
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",

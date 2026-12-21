@@ -39,9 +39,9 @@ class Asker:
     as a real ``_await_agent_question`` does."""
 
     def __init__(self, topic: str, root: Path, questions: list[dict]) -> None:
-        from pathly_orchestrator.supervisor import registry
-        from pathly_orchestrator.supervisor.interactions import _await_agent_question
-        from pathly_orchestrator.supervisor.state import RunnerState
+        from sky_tower_orchestrator.supervisor import registry
+        from sky_tower_orchestrator.supervisor.interactions import _await_agent_question
+        from sky_tower_orchestrator.supervisor.state import RunnerState
 
         self.topic = topic
         self.state = RunnerState(
@@ -77,7 +77,7 @@ class Asker:
         return None if self._thread.is_alive() or not self.result else self.result[0]
 
     def stop(self) -> None:
-        from pathly_orchestrator.supervisor import registry
+        from sky_tower_orchestrator.supervisor import registry
 
         with registry._lock:
             self.state._abort_flag = True
@@ -132,8 +132,8 @@ def busy(project: Path):
     """``busy("topic")`` registers an active run, so starting a flow on that topic is a 409:
     a start the chief gate lets through and the route then refuses, with nothing started.
     """
-    from pathly_orchestrator.supervisor import registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     topics: list[str] = []
 
@@ -160,7 +160,7 @@ def busy(project: Path):
 # -- what the agents and the person say, as the scenarios repeat it ---------------------------
 
 NOT_CITED = "cite a human message from this chief session"
-CITE_ONLY = "send cite only: Pathly relays the cited message's text"
+CITE_ONLY = "send cite only: Sky Tower relays the cited message's text"
 ALREADY = "that message was already cited"
 AS_CHIEF = "a chief acknowledges a human escalation as 'chief'"
 ABOVE = "max_cost_usd above this chief's ceiling"
@@ -228,11 +228,11 @@ def post_directive(client, chief, root, text, to_agent="*") -> str:
 
 def standing_orders(project) -> dict[str, str]:
     """The standing-orders block of the prompt of each stage, for a feature of the project."""
-    from pathly_orchestrator.fsm_compose import build_prompt
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     flow = _load_flow("team")
-    storage = project / "pathly" / "features" / "demo"
+    storage = project / "tower" / "features" / "demo"
     prompts = {s: build_prompt(flow, s, storage) for s in STAGES}
     assert [flow["agent_map"][s] for s in STAGES] == [
         "team/build",
@@ -244,7 +244,7 @@ def standing_orders(project) -> dict[str, str]:
 
 def worker_token(role: str, root: str) -> str:
     """The run token of a worker of ``role`` on the project board (an agent, not a chief)."""
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     return mint_run_token(db(), f"run-{role}", role, "demo", root, "project", root)
 
@@ -269,21 +269,21 @@ def session_state(client, root: str) -> dict:
     return client.get("/chief/session", query_string={"project_root": root}).get_json()
 
 
-def run_pathly(
+def run_tower(
     args: list[str], token: str, port: int, home
 ) -> subprocess.CompletedProcess:
-    """``pathly api ...`` as the chief's tab runs it: its own process, the token and the port in
+    """``tower api ...`` as the chief's tab runs it: its own process, the token and the port in
     the environment, and a home with no server secret in it."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PATHLY_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SKY_TOWER_")}
     env.update(
-        PATHLY_RUN_TOKEN=token,
-        PATHLY_FSM_HTTP_PORT=str(port),
+        SKY_TOWER_RUN_TOKEN=token,
+        SKY_TOWER_FSM_HTTP_PORT=str(port),
         PYTHONPATH=str(SRC),
         HOME=str(home),
         USERPROFILE=str(home),
     )
     return subprocess.run(
-        [sys.executable, "-m", "pathly_orchestrator.chief_cli", "api", *args],
+        [sys.executable, "-m", "sky_tower_orchestrator.chief_cli", "api", *args],
         env=env,
         capture_output=True,
         text=True,

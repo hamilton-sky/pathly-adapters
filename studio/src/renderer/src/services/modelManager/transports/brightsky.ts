@@ -68,8 +68,8 @@ export async function runBrightsky(prompt: string): Promise<RunResult> {
 
     const sharedFields = {
       requestId: crypto.randomUUID(),
-      messageType: 'pathly_chat',
-      context: { source: 'pathly-studio' },
+      messageType: 'tower_chat',
+      context: { source: 'tower-studio' },
       capabilities: {
         canAnalyzeDom: false,
         canExecuteToolCalls: false,

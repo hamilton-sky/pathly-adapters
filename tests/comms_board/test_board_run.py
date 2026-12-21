@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from pathly_orchestrator.supervisor import board_lock
+from sky_tower_orchestrator.supervisor import board_lock
 
 
 @pytest.fixture(autouse=True)
@@ -31,14 +31,14 @@ def _clear_lock():
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Prevent embed_async from spawning daemon threads that race the test DB."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -95,7 +95,7 @@ def _make_fake_spawn(
 
 def test_start_board_run_ok_and_lock_released(client):
     """start_board_run returns ok=True; board lock is released when done."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     # Post a decision so the board context is non-empty.
     _post_msg(client, msg_type="decision", text="Use Python 3.11")
@@ -130,7 +130,7 @@ def test_start_board_run_ok_and_lock_released(client):
 
 def test_start_board_run_board_busy_returns_error():
     """A second start_board_run while the first holds the lock returns board_busy."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     blocker = threading.Event()
     first_started = threading.Event()
@@ -181,7 +181,7 @@ def test_start_board_run_board_busy_returns_error():
 
 def test_start_board_run_lock_released_on_spawn_exception():
     """Even if spawn_fn raises, the board lock must be released."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     def boom(**kwargs):
         raise RuntimeError("spawn failed")
@@ -199,8 +199,8 @@ def test_start_board_run_lock_released_on_spawn_exception():
 
 def test_comms_run_busy_board_returns_409(client, monkeypatch):
     """POST /comms/run on a locked board returns 409."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
-    import pathly_orchestrator.supervisor.board_run as _br
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     # Manually lock the board to simulate a running agent.
     board_lock.acquire("feature", "f1", "some-existing-run-id")
@@ -243,7 +243,7 @@ def test_comms_run_missing_scope_returns_400(client):
 
 def test_comms_run_ok(client, monkeypatch):
     """POST /comms/run with a fake spawn returns 200 with ok=True."""
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     calls: list = []
 
@@ -280,9 +280,9 @@ def test_default_spawn_calls_terminal_with_runnerstate(monkeypatch):
     _run_stage_via_terminal with a RunnerState as the first positional arg and
     the (state, instructions, adapter, model, run_id, broadcast_fn) signature —
     the fake-spawn tests never exercise this, so it is guarded explicitly."""
-    import pathly_orchestrator.supervisor.terminal as _term
-    from pathly_orchestrator.supervisor import board_run
-    from pathly_orchestrator.supervisor.state import RunnerState
+    import sky_tower_orchestrator.supervisor.terminal as _term
+    from sky_tower_orchestrator.supervisor import board_run
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     captured: dict = {}
 
@@ -315,7 +315,7 @@ def test_default_spawn_calls_terminal_with_runnerstate(monkeypatch):
 def test_lifecycle_callbacks_fire_in_order():
     """on_start fires before the spawn, on_done fires after with the result —
     this is how the board shows 'started…' then 'done — summary' (not blind)."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     events: list = []
     start_board_run(
@@ -336,7 +336,7 @@ def test_lifecycle_callbacks_fire_in_order():
 def test_async_run_returns_started_immediately():
     """Without block=True the run is async: returns status='started' at once and
     holds the lock until the background spawn completes."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     release = threading.Event()
     started = threading.Event()
@@ -363,7 +363,7 @@ def test_async_run_returns_started_immediately():
 
 def test_interactive_flag_flows_to_spawn():
     """interactive=True reaches the spawn (which selects the REPL + inject path)."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     cap: dict = {}
     start_board_run(
@@ -381,9 +381,9 @@ def test_interactive_flag_flows_to_spawn():
 def test_default_spawn_interactive_sets_runnerstate(monkeypatch):
     """_default_spawn(interactive=True) builds a RunnerState with interactive=True,
     so terminal.py uses resolve_interactive_argv (bare REPL) + the prompt inject."""
-    import pathly_orchestrator.supervisor.terminal as _term
-    from pathly_orchestrator.supervisor import board_run
-    from pathly_orchestrator.supervisor.state import RunnerState
+    import sky_tower_orchestrator.supervisor.terminal as _term
+    from sky_tower_orchestrator.supervisor import board_run
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     cap: dict = {}
     monkeypatch.setattr(
@@ -429,7 +429,7 @@ def test_comms_run_stop_missing_scope_returns_400(client):
 def test_system_prompt_and_board_framing_in_prompt():
     """system_prompt is injected as system instructions, and the prompt frames the task
     as 'the latest board message' (the board is the conversation, not the argv)."""
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     cap: dict = {}
     start_board_run(
@@ -458,11 +458,11 @@ def test_custom_skill_on_board_gets_context_and_comms_post(client):
     """
     from pathlib import Path
 
-    import pathly_data
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    import sky_tower_data
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     # A trivial custom skill under core/skills/custom/ — deliberately NOT in the manifest.
-    custom_dir = Path(pathly_data.__file__).parent / "core" / "skills" / "custom"
+    custom_dir = Path(sky_tower_data.__file__).parent / "core" / "skills" / "custom"
     custom_dir.mkdir(parents=True, exist_ok=True)
     probe = custom_dir / "_e2e_board_probe.md"
     probe.write_text(
