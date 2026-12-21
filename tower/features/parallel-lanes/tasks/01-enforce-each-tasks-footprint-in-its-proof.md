@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -298,5 +298,27 @@ QUALITY
 6. minor src/sky_tower_orchestrator/CLAUDE.md: "Task proof in the goal-loop drain" and the supervisor file map don't mention ## Footprint, task_footprint.py, or the snapshot's skip-worktree/assume-unchanged clearing (documentation-sync rule).
 
 Hostile-caller probe (level 3): task files `.`/`/` cover nothing; filenames -> finding 5; index bits no longer hide edits, deletion still hidden (4); retry ordering -> lost data (1); overlap timing: one retry each, as intended.
+
+REVIEW: FAIL
+
+## Review findings (round 2, single review)
+
+Range reviewed 65c11fd..2e108d4 ($END = HEAD). Read the ticket at base and the sections after the Answer heading; skipped the Answer. Scratch /tmp/ffprobe01 removed; worktree unchanged.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Each case has its own test; also retries/carried strays, index flags, 20-path cap, control-char escaping.
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py 399 lines.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Story 1 acceptance: ran once, 3 passed (test 2 timing-dependent; po ruled it the tester's). gen_test_index --check up to date.
+- scope: OK (tree.py now in Touches).
+- test first: OK. ceabe96 failed Quick before the code; f7a3eca adds the takeover tests met by 2e108d4.
+
+QUALITY
+1. major src/sky_tower_orchestrator/supervisor/task_proof.py (`wrap`) and task_footprint.py (`carry`): a stray can still be laundered through an attempt that reports its own failure. wrap returns early when the outcome is a failure, so outside and carry never run for that attempt; the next attempt takes a fresh before snapshot that already contains the stray. Reproduced with wrap over a real repo: attempt 1 writes src/app.py and src/stray.py and returns {"outcome": "failed"}; attempt 2 writes nothing and returns {"outcome": "success"}; src/stray.py stays, no ## Footprint ever raised. The agent controls its own outcome. Fix: when a lone attempt self-reports failure, still take the after snapshot and record its strays through carry (without proving the attempt or changing its outcome), or keep a per-task base snapshot from the first attempt. Add a test for this sequence.
+2. minor task_footprint.py (`carry`): any change to a carried path between the charged attempt's end and the next attempt's start counts as taken over by another task, even when no other task ran (a detached process the agent left can rewrite it). Consider dropping only when another task's window ran in that gap.
+3. minor task_footprint.py (`_CARRIED`): records of tasks that end escalated/abandoned are never removed; clear on complete/escalate or bound the dict.
+4. minor (architect ruling, noted only): strays seen while windows overlapped are not carried; ticket 09's per-task worktrees close the gap.
+
+Level 3 probes: files entries; others; storage/board-home prefix; builder-writable paths; index bits (edit and non-sparse deletion caught); retry ordering/takeover (fixed, tested); the agent's own outcome (finding 1); writes between attempts (2); control-char path names (escaped, capped); overlap timing (as ruled).
 
 REVIEW: FAIL
