@@ -20,12 +20,19 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 TIMEOUT_SECONDS = 60
 
 # Tries of ``git add -A`` when a path vanished mid-add (see :func:`_add_all`).
 ADD_ATTEMPTS = 3
+
+# Seconds to wait between those tries, so the mirror has time to rename its temp file away.
+ADD_RETRY_SECONDS = 0.2
+
+# The wait itself, a module reference a test can replace without touching ``time.sleep``.
+_sleep = time.sleep
 
 # Variables that point git at another repo or index, or change how it reads a pathspec. One
 # inherited from the caller (a git hook, say) must not override the repo that ``cwd=root``
@@ -56,6 +63,8 @@ def _git_run(
 ) -> subprocess.CompletedProcess[bytes] | None:
     """The finished ``git <args>`` run in ``root`` (any exit code), or None when it cannot run."""
     env = {key: value for key, value in os.environ.items() if key not in _REPO_ENV}
+    # English messages whatever the user's locale, so :func:`_vanished` can read stderr.
+    env["LC_ALL"] = "C"
     if index is not None:
         env["GIT_INDEX_FILE"] = index
     try:
@@ -88,9 +97,12 @@ def _add_all(root: str | Path, index: str) -> bool:
     """``git add -A`` into ``index``, again (3 attempts in all) while only a path vanished.
 
     A mirror writes ``<name>.tmp`` and renames it away; git can list the file and then fail to
-    stat it. Any other failure, or one that git cannot even start, ends at once.
+    stat it. Each retry waits ``ADD_RETRY_SECONDS`` first. Any other failure, or one that git
+    cannot even start, ends at once.
     """
-    for _ in range(ADD_ATTEMPTS):
+    for attempt in range(ADD_ATTEMPTS):
+        if attempt:
+            _sleep(ADD_RETRY_SECONDS)
         done = _git_run(root, "add", "-A", index=index)
         if done is None:
             return False

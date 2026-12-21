@@ -2019,12 +2019,13 @@ entry as new as the index file, so a fresh mtime would hide a same-second, same-
 (not ignored) files, with the repo's real index and `HEAD` untouched. When `git add -A` fails only
 because a path vanished (stderr `unable to stat` … `No such file or directory`: a mirror's
 `<name>.tmp` renamed away by `os.replace` between git listing and statting it), the add runs again
-on the same private index, 3 attempts in all (`ADD_ATTEMPTS`); any other failure is `None` at once. `head`, `changes`,
+on the same private index after a 0.2 s wait (`ADD_RETRY_SECONDS`), 3 attempts in all (`ADD_ATTEMPTS`); any other failure is `None` at once. `head`, `changes`,
 `diff_text` (with `:(exclude)<path>` pathspecs), `blob` and `read` work on those tree ids;
 `changes_or_none` and `diff_text_or_none` return `None` when git fails, and `unquote_path` reads a
 name git C-quotes in a patch header. Every `tree` function fails open (`None` or empty) when the
 root is not the top folder of a git work tree (a project inside a larger repo included), or git
-fails or is missing; each git call has a 60 s timeout and drops inherited `GIT_DIR`-style and
+fails or is missing; each git call has a 60 s timeout, runs with `LC_ALL=C` (so the `unable to stat`
+match holds on a git with localized messages) and drops inherited `GIT_DIR`-style and
 pathspec variables (`GIT_LITERAL_PATHSPECS`, …). Snapshot objects are unreachable, so `git gc`
 prunes them later. `supervisor/task_proof.py` calls the scan for a goal-loop task and `floor_gate`
 calls it for the whole run ("Floor gate").
@@ -2214,9 +2215,13 @@ findings, count}`; the flows route the file to `builder`. `FLOOR_CHECKED {warnin
 whenever a scan ran, pass or fail (the Review packet's supervisor notes read it). It skips
 (`GATE_SKIPPED` with a reason, fail open) when `floor.enabled` is `false`, `0` or `off`
 (`floor_disabled`), the run has no `proof_base` (`no_proof_base`), the base has no tree
-(`no_snapshot`, not a git repo top), the snapshot now fails (`snapshot_failed`), the claimed tasks
+(`no_snapshot`, not a git repo top), the claimed tasks
 cannot be read (`tasks_unreadable`), an unexpected error stops the scan (`scan_failed`), or git
 could not diff and nothing else was found (`scan_incomplete`; the warning stays in `FLOOR_CHECKED`).
+It fails closed in one case: the base has a tree but the snapshot now fails, so nothing was
+scanned; `FLOOR_FAILURES.md` then says the floor guard could not snapshot the working tree and
+names the `floor.enabled` way out, and the event is `GATE_FAILED {gate, transition, reason:
+"snapshot_failed"}` (no `FLOOR_CHECKED`).
 
 Wired in `core/flows/team.flow.yaml` and `team-build.flow.yaml` at `BUILDING->REVIEWING`
 (after `command_gate`, before `scope_gate`, which stays last), `REVIEWING->TESTING` (before
