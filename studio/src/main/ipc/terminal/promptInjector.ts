@@ -25,9 +25,10 @@ function stripAnsi(s: string): string {
 //     or one you trust? … Yes, I trust this folder" (__tests__/claude-trust-screen.txt, with
 //     its source). The current screen draws its words with cursor-column moves, so the
 //     ANSI-stripped text has no spaces: the phrases match with \s*. It puts the cursor on
-//     "No, exit" (Enter alone exits claude), so the answer is Down then Enter whenever the
-//     cursor sits on "No, exit", else Enter. It also ignores keys for its first ~0.2 s, so the
-//     answer is written TRUST_ANSWER_DELAY_MS after the screen is seen.
+//     "No, exit" (Enter alone exits claude), so the answer is Down then Enter when the LAST
+//     drawn option line (`❯` + Yes/No) has the cursor on "No, exit", else Enter: a later redraw
+//     (the person pressed Down) wins over an earlier one. It also ignores keys for its first
+//     ~0.2 s, so the answer is written TRUST_ANSWER_DELAY_MS after the screen is seen.
 //   • BYPASS PERMISSIONS — the --dangerously-skip-permissions confirmation.
 //
 // Answering these automatically is the intended behavior here: Sky Tower is a headless
@@ -38,8 +39,12 @@ const TRUST_PROMPT_RE = /Do you trust the files in this (?:folder|directory)|tru
 const BYPASS_PROMPT_RE = /Bypass Permissions mode/i
 const TRUST_OPTION_RE = /trust\s*this\s*folder|No,\s*exit/i
 const TRUST_SCREEN_TEXT_RE = /[\s\S]*(?:trust\s*this\s*folder|No,\s*exit)/i
-const CURSOR_ON_NO_RE = /\u276f\s*(?:\d+\.\s*)?No,\s*exit/i
+// One option line with the cursor on it: `❯`, an optional number, then Yes… or No…, to the line end.
+const CURSOR_OPTION_RE = /\u276f\s*(?:\d+\.\s*)?(?:Yes|No)[^\r\n\u276f]*/gi
+const CURSOR_ON_NO_RE = /^\u276f\s*(?:\d+\.\s*)?No,\s*exit/i
 const TRUST_ANSWER_DELAY_MS = 1000
+// No ready prompt by then: paste anyway (not in a chief tab, nor while a trust screen is unanswered).
+const FALLBACK_MS = 5000
 
 // claude's ready prompt: "> " (older builds) or "❯" + a no-break space (measured, current).
 // The trust screen's own "❯No, exit" / "❯ 1. Yes" never reach this check: the buffer is
@@ -50,15 +55,35 @@ const READY_PROMPT_RE = /> |\u276f[\u00a0 ](?!\s*\d+\.)/
 // prompt, never on the blind fallback: a paste that lands in a startup screen is lost.
 const CHIEF_TAB_RE = /^chief-[0-9a-f]{12}$/
 
-/** The keys that accept the trust screen in `buf`. */
+/** The keys that accept the trust screen in `buf`, read from its last cursor option line. */
 function trustAnswerKeys(buf: string): string {
-  return CURSOR_ON_NO_RE.test(buf) ? '\x1b[B\r' : '\r'
+  const last = buf.match(CURSOR_OPTION_RE)?.at(-1) ?? ''
+  return CURSOR_ON_NO_RE.test(last) ? '\x1b[B\r' : '\r'
+}
+
+/** setTimeout for one PTY: every timer still pending is cleared when the process exits, so
+ *  nothing is ever written to a dead PTY. */
+function ptyTimers(p: import('node-pty').IPty): (fn: () => void, ms: number) => ReturnType<typeof setTimeout> | undefined {
+  const pending = new Set<ReturnType<typeof setTimeout>>()
+  let exited = false
+  p.onExit(() => {
+    exited = true
+    for (const t of pending) clearTimeout(t)
+    pending.clear()
+  })
+  return (fn, ms) => {
+    if (exited) return undefined
+    const t = setTimeout(() => { pending.delete(t); fn() }, ms)
+    pending.add(t)
+    return t
+  }
 }
 
 /** Watch a HEADLESS engine PTY for a startup gate and answer it, so a first-run trust
  *  prompt fails-open into a real run instead of hanging the stage forever. Interactive
  *  tabs handle their own gates inline (they must also inject a prompt afterwards). */
 function attachHeadlessGateDismisser(p: import('node-pty').IPty, tabId: string): void {
+  const later = ptyTimers(p)
   let buf = ''
   let trustSeen = false
   let trustDone = false
@@ -75,7 +100,7 @@ function attachHeadlessGateDismisser(p: import('node-pty').IPty, tabId: string):
     }
     if (!trustSeen && TRUST_PROMPT_RE.test(buf)) {
       trustSeen = true
-      setTimeout(() => {
+      later(() => {
         trustDone = true
         slog('gate', tabId, 'auto-answered folder-trust prompt')
         p.write(trustAnswerKeys(buf))
@@ -85,7 +110,7 @@ function attachHeadlessGateDismisser(p: import('node-pty').IPty, tabId: string):
   })
   // Startup gates only appear in the first seconds; stop watching so a long run's output
   // can never trip these patterns mid-flight (e.g. an agent echoing the prompt text).
-  setTimeout(() => sub.dispose(), 30000)
+  later(() => sub.dispose(), 30000)
 }
 
 /**
@@ -114,8 +139,13 @@ export function attachStartupHandling(
   //             (This is the same lesson learned in launchTerminal.ts writeToTerminal.)
   //
   //   Fallback — if the ready prompt never appears within 5 s, inject anyway; except in a
-  //             chief tab, which only logs and keeps waiting (CHIEF_TAB_RE).
+  //             chief tab, which only logs and keeps waiting (CHIEF_TAB_RE), and while a trust
+  //             screen is up and unanswered: the fallback then waits, and is armed again
+  //             (FALLBACK_MS) once the screen is answered.
+  //
+  // Every timer goes through `later`, so the tab's exit clears them all.
   if (initialInput) {
+    const later = ptyTimers(ptyProcess)
     const chiefTab = CHIEF_TAB_RE.test(tabId)
     let injected = false
     let bypassDismissed = false
@@ -138,7 +168,7 @@ export function attachStartupHandling(
       // Fallback: send \r after 6 s if the indicator never appears (large prompts
       // can take several seconds to render in Claude's Ink UI).
       let enterSent = false
-      const enterFallback = setTimeout(() => {
+      const enterFallback = later(() => {
         if (!enterSent) { enterSent = true; ptyProcess.write('\r') }
       }, 6000)
       let pasteBuf = ''
@@ -158,14 +188,19 @@ export function attachStartupHandling(
       })
     }
 
-    fallbackTimer = setTimeout(() => {
+    const fallback = (): void => {
       if (chiefTab) {
         slog('gate', tabId, 'no ready prompt yet: chief tab waits for it (no blind paste)')
         return
       }
+      if (trustSeen && !trustDismissed) {
+        slog('gate', tabId, 'no ready prompt yet: trust screen unanswered, the fallback waits for the answer')
+        return
+      }
       slog('gate', tabId, 'no ready prompt yet: pasting on the 5 s fallback')
       doInject()
-    }, 5000)
+    }
+    fallbackTimer = later(fallback, FALLBACK_MS)
 
     const unsubscribe = ptyProcess.onData((data: string) => {
       if (injected) return
@@ -185,12 +220,16 @@ export function attachStartupHandling(
       }
       if (!trustSeen && TRUST_PROMPT_RE.test(strippedBuf)) {
         trustSeen = true
-        setTimeout(() => {
+        later(() => {
           if (injected) return
           trustDismissed = true
           slog('gate', tabId, 'auto-answered folder-trust prompt')
           ptyProcess.write(trustAnswerKeys(strippedBuf))
           strippedBuf = ''
+          // The fallback is counted from the answer: one that came due while the screen was up
+          // did not paste, and one still pending would paste into the closing screen.
+          clearTimeout(fallbackTimer)
+          fallbackTimer = later(fallback, FALLBACK_MS)
         }, TRUST_ANSWER_DELAY_MS)
       }
       // Never read the trust screen as the ready prompt: wait while it is up, and after

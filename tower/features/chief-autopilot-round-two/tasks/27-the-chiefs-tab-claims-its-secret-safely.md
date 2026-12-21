@@ -1,7 +1,7 @@
 # The chief's tab claims its secret safely and answers the trust screen right
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 26
 Test first: yes
 Level: 3
@@ -78,3 +78,78 @@ exit 0
 - HANDOFF 14 and HANDOFF 18 in `/mnt/project-files/chief-autopilot-round-two/handoffs.md`.
 
 ## Answer
+
+Work started at `7c19789d7cb67d8e12787ce879cb9a594b1fb3f2`; test-only commit `f7ab35f`.
+
+**Built**
+- `studio/src/main/ipc/terminal/chiefSecret.ts`: `CLAIM_TIMEOUT_MS = 5000`; `claimChiefHookSecret`
+  passes an `AbortController` signal aborted by a timer after `CLAIM_TIMEOUT_MS` (cleared in
+  `finally`), so a silent server gives `null` and the spawn is refused like any failed claim. New
+  `admitThenClaimChiefSecret(admit, release, runId, argv, interactive)`: runs `admit` (the cap gate)
+  first, then `chiefSecretForSpawn`; a failed claim calls `release` and rethrows.
+- `studio/src/main/ipc/terminal.ts`: the claim line before `buildEngineMeta` is gone; the gate block
+  (unchanged, re-indented) is the `admit` closure of `admitThenClaimChiefSecret`, with
+  `releaseEngineSlot(tabId)` (for a gated tab) as `release`, right before `pty.spawn`. 382 lines.
+- `studio/src/main/ipc/terminal/promptInjector.ts`: `trustAnswerKeys` takes the last cursor option
+  line (`CURSOR_OPTION_RE`: `❯`, optional number, `Yes`/`No` to the line end) and answers Down+Enter
+  only when that one is on "No, exit". `ptyTimers(p)` wraps every injector timer (trust answer,
+  5 s fallback, 6 s Enter fallback, the headless dismisser's 30 s stop) and clears all pending ones
+  on `p.onExit`. The 5 s fallback (`FALLBACK_MS`) does not paste while a trust screen is seen and
+  unanswered (it logs); the trust answer re-arms it for `FALLBACK_MS` from the answer.
+- `studio/src/renderer/src/components/TerminalSpawnListener.tsx`: exported
+  `toastRefusedChiefSpawn(runId, err)`: for a chief run id (`^chief-[0-9a-f]{12}$`) it strips
+  Electron's "Error invoking remote method '…': Error: " prefix and pushes an `error` toast
+  "The chief could not open. <reason>" (no category, 12 s); called from the spawn `.catch` after the
+  existing `console.error`. Other tabs: console only, as before.
+- `studio/CLAUDE.md`: the `promptInjector.ts` and `chiefSecret.ts` rows.
+- Tests: `chiefSecret.test.ts` (+10: timeout constant and refusal at 5 s, admit-before-claim order,
+  over-cap never claims, failed claim releases, non-chief admits without claiming, three toast
+  tests), `promptInjector.test.ts` (+9, `fakePty` gains `onExit`/`exit`).
+
+**Proof**
+- `npm --prefix studio run test -- src/main/ipc/terminal`: `Test Files 3 passed (3)`, `Tests 53
+  passed (53)`, exit 0. At the test-only commit: 18 failed (missing exports, the claim hanging past
+  the 5 s test limit, the fallback pasting at 5 s into the 4.5 s screen, Down+Enter for a last `❯`
+  on Yes, writes after exit). Covered: over-cap chief never calls the claim (`never claims for a
+  chief spawn refused as over cap`); claim with no answer within the timeout refuses the spawn
+  (`refuses the chief spawn when the server does not answer within the timeout`, not settled at
+  4999 ms, refused at 5000 ms); refused chief spawn reaches the renderer as a toast with the reason
+  (`a refused chief spawn reaches the renderer as a toast`, 3 tests: the real `chiefSecretForSpawn`
+  409 refusal wrapped as Electron wraps an invoke error, over cap, non-chief none); trust screen
+  first seen at 4.5 s answered at 5.5 s with no paste before (`writes` is `[]` at 5.499 s,
+  `['\x1b[B\r']` at 5.5 s, then the paste on `> `, or after the re-armed fallback); last `❯`
+  option "Yes" after a "No, exit" redraw gets `['\r']` (chief and headless, plus a workspace path
+  holding "❯ No, exit"); after `exit()` no trust, fallback or Enter-fallback write (and
+  `vi.getTimerCount()` 0 on headless).
+- `npm --prefix studio run typecheck`: exit 0. `node studio/node_modules/typescript/bin/tsc --noEmit
+  -p studio/tsconfig.node.json`: exit 0 (no output).
+- `npm --prefix studio run test`: `Test Files 51 passed (51)`, `Tests 355 passed (355)`, exit 0.
+- `python scripts/check_file_size.py`: `OK: 1084 source files checked; 16 known over 400 lines, none
+  new, none grown.` exit 0.
+
+**Decisions**
+- The ordering lives in `chiefSecret.ts` (`admitThenClaimChiefSecret`) so it is unit-testable
+  without electron/node-pty, and `terminal.ts` grows by one line.
+- Timeout with `AbortController` + `setTimeout` (not `AbortSignal.timeout`) so fake timers drive it;
+  the signal also covers reading the body.
+- After a trust answer the fallback is counted again from the answer (5 s), for every non-chief tab,
+  not only when it already came due: a fallback still pending at the answer could otherwise paste
+  into the closing screen a moment later. A screen seen early pastes on the ready prompt, or 5 s
+  after the answer instead of at 5 s from the spawn.
+- The toast test sits in `chiefSecret.test.ts` (inside the ticket's `src/main/ipc/terminal` filter
+  and Touches). `tsconfig.node.json` includes `src/main/**` only, so a literal import of a renderer
+  file fails it (TS6307, and no `--jsx`); the test loads `toastStore.ts` and
+  `TerminalSpawnListener.tsx` by a built path (`await import(join(RENDERER, …))`, typed with a
+  local interface), and the web typecheck covers those files. `xtermRegistry` is mocked.
+- The toast keys on the run id (the same identity `isChiefClaudeSpawn` uses), has no notification
+  category so a disabled category cannot hide it, and fires for any refusal of a chief tab
+  (`registerRunner` or `spawn` rejecting).
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- `attachStartupHandling` now subscribes to `ptyProcess.onExit`; any fake PTY passed to it needs
+  `onExit`.
+- 29 (doc wording on who inherits the secret) edits the same `chiefSecret.ts` row in
+  `studio/CLAUDE.md`, which this ticket rewrote.
+

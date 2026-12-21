@@ -121,7 +121,7 @@ describe('the claim waits at most CLAIM_TIMEOUT_MS', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     // A server that never answers: the request ends only when its signal aborts.
-    fetchMock = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    fetchMock = vi.fn().mockImplementation((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
     }))
     vi.stubGlobal('fetch', fetchMock)
