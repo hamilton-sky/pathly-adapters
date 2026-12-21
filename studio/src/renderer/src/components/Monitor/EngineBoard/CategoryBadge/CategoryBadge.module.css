@@ -11,7 +11,8 @@
   background: var(--bg-surface1);
 }
 
-/* flow = sky accent · loop = purple · single = teal runtime */
+/* flow = sky accent · loop = purple · single = teal runtime · consult = orange */
 .badge[data-cat='flow']   { color: var(--accent);  background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .badge[data-cat='loop']   { color: var(--purple);  background: color-mix(in srgb, var(--purple) 15%, transparent); }
 .badge[data-cat='single'] { color: var(--runtime); background: color-mix(in srgb, var(--runtime) 15%, transparent); }
+.badge[data-cat='consult'] { color: var(--orange); background: color-mix(in srgb, var(--orange) 15%, transparent); }

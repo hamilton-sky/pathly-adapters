@@ -1,7 +1,7 @@
 # Consult runs look right everywhere in Studio
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 27
 Test first: yes
 Level: 2
@@ -56,3 +56,40 @@ exit 0
 - HANDOFF 10 in `/mnt/project-files/chief-autopilot-round-two/handoffs.md`.
 
 ## Answer
+
+Work started at `d7aed4f4ba90423a721368b70fac6a9825a31943`; test-only commit `730ddf2`.
+
+**Built**
+- `studio/src/renderer/src/components/CliMonitorBar/recentCategory.ts` (new): pure
+  `recentCategory(category, scopeTier)`: the row's `category` when it is one of
+  `flow`/`loop`/`single`/`consult`, else `single` for scope tier `project` and `flow` otherwise.
+- `recentCategory.test.ts` (new, 7 tests): each of the four stamped categories kept (both tiers);
+  null/undefined/empty category -> single for project, flow otherwise; unknown values
+  (`<run_category>`, `board`, `CONSULT`) treated like a missing one.
+- `CliMonitorBar/useRecentSpawns.ts`: `DbRecent` gains `category?: string | null`; the bucket line
+  calls `recentCategory(r.category, r.scope_tier)`.
+- `CliMonitorBar/DockFilter/DockFilter.tsx`: `{ key: 'consult', label: 'Consult' }` after Single
+  (its dot colour comes from the existing `categoryColor`, already orange for consult).
+- `Monitor/EngineBoard/CategoryBadge/CategoryBadge.module.css`: `.badge[data-cat='consult']` in
+  `var(--orange)`, shaped like the other three; the colour comment above names consult.
+- `studio/CLAUDE.md`: the CliMonitorBar dock paragraph names the filter's segments and how a Recent
+  row is bucketed.
+
+**Proof**
+- `npm --prefix studio run test -- src/renderer/src/components/CliMonitorBar/recentCategory.test.ts`:
+  exit 0, `Test Files 1 passed (1)`, `Tests 7 passed (7)`. At `730ddf2` it failed (the module did
+  not exist: `Test Files 1 failed`).
+- The check block's python one-liner: exit 0. `npm --prefix studio run typecheck`: exit 0.
+  `npm --prefix studio run test`: exit 0, `Test Files 52 passed (52)`, `Tests 362 passed (362)`.
+
+**Decisions**
+- `/db/recent` already returns `category` (the projection keeps only flow/single/loop/consult, else
+  NULL), so the stop condition did not apply; the server is unchanged.
+- Label `Consult` (singular, like the other segments), not `Consults` (the Monitor section title).
+- The known-set check is stricter than `useRecentEngines` (which trusts any truthy category), as the
+  ticket asks; `useRecentEngines` is left as it is.
+
+**Shortcuts taken**: none.
+
+**For later tickets**: the category union is still hand-copied (now also in `recentCategory.ts`'s
+`KNOWN` list): a new category needs adding there too.
