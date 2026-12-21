@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -260,3 +260,26 @@ if a finding is intended, the ticket needs a line like: Floor: allow <category>
 ## Review findings (round 4, footprint check)
 
 the build changed paths outside the ticket's `Touches:` line (src/sky_tower_orchestrator/supervisor/task_footprint.py (new) src/sky_tower_orchestrator/supervisor/task_proof.py tests/dag_goals/test_task_footprint.py (new) tests/INDEX.md tests/dag_goals/INDEX.md): src/sky_tower_orchestrator/proof/tree.py. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
+
+## Review findings (round 1, single review)
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Read the test file: wrap with a fake spawn over a real git repo; declared-only write passes; undeclared write fails with ## Footprint and the path; declared directory covers a new file; overlapping windows not charged each other's paths; no files -> not checked; feedback file under run storage not charged.
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py 397 lines.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Acceptance story 1: 1 failed (test 2 attempts == 1, covered by the po ruling), 2 passed.
+- gen_test_index --check: up to date.
+- scope: OK. $END 506a789 = HEAD. Files all in Touches or the flow's feature files.
+- test first: OK. ceabe96 failed Quick before the code.
+
+QUALITY
+1. blocker src/sky_tower_orchestrator/supervisor/task_footprint.py (`carry`): a stray carried from a lone attempt stays charged even after another task legitimately takes that path over. retry_task puts the failed task back to pending, so other ready tasks run before its retry; their windows do not overlap the retry, so their files are never in `others`. Reproduced: task A declares src/a.py, attempt 1 (alone) also writes src/b.py and is charged; task B declares src/b.py, runs next, writes real work and passes; A's retry does nothing yet fails with `## Footprint ... Undo each of those changes that you made ... src/b.py`, telling A to revert B's finished work (lost data), or fail every retry until escalated. Fix: drop a carried path once a task other than this one has declared it (at least any task completed or claimed since the charged attempt, e.g. the goal's other tasks' files through _covered), or carry a path only while its blob still equals what the charged attempt left. Add a test for this sequence.
+2. minor task_footprint.py (`carry`): the task's own declared paths are never subtracted from carried paths, only others. Pass declared in and drop carried paths it covers.
+3. minor task_footprint.py (`footprint_note`): TASK_PROOF warning joins every stray path with no cap. Cap like footprint_body (20 named, then a count).
+4. minor src/sky_tower_orchestrator/proof/tree.py (`_unhide`): a skip-worktree entry whose file is absent stays hidden, so deleting a non-sparse skip-worktree file is invisible. Consider checking core.sparseCheckout before treating absence as sparse.
+5. minor task_footprint.py (`footprint_body`): path names joined by newline into the next prompt; a filename with a newline can inject lines (fake ## Checks). Quote/escape each name or drop control characters.
+6. minor src/sky_tower_orchestrator/CLAUDE.md: "Task proof in the goal-loop drain" and the supervisor file map don't mention ## Footprint, task_footprint.py, or the snapshot's skip-worktree/assume-unchanged clearing (documentation-sync rule).
+
+Hostile-caller probe (level 3): task files `.`/`/` cover nothing; filenames -> finding 5; index bits no longer hide edits, deletion still hidden (4); retry ordering -> lost data (1); overlap timing: one retry each, as intended.
+
+REVIEW: FAIL
