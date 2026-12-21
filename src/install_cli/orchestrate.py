@@ -48,7 +48,7 @@ def _run_mcp(host: str, mcp_cfg: dict, *, dry_run: bool, repair: bool) -> None:
     """Deep-merge each adapters/<host>/_mcp/*.json into the host's MCP config.
 
     Each template is ``{"mcpServers": {"<name>": {...}}}``. Servers from the
-    templates are Pathly-owned: added when absent, overwritten on ``repair=True``;
+    templates are Sky Tower-owned: added when absent, overwritten on ``repair=True``;
     all other (pre-existing) servers in the host config are preserved. The
     destination comes from the adapter's ``install.yaml`` ``mcp.destination``.
     Because it globs ``_mcp/*.json``, dropping more templates (e.g. serena.json)
@@ -136,7 +136,7 @@ _SKILL_GROUPS = {
     "log-agent-done": "utilities",
     "log": "utilities",
     "meet": "utilities",
-    "pathly": "controls",
+    "tower": "controls",
     "pause": "controls",
     "plan": "planning",
     "po": "planning",
@@ -159,7 +159,7 @@ _TELEMETRY_FOOTER = """
 
 *Telemetry: when your task is complete, run:*
 ```bash
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "<your-agent-name>" \
   --feature "<feature>" \
   --summary "<one-line summary>" \
@@ -175,14 +175,14 @@ def _grouped_core_file(root: Path, name: str, groups: dict[str, str]) -> Path:
 
 
 def _codex_skill_openai_yaml(skill_meta: dict) -> str:
-    display_name = skill_meta.get("display_name") or f"Pathly {skill_meta['skill']}"
+    display_name = skill_meta.get("display_name") or f"Sky Tower {skill_meta['skill']}"
     short_description = (
         skill_meta.get("short_description")
         or skill_meta.get("natural_language")
-        or f"Run the Pathly {skill_meta['skill']} workflow."
+        or f"Run the Sky Tower {skill_meta['skill']} workflow."
     )
     default_prompt = (
-        skill_meta.get("default_prompt") or f"Use Pathly {skill_meta['skill']}"
+        skill_meta.get("default_prompt") or f"Use Sky Tower {skill_meta['skill']}"
     )
     return yaml.safe_dump(
         {
@@ -229,7 +229,7 @@ def _select_skill_keys(
     for name in unknown:
         print(
             f"  [warn] [{host}] unknown skill {name!r} — not exported "
-            f"(see `pathly-setup {host} --list`)",
+            f"(see `tower-setup {host} --list`)",
             file=sys.stderr,
         )
     # The default tier is one set for every adapter, but an adapter only has the skills it
@@ -482,7 +482,7 @@ def _run_host(
             print(f"[{host}] Wrote {len(written)} file(s) to {dest}")
         else:
             print(
-                f"[{host}] Nothing to write (files already current or not Pathly-owned)"
+                f"[{host}] Nothing to write (files already current or not Sky Tower-owned)"
             )
         report_pruned(host, "agent file(s)", dest, pruned)
 
@@ -560,12 +560,12 @@ def _run_host(
             try:
                 uninstall(d)
             except Exception as e:
-                print(f"[pathly rollback error] {e}", file=sys.stderr)
+                print(f"[tower rollback error] {e}", file=sys.stderr)
         if codex_plugin_registered:
             try:
                 uninstall_codex_plugin(dry_run=False)
             except Exception as e:
-                print(f"[pathly rollback error] {e}", file=sys.stderr)
+                print(f"[tower rollback error] {e}", file=sys.stderr)
         raise
 
 
@@ -589,7 +589,7 @@ def _run_host_uninstall(host: str, dry_run: bool) -> None:
     skills_cfg = install_cfg.get("skills")
     if skills_cfg:
         skills_dest = Path(skills_cfg["destination"]).expanduser()
-        # untracked Pathly skills (manifest lost them) are adopted so they go too
+        # untracked Sky Tower skills (manifest lost them) are adopted so they go too
         adopted = adopt_untracked_for_host(host, install_cfg, dry_run=dry_run)
         skill_removed = uninstall(skills_dest, dry_run=dry_run)
         if dry_run:

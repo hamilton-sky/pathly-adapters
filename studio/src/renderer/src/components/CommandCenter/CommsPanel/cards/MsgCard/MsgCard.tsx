@@ -21,7 +21,7 @@ const SUMMARY_LABEL = {
   failed: 'summary failed',
 } as const
 
-// SVG icons (Lucide) for the summary badge — consistent with every other icon in Pathly,
+// SVG icons (Lucide) for the summary badge — consistent with every other icon in Sky Tower,
 // no emoji. summarizing spins (see .summaryBadge CSS).
 const SUMMARY_ICON = {
   summarizing: Loader2,

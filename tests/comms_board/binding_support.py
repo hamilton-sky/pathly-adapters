@@ -51,8 +51,11 @@ def post(
     kind="decision",
     ts=None,
 ):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import acknowledge_message, post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import (
+        acknowledge_message,
+        post_message,
+    )
 
     conn = get_db()
     mid = post_message(
@@ -80,7 +83,7 @@ def directive(text, **kw):
 
 
 def retire(mid, column):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     conn.execute(RETIRE[column], (mid,))
@@ -88,7 +91,7 @@ def retire(mid, column):
 
 
 def render(role, board_scope=ALL, counts=None, root=ROOT):
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     return retrieve_board_context(
         TOPIC, root, "do the work", board_scope=board_scope, counts=counts, role=role

@@ -1,29 +1,32 @@
 """A project board whose scope is a RELATIVE root is no longer mirrored (chief-agent 08, round 6).
 
 Before the fix a board scope was any string with a ``/`` and the mirror wrote
-``<scope>/pathly/project/BOARD.json``, so a project board posted with a relative root such as
+``<scope>/tower/project/BOARD.json``, so a project board posted with a relative root such as
 ``proj/x`` had its ``BOARD.json`` written under the server's working directory. The scope is
 request-derived, so the mirror now answers only a normalised absolute root. That is a change for a
 caller that kept a relative root: its board is stored and served as before, but no longer exported
 to disk (the startup backfill, ``export_project_boards``, goes through the same
 ``write_board_mirror``). A caller that wants the export names the absolute root. The "Chief gate"
-section of ``src/pathly_orchestrator/CLAUDE.md`` says so; this test pins what it says.
+section of ``src/sky_tower_orchestrator/CLAUDE.md`` says so; this test pins what it says.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator import board_mirror
-from pathly_orchestrator.board_mirror import (
+from sky_tower_orchestrator import board_mirror
+from sky_tower_orchestrator.board_mirror import (
     board_from_scope,
     board_mirror_path,
     flush_dirty,
     mark_board_dirty_by_scope,
     write_board_mirror,
 )
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import get_all_messages, post_message
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import (
+    get_all_messages,
+    post_message,
+)
 
 RELATIVE = ["proj/x", "./proj/x", "proj/x/", "../proj-b", "a/b"]
 
@@ -62,7 +65,9 @@ def test_a_project_board_with_a_relative_root_writes_no_mirror(
 
     assert written is False
     assert list(work.rglob("*")) == []
-    assert [p for p in tmp_path.rglob("BOARD.json") if ".pathly" not in p.parts] == []
+    assert [
+        p for p in tmp_path.rglob("BOARD.json") if ".sky-tower" not in p.parts
+    ] == []
     # The board itself is untouched: the row is stored and served, only the export is gone.
     rows = get_all_messages(get_db(), "project", scope)
     assert [r["text"] for r in rows] == ["kept in the database"]
@@ -103,6 +108,6 @@ def test_the_same_root_named_absolutely_is_mirrored(tmp_path):
     assert board_from_scope(scope) == "project"
     assert write_board_mirror(get_db(), "project", scope, scope) is True
     assert board_mirror_path("project", scope, scope) == (
-        root / "pathly" / "project" / "BOARD.json"
+        root / "tower" / "project" / "BOARD.json"
     )
-    assert (root / "pathly" / "project" / "BOARD.json").is_file()
+    assert (root / "tower" / "project" / "BOARD.json").is_file()

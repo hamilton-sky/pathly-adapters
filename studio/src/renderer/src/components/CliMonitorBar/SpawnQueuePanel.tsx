@@ -3,10 +3,10 @@ import { ChevronUp, ChevronDown, X, Pause, Play, SlidersHorizontal } from 'lucid
 import { useTerminalStore } from '../../store/terminalStore'
 import s from './SpawnQueuePanel.module.css'
 
-const CAPS_KEY = 'pathly:spawnCaps'
+const CAPS_KEY = 'tower:spawnCaps'
 
 function qc(action: QueueAction): void {
-  void window.pathly?.terminal?.queueControl?.(action)
+  void window.tower?.terminal?.queueControl?.(action)
 }
 
 export function persistCaps(caps: SpawnCaps): void {

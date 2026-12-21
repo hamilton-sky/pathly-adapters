@@ -5,7 +5,7 @@
 // Consumed by the inline hint under the Run controls, the preview modal's Agent/Skill
 // rows, and useGoalRunPreview (which loads the skill body).
 export interface ExecutorInfo {
-  /** Pathly role/agent the run acts as (human-readable). */
+  /** Sky Tower role/agent the run acts as (human-readable). */
   agent: string
   /** Display label of the skill or flow the run sends. */
   skill: string

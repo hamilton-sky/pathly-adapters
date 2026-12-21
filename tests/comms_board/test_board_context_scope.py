@@ -15,7 +15,7 @@ import pytest
 def _no_async_embed(monkeypatch):
     """Stub embeddings: no async daemon (avoids DB-reset races) and force the
     recency path so the test does not need a real embedding model."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
     monkeypatch.setattr(_emb_mod, "embed", lambda *a, **k: None)
@@ -23,10 +23,10 @@ def _no_async_embed(monkeypatch):
 
 def test_board_context_for_honors_reads_toggle():
     """Feature tier OFF drops feature content but keeps the selected project tier."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.db.queries.app_settings import set_board_scope
-    from pathly_orchestrator.runner.comms_context import board_context_for
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.app_settings import set_board_scope
+    from sky_tower_orchestrator.runner.comms_context import board_context_for
 
     conn = get_db()
     topic = "demo"
@@ -62,9 +62,9 @@ def test_board_context_for_honors_reads_toggle():
 
 def test_board_context_for_defaults_to_all_tiers():
     """With no stored toggle, all tiers are enabled (default-on)."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.runner.comms_context import board_context_for
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.runner.comms_context import board_context_for
 
     conn = get_db()
     post_message(
@@ -82,9 +82,9 @@ def test_board_context_for_defaults_to_all_tiers():
 
 def test_board_context_for_project_board_skips_feature_tier():
     """A project-board run pulls the project tier, never a feature topic."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.runner.comms_context import board_context_for
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.runner.comms_context import board_context_for
 
     conn = get_db()
     root = "C:/proj"

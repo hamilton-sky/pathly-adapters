@@ -5,7 +5,7 @@ import { composeSkillPrompt, type ComposedSegment } from '../../../../../service
 const BUILD_SKILL = 'development/build'
 
 // The REAL prompt the server assembles for a per-task run: the development/build skill COMPOSED
-// with its Pathly fragments (+ any selected abilities), then the "build EXACTLY this one task"
+// with its Sky Tower fragments (+ any selected abilities), then the "build EXACTLY this one task"
 // directive carrying the task text, then a note that the live board context is appended at spawn.
 //
 // It COMPOSES (POST /skills/compose) so a Sections trim can be sent verbatim as prompt_override —

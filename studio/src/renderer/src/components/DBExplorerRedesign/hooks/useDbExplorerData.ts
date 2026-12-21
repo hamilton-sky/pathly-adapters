@@ -134,7 +134,7 @@ async function queryAgentRoles(projectRoot: string | null): Promise<AgentRoleAgg
     `FROM agent_invocations WHERE project_root = '${esc}' ` +
     "AND agent_role IS NOT NULL AND agent_role != '' GROUP BY agent_role ORDER BY cost DESC"
   try {
-    const res = await window.pathly.db.query(sql)
+    const res = await window.tower.db.query(sql)
     return (res?.rows ?? []).map((r) => ({
       role: String(r.role ?? ''),
       cost: Number(r.cost ?? 0),
@@ -163,8 +163,8 @@ export function useDbExplorerData(): DbExplorerData {
     setAgentRoles(null)
     try {
       const [rawFeatures, rawStats] = await Promise.all([
-        window.pathly.db.features(projectPath || undefined),
-        window.pathly.db.stats(projectPath || undefined),
+        window.tower.db.features(projectPath || undefined),
+        window.tower.db.stats(projectPath || undefined),
       ])
       setFeatures(rawFeatures.map(dbFeatureToFeatureData))
       setTopStats(statsToTopStats(rawStats))
@@ -183,7 +183,7 @@ export function useDbExplorerData(): DbExplorerData {
     setCostLoading(true)
     try {
       const root = scope === 'global' ? undefined : projectPath || undefined
-      const raw = await window.pathly.db.trends('', range, root)
+      const raw = await window.tower.db.trends('', range, root)
       const buckets = raw?.trends ?? []
       setChart(buildChart(buckets, range, new Date()))
       setTokenSplit(buildTokenSplit(buckets))

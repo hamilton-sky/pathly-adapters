@@ -24,7 +24,7 @@ RETRY_FIELDS = {"flow": "team", "max_iterations": 3}
 
 
 def setting(key: str, value: str) -> None:
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(db(), key, value)
 
@@ -78,7 +78,7 @@ class FlowRuns:
 @pytest.fixture()
 def flow_runs(monkeypatch) -> FlowRuns:
     started = FlowRuns()
-    monkeypatch.setattr("pathly_orchestrator.supervisor.api.start_run", started)
+    monkeypatch.setattr("sky_tower_orchestrator.supervisor.api.start_run", started)
     return started
 
 
@@ -121,7 +121,7 @@ def finished_run(project):
     """``register()`` puts a finished run of the chief's project in the registry (a retry pops
     it); the entry is removed again when the test ends.
     """
-    from pathly_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor import registry
 
     def register() -> str:
         registry._registry["retry-topic"] = SimpleNamespace(

@@ -26,12 +26,12 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task, complete_task
-from pathly_orchestrator.db.queries.task_proof import set_floor_allow
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task, complete_task
+from sky_tower_orchestrator.db.queries.task_proof import set_floor_allow
 
 TESTS = "tests/test_calc.py"
 STORIES = FEATURE + "/USER_STORIES.md"
@@ -53,7 +53,7 @@ def proj(repo):
 
 def _load(name: str) -> dict:
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/flows/%s.flow.yaml" % name)
         .read_text(encoding="utf-8")
     )
@@ -113,8 +113,8 @@ def _to(repo, flow, state: str) -> str:
 
 
 def test_the_gate_is_registered():
-    from pathly_orchestrator.fsm.gates import _CHECKS
-    from pathly_orchestrator.fsm.gates.floor import check_floor_gate
+    from sky_tower_orchestrator.fsm.gates import _CHECKS
+    from sky_tower_orchestrator.fsm.gates.floor import check_floor_gate
 
     assert _CHECKS["floor_gate"] is check_floor_gate
 
@@ -158,7 +158,7 @@ def test_goal_loop_carries_the_gate_after_the_command_gates():
 
 @pytest.mark.parametrize("name", ["team", "team-build"])
 def test_the_exit_requirement_says_the_diff_is_scanned(name):
-    from pathly_orchestrator.fsm_compose_responses import _exit_requirement
+    from sky_tower_orchestrator.fsm_compose_responses import _exit_requirement
 
     text = _exit_requirement(_load(name), "BUILDING") or ""
     assert "weakened tests" in text

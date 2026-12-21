@@ -2,7 +2,7 @@ import { useHqActionAvailability } from '../hooks/useHqActionAvailability'
 import s from '../Settings.module.css'
 import styles from './HqActionsSettings.module.css'
 
-/** Which operator actions HQ's local model may propose (pathly/features/local-operator).
+/** Which operator actions HQ's local model may propose (tower/features/local-operator).
  *  The catalog is curated in code — never raw API access — and every action still
  *  waits for a Run click on its card in the chat. */
 export function HqActionsSettings(): JSX.Element {
@@ -15,7 +15,7 @@ export function HqActionsSettings(): JSX.Element {
         What HQ&apos;s local model may propose. Each proposal is a card in the chat that runs only when you
         click Run. Pick up to {catalog?.max_enabled ?? 8} for a question in the composer&apos;s Actions tab.
       </div>
-      {failed && <div className={styles.error} role="alert">Could not load or save HQ actions — is the Pathly server running?</div>}
+      {failed && <div className={styles.error} role="alert">Could not load or save HQ actions — is the Sky Tower server running?</div>}
       {catalog?.domains.map((d) => {
         const actions = catalog.actions.filter((a) => a.domain === d.id)
         if (!actions.length) return null

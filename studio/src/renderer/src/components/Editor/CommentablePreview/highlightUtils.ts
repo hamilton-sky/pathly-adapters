@@ -6,10 +6,10 @@
 
 import type { Comment, CommentColor } from '../useComments'
 
-const PENDING_HL = 'pathly-pending'
-const SUBMITTED_HL = 'pathly-submitted'
-const COMMENT_HL_PREFIX = 'pathly-comment-'
-const PULSE_HL = 'pathly-comment-pulse'
+const PENDING_HL = 'tower-pending'
+const SUBMITTED_HL = 'tower-submitted'
+const COMMENT_HL_PREFIX = 'tower-comment-'
+const PULSE_HL = 'tower-comment-pulse'
 
 const COMMENT_TINTS: Record<CommentColor, string> = {
   yellow: 'rgba(252, 211, 77, 0.24)',

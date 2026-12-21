@@ -42,20 +42,20 @@ def _posix_host(monkeypatch):
     suite runs (a backslash is then a file-name character, not a separator).
     """
     monkeypatch.setattr(
-        "pathly_orchestrator.scope_names.host_is_windows",
+        "sky_tower_orchestrator.scope_names.host_is_windows",
         lambda: False,
         raising=False,
     )
 
 
 def _entries():
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     return sorted(ROUTE_FIELDS.items())
 
 
 def test_every_key_has_a_kind_the_gate_knows():
-    from pathly_orchestrator.http_server.chief_field_types import KINDS
+    from sky_tower_orchestrator.http_server.chief_field_types import KINDS
 
     unknown = {
         (key, name): kind
@@ -105,7 +105,7 @@ def test_a_key_left_out_on_purpose_is_one_a_view_reads(app):
 
 
 def test_a_listed_key_is_read_or_is_a_url_variable_or_waits_for_a_ticket(app):
-    from pathly_orchestrator.http_server.chief_field_types import url_variables
+    from sky_tower_orchestrator.http_server.chief_field_types import url_variables
 
     unread = {}
     for (rule, method), fields in _entries():
@@ -125,8 +125,8 @@ def test_a_listed_key_is_read_or_is_a_url_variable_or_waits_for_a_ticket(app):
 
 
 def test_a_key_that_waits_for_a_ticket_is_listed_or_refused_naming_it():
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
-    from pathly_orchestrator.http_server.chief_keys import key_refusal
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_keys import key_refusal
 
     for rule, key in sorted(WAITS_FOR_A_TICKET | READ_BY_THE_GATE):
         fields = ROUTE_FIELDS[(rule, "POST")]
@@ -139,7 +139,7 @@ def test_a_key_that_waits_for_a_ticket_is_listed_or_refused_naming_it():
 
 
 def test_the_keys_the_gate_reads_are_the_ones_the_cite_rule_reads():
-    from pathly_orchestrator.http_server.chief_cite import TARGET_KEYS
+    from sky_tower_orchestrator.http_server.chief_cite import TARGET_KEYS
 
     assert READ_BY_THE_GATE == {(rule, "cite") for rule in TARGET_KEYS}
 
@@ -173,8 +173,8 @@ def test_the_walk_sees_the_keys_it_is_meant_to_see(app):
 
 
 def test_a_url_variable_is_not_a_key():
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
-    from pathly_orchestrator.http_server.chief_keys import key_refusal
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_keys import key_refusal
 
     assert "run_id" in ROUTE_FIELDS[("/runs/<run_id>", "GET")].kinds()
     assert "run_id" not in ROUTE_FIELDS[("/runs/<run_id>", "GET")].allowed(
@@ -186,7 +186,7 @@ def test_a_url_variable_is_not_a_key():
 
 
 def test_a_key_that_is_not_listed_is_refused_naming_it():
-    from pathly_orchestrator.http_server.chief_keys import key_refusal
+    from sky_tower_orchestrator.http_server.chief_keys import key_refusal
 
     reason = key_refusal("/comms/goals/run", "POST", {"goal_id": "g", "zz": 1})
 
@@ -196,7 +196,7 @@ def test_a_key_that_is_not_listed_is_refused_naming_it():
 
 
 def test_a_repeated_query_key_is_one_key():
-    from pathly_orchestrator.http_server.chief_keys import key_refusal
+    from sky_tower_orchestrator.http_server.chief_keys import key_refusal
 
     assert (
         key_refusal("/comms", "GET", MultiDict([("limit", "1"), ("limit", "2")]))
@@ -269,7 +269,7 @@ def _refused(rule, method, fields, source, view_args=None, names_root=True) -> b
     """True when the gate refuses ``source`` for ``rule``. A route that reads a root is given the
     chief's own (``names_root``), so a refusal is for the key under test, not for a missing root.
     """
-    from pathly_orchestrator.http_server.chief_project import project_refusal
+    from sky_tower_orchestrator.http_server.chief_project import project_refusal
 
     if names_root and "project_root" in fields.roots and "project_root" not in source:
         source = {**source, "project_root": OWN}
@@ -277,7 +277,7 @@ def _refused(rule, method, fields, source, view_args=None, names_root=True) -> b
     args = MultiDict(source) if method == "GET" else MultiDict()
     if project_refusal(rule, method, SESSION, body, args, view_args or {}) is not None:
         return True
-    from pathly_orchestrator.http_server.chief_keys import key_refusal
+    from sky_tower_orchestrator.http_server.chief_keys import key_refusal
 
     return key_refusal(rule, method, args if method == "GET" else body) is not None
 
@@ -295,7 +295,7 @@ def _keys_of_kind(*kinds):
 def test_a_scope_that_is_not_the_chiefs_root_or_one_folder_name_is_refused(
     rule, method, name, kind
 ):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     fields = ROUTE_FIELDS[(rule, method)]
     for value in [*HOSTILE_NAMES, *BACKSLASHED_ROOTS, "/tmp/chief-keys/proj-b"]:
@@ -310,7 +310,7 @@ def test_a_segment_refuses_the_chiefs_own_root_too(rule, method, name, kind):
     A ``segments`` field (a goal's slug) is a segment on every board; a ``segment`` scope is one
     off the project board, where the scope is the root and a folder is made of nothing.
     """
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     fields = ROUTE_FIELDS[(rule, method)]
     for source in _sources(fields, name, OWN):
@@ -321,7 +321,7 @@ def test_a_segment_refuses_the_chiefs_own_root_too(rule, method, name, kind):
 
 @pytest.mark.parametrize("rule,method,name,kind", _keys_of_kind("path"))
 def test_a_path_outside_the_chiefs_project_is_refused(rule, method, name, kind):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     fields = ROUTE_FIELDS[(rule, method)]
     for value in HOSTILE_PATHS:
@@ -330,7 +330,7 @@ def test_a_path_outside_the_chiefs_project_is_refused(rule, method, name, kind):
 
 @pytest.mark.parametrize("rule,method,name,kind", _keys_of_kind("flow", "skill"))
 def test_a_flow_or_a_skill_that_is_not_one_name_is_refused(rule, method, name, kind):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     fields = ROUTE_FIELDS[(rule, method)]
     hostile = (
@@ -344,7 +344,7 @@ def test_a_flow_or_a_skill_that_is_not_one_name_is_refused(rule, method, name, k
 
 @pytest.mark.parametrize("rule,method,name,kind", _keys_of_kind("root"))
 def test_a_root_that_is_not_the_chiefs_is_refused(rule, method, name, kind):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     fields = ROUTE_FIELDS[(rule, method)]
     for value in [
@@ -371,12 +371,12 @@ def test_a_file_ref_is_read_under_a_root_the_request_names(rule, method, name, k
     (``hydrate.safe_artifact_path``), so the gate makes the call name one: the root is required
     whenever the ref is sent, and a foreign root is refused.
     """
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     fields = ROUTE_FIELDS[(rule, method)]
     assert "project_root" in fields.roots, (rule, name)
     assert fields.names_root or name in fields.names_root_when, (rule, name)
-    source = {name: "pathly/features/x/PLAN.md"}
+    source = {name: "tower/features/x/PLAN.md"}
     assert _refused(
         rule, method, fields, source, names_root=False
     ), "a ref with no root must be refused"

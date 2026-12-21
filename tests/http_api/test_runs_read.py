@@ -17,7 +17,7 @@ import pytest
 @pytest.fixture()
 def client(tmp_path):
     """Flask test client (registers the control blueprint on import)."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -37,7 +37,7 @@ def _seed_run(
     started="2026-07-30T10:00:00+00:00",
     finished: "str | None" = "2026-07-30T10:05:00Z",
 ):
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     upsert_run(
         conn,
@@ -64,7 +64,7 @@ def test_list_runs_scoped_and_shaped(client):
     """GET /runs?project_root=… lists only that project_root's runs, each with the T3 shape
     + a capabilities hint (AC-1)."""
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -106,7 +106,7 @@ def test_list_runs_no_project_root_is_empty_200(client):
 
 def test_list_runs_limit_is_respected(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -120,7 +120,7 @@ def test_list_runs_limit_is_respected(client):
 
 def test_get_run_detail_200_and_shape(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -144,8 +144,8 @@ def test_get_run_detail_unknown_returns_404(client):
 def test_overlay_upgrades_running_row(client, monkeypatch):
     """A persisted 'running' row is upgraded to the LIVE registry status (AC-2 overlay)."""
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor import registry as reg
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor import registry as reg
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")

@@ -24,10 +24,10 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task, complete_task
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task, complete_task
 
 __all__ = ["flow", "repo"]
 
@@ -59,7 +59,7 @@ def counting(title: str, log: Path, code: int = 0) -> str:
 
 def load(name: str) -> dict:
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/flows/%s.flow.yaml" % name)
         .read_text(encoding="utf-8")
     )

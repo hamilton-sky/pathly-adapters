@@ -1,7 +1,7 @@
 """Console reporting for what a reconcile removes (dry-run preview and real run).
 
 ``--repair`` makes an install declarative — it writes exactly the requested set and
-prunes every other Pathly-owned file — so the removals deserve the same visibility as
+prunes every other Sky Tower-owned file — so the removals deserve the same visibility as
 the writes. Kept apart from ``materialize`` (file sync) and ``orchestrate`` (flow).
 """
 

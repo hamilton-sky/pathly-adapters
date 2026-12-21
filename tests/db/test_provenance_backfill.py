@@ -8,9 +8,9 @@ import sqlite3
 
 import pytest
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.migrations_incremental import _add_additive_migrations
-from pathly_orchestrator.db.migrations_provenance import add_comms_provenance
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.migrations_incremental import _add_additive_migrations
+from sky_tower_orchestrator.db.migrations_provenance import add_comms_provenance
 
 _PROVENANCE_COLUMNS = ("author_role", "author_run_id", "author_source")
 

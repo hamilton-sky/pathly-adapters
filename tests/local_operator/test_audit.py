@@ -20,7 +20,7 @@ from _operator_env import (
 
 
 def test_an_executed_retry_writes_exactly_one_record(client, monkeypatch):  # noqa: F811
-    import pathly_orchestrator.supervisor.api as api
+    import sky_tower_orchestrator.supervisor.api as api
 
     monkeypatch.setattr(
         api, "start_run", lambda **kw: SimpleNamespace(run_id="run-new-9")
@@ -51,12 +51,12 @@ def test_a_failed_execution_is_recorded_as_failed(client):  # noqa: F811
         ][0]
         # Same fingerprint, but the run vanishes from the registry between
         # the resolve and the route call → the route answers not_active.
-        from pathly_orchestrator.http_server.blueprints.hq import _action_exec
+        from sky_tower_orchestrator.http_server.blueprints.hq import _action_exec
 
         real_call = _action_exec._call
 
         def call_after_vanish(method, path, body):
-            from pathly_orchestrator.supervisor.registry import _lock, _registry
+            from sky_tower_orchestrator.supervisor.registry import _lock, _registry
 
             with _lock:
                 _registry.pop(state.topic, None)

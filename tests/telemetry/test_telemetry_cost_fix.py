@@ -17,7 +17,7 @@ import pytest
 @pytest.fixture()
 def client(tmp_path):
     """Flask test client. DB is isolated per-test by conftest._isolate_db."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -29,8 +29,8 @@ def client(tmp_path):
 
 def test_run_cost_endpoint_sums_invocations_sharing_a_run_id(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import write_agent_invocation
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import write_agent_invocation
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -81,9 +81,9 @@ def test_run_cost_endpoint_unknown_run_id_returns_zeros_not_404(client):
 
 def test_stats_and_features_consistent_per_project_root(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.fsm_state import write_state
-    from pathly_orchestrator.db.queries.invocations import write_agent_invocation
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.fsm_state import write_state
+    from sky_tower_orchestrator.db.queries.invocations import write_agent_invocation
 
     conn = get_db()
     pr_a = str(tmp_path / "proj-a").replace("\\", "/")

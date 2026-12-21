@@ -20,9 +20,9 @@ from _paths import SRC
 from directives_support import TEXT, _row, _rows
 from mirror_drain_support import _mirrors_are_drained
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_directives import post_directive
-from pathly_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_directives import post_directive
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
 WRITES_MESSAGES = re.compile(
     r"^\s*(INSERT|UPDATE|DELETE|REPLACE)\b[^;]*\bcomms_messages\b", re.I | re.S
@@ -136,7 +136,7 @@ def test_post_message_stores_the_binding_it_is_given_and_0_by_default():
 
 def test_only_post_directive_passes_a_binding_to_post_message():
     callers = set()
-    for path in sorted((SRC / "pathly_orchestrator").rglob("*.py")):
+    for path in sorted((SRC / "sky_tower_orchestrator").rglob("*.py")):
         source = path.read_text(encoding="utf-8")
         if "post_message" not in source:
             continue
@@ -147,13 +147,13 @@ def test_only_post_directive_passes_a_binding_to_post_message():
             if name == "post_message" and any(
                 kw.arg == "binding" for kw in node.keywords
             ):
-                callers.add(path.relative_to(SRC / "pathly_orchestrator").as_posix())
+                callers.add(path.relative_to(SRC / "sky_tower_orchestrator").as_posix())
 
     assert callers == {"db/queries/comms_directives.py"}
 
 
 def test_comms_post_still_ignores_a_binding_in_the_body():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     body = {

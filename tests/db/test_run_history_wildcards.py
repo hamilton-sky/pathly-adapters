@@ -4,7 +4,7 @@ Rows written before the slug keying fix hold a full topic path in ``feature``; t
 them by the last segment (``feature LIKE '%/' || ?``). That used to treat a ``%`` or ``_`` in the
 name as a wildcard, so the name ``%`` was "the last project to run a feature" whatever its name,
 and the board mirror (which places a feature board's ``BOARD.json`` by that lookup) wrote
-``<that project>/pathly/features/%/BOARD.json``. The name is escaped now (``%``, ``_`` and the
+``<that project>/tower/features/%/BOARD.json``. The name is escaped now (``%``, ``_`` and the
 escape character itself), so only a row whose last segment IS the name matches.
 """
 
@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.run_history import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.run_history import (
     latest_project_root_for_feature,
     latest_running_run_id_for_feature,
     read_run_history,

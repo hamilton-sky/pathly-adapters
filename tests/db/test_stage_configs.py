@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from pathly_orchestrator.db.migrations import _run_migrations
-from pathly_orchestrator.db.queries.stage_configs import (
+from sky_tower_orchestrator.db.migrations import _run_migrations
+from sky_tower_orchestrator.db.queries.stage_configs import (
     delete_stage_config,
     read_stage_config,
     upsert_stage_config,

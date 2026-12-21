@@ -21,14 +21,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -177,8 +177,8 @@ def test_task_without_goal_fields_is_back_compat(client):
 
 def test_get_ready_tasks_filters_by_goal():
     """With two goals sharing a scope, the frontier is per-goal when goal_id is given."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_ready_tasks, post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_ready_tasks, post_message
 
     conn = get_db()
     scope = "ge_two_goals"

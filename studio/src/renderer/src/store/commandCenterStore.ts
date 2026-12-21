@@ -231,7 +231,7 @@ export const useCommandCenterStore = create<CommandCenterStore>()(
       },
     }),
     {
-      name: 'pathly-command-center-layout',
+      name: 'tower-command-center-layout',
       version: 4,
       migrate: (_persistedState, version) => {
         if (version < 3) return { ...INITIAL }

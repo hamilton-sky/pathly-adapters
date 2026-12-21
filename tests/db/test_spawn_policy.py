@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.app_settings import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.app_settings import (
     clear_agent_model,
     get_logging_config,
     get_model_policy,
@@ -101,7 +101,7 @@ def test_logging_config_never_exposes_the_monitor_spine() -> None:
 
 def test_effective_model_takes_effect_fail_safe() -> None:
     """P1b: the resolver that makes the model choice take effect at a board spawn."""
-    from pathly_orchestrator.supervisor.spawn_policy import effective_model
+    from sky_tower_orchestrator.supervisor.spawn_policy import effective_model
 
     conn = get_db()
     set_agent_model(conn, "builder", "claude", "claude-opus-4-1")

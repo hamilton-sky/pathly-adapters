@@ -16,7 +16,7 @@ let debounceTimer: ReturnType<typeof setTimeout> | null = null
 // folder the watched files live under (rename fails with EPERM).
 const featureWatchers = new Map<string, FSWatcher>()
 
-// Tear down the recursive pathly/ watcher and cancel any pending debounce.
+// Tear down the recursive tower/ watcher and cancel any pending debounce.
 function stopWorkspaceWatcher(): void {
   if (debounceTimer) {
     clearTimeout(debounceTimer)
@@ -43,7 +43,7 @@ function startWorkspaceWatcher(win: BrowserWindow, projectPath: string): void {
     }, 300)
   }
   workspaceWatcher = chokidar
-    .watch(join(projectPath, 'pathly'), {
+    .watch(join(projectPath, 'tower'), {
       ignoreInitial: true,
       ignored: /(^|[/\\])\../,
       depth: 4,
@@ -78,8 +78,8 @@ export function registerWatcherHandlers(win: BrowserWindow): void {
     // archiving the feature folder the watched files live under.
     const existing = featureWatchers.get(topic)
     if (existing) void existing.close()
-    // Feature-centric layout keeps STATE.json/EVENTS.jsonl directly under pathly/features/<topic>/.
-    const base = join(projectPath, 'pathly/features', topic)
+    // Feature-centric layout keeps STATE.json/EVENTS.jsonl directly under tower/features/<topic>/.
+    const base = join(projectPath, 'tower/features', topic)
     featureWatchers.set(
       topic,
       chokidar
@@ -90,7 +90,7 @@ export function registerWatcherHandlers(win: BrowserWindow): void {
   })
 
   // Close the per-feature watcher for a topic, releasing its handle on
-  // pathly/features/<topic>/ so the folder can be renamed/archived on Windows.
+  // tower/features/<topic>/ so the folder can be renamed/archived on Windows.
   ipcMain.handle('watch:stopFeature', async (_event, topic: string) => {
     const w = featureWatchers.get(topic)
     if (w) {
@@ -103,7 +103,7 @@ export function registerWatcherHandlers(win: BrowserWindow): void {
     startWorkspaceWatcher(win, projectPath)
   })
 
-  // Release the recursive pathly/ watcher's handles (e.g. right before archiving a
+  // Release the recursive tower/ watcher's handles (e.g. right before archiving a
   // feature folder). On Windows an open handle anywhere under a directory blocks
   // renaming that directory, so the recursive watcher must be dropped for the rename.
   ipcMain.handle('watch:pauseWorkspace', async () => {

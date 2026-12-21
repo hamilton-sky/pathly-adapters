@@ -24,7 +24,7 @@ declare global {
     /** When the engine finished — set only on RECENT/history entries. */
     finishedAt?: number
   }
-  /** Whether a CLI engine is actually installed and visible to Pathly. Probed in the
+  /** Whether a CLI engine is actually installed and visible to Sky Tower. Probed in the
    *  main process (filesystem + PATH), not derived from adapters.yaml — which only says
    *  an engine EXISTS as a config, never that it is installed on this machine. */
   interface EnginePreflight {
@@ -180,8 +180,8 @@ declare global {
   }
 
   interface Window {
-    __pathlyNavigate?: (panelName: string) => void
-    pathly: {
+    __towerNavigate?: (panelName: string) => void
+    tower: {
       fs: {
         read: (path: string) => Promise<string | null>
         write: (path: string, content: string) => Promise<void>
@@ -207,7 +207,7 @@ declare global {
         openSlide: (filePath: string) => Promise<void>
         dsPort: () => Promise<number>
         apiConfig: () => Promise<{ base: string; secret: string }>
-        /** FSM server base URL (PATHLY_FSM_HTTP_PORT, else 8765), available synchronously. */
+        /** FSM server base URL (SKY_TOWER_FSM_HTTP_PORT, else 8765), available synchronously. */
         apiBase: string
       }
       fsm: {

@@ -8,10 +8,10 @@ import { useAutomationStore } from '../../store/automationStore'
 import { useTerminalStore } from '../../store/terminalStore'
 import type { TerminalTab } from '../../types/terminal'
 import { useStore } from '../../store'
-import { apiFetch, PATHLY_API_BASE } from '../../lib/config'
+import { apiFetch, SKY_TOWER_API_BASE } from '../../lib/config'
 import { useUiStore } from '../../store/uiStore'
 import { writeToTerminal } from '../../lib/launchTerminal'
-import { buildPathlyContext, subscribeToMenuUpdates, type PushedMenu } from '../../lib/pathlyContext'
+import { buildSkyTowerContext, subscribeToMenuUpdates, type PushedMenu } from '../../lib/towerContext'
 import { useToastStore } from '../../store/toastStore'
 import type { PushOpts } from '../../store/toastStore'
 import { hasEmbeddedSkills, matchIntent, matchIntentByName, preEmbedSkills } from '../../lib/embedRouter'
@@ -28,7 +28,7 @@ import { MiniTerminalCard } from './MiniTerminalCard/MiniTerminalCard'
 import { useChatResize } from './useChatResize'
 import * as xtermRegistry from '../Terminal/xtermRegistry'
 import { feedBuffer, buildSystemPrompt } from './chatUtils'
-import type { PathlyMenuItem } from '../../lib/pathlyContext'
+import type { SkyTowerMenuItem } from '../../lib/towerContext'
 
 export function useHQ() {
   const [inputValue, setInputValue] = useState('')
@@ -122,7 +122,7 @@ export function useHQ() {
       const tabId = tabIdByKind[kind] ?? tabs.find((tab) => tab.kind === kind)?.id
       if (!tabId) continue
 
-      const unsub = window.pathly?.terminal?.onData(tabId, (data) => {
+      const unsub = window.tower?.terminal?.onData(tabId, (data) => {
         appendScrollback(tabId, data)
         if (!useChatStore.getState().outputByTarget[kind].running) return
 
@@ -151,14 +151,14 @@ export function useHQ() {
 
   useEffect(() => {
     const timeout = setTimeout(() => setLlmAvailable(false), 4000)
-    window.pathly.llm.isAvailable()
+    window.tower.llm.isAvailable()
       .then((ok) => { clearTimeout(timeout); setLlmAvailable(ok) })
       .catch(() => { clearTimeout(timeout); setLlmAvailable(false) })
     return () => clearTimeout(timeout)
   }, [])
 
   useEffect(() => {
-    window.pathly.llm.ollamaAvailable()
+    window.tower.llm.ollamaAvailable()
       .then(({ available, models }) => setOllama(available, models))
       .catch(() => setOllama(false, []))
   }, [setOllama])
@@ -183,7 +183,7 @@ export function useHQ() {
 
     function connect(): void {
       try {
-        const url = `${PATHLY_API_BASE}/events/runner?topic=${encodeURIComponent(activeTopic ?? '')}`
+        const url = `${SKY_TOWER_API_BASE}/events/runner?topic=${encodeURIComponent(activeTopic ?? '')}`
         es = new EventSource(url)
         es.onopen = () => { retryCountRef.current = 0; setRunnerState({ errorMessage: null }) }  // reset backoff + clear error banner on reconnect
         es.onmessage = (e: MessageEvent) => {
@@ -306,7 +306,7 @@ export function useHQ() {
   // regardless of whether the chat panel is mounted. See components/TerminalSpawnListener.tsx.
 
   useEffect(() => {
-    const unsub = window.pathly.terminal.onStageResult((tabId, data) => {
+    const unsub = window.tower.terminal.onStageResult((tabId, data) => {
       const r = data as { result?: string; total_cost_usd?: number; duration_ms?: number; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number } }
       useRunnerStore.getState().recordStageResult(
         tabId,
@@ -377,11 +377,11 @@ export function useHQ() {
     clearOutputLines(targetKind)
     setInputValue('')
 
-    if (text.startsWith('/pathly')) {
+    if (text.startsWith('/tower')) {
       const parts = text.trim().split(/\s+/)
       const skill = parts[1] || ''
       const command = parts.slice(1).join(' ')
-      setCurrentMatch({ skill, confidence: 1.0, command: command ? `/pathly ${command}` : text, description: '' })
+      setCurrentMatch({ skill, confidence: 1.0, command: command ? `/tower ${command}` : text, description: '' })
       return
     }
 
@@ -433,12 +433,12 @@ export function useHQ() {
 
     setIsEmbedding(true)
     let matches: Awaited<ReturnType<typeof matchIntent>> = []
-    let context: Awaited<ReturnType<typeof buildPathlyContext>>
+    let context: Awaited<ReturnType<typeof buildSkyTowerContext>>
     const canUseEmbedding = useChatStore.getState().embedReady && hasEmbeddedSkills()
     try {
       ;[matches, context] = await Promise.all([
         canUseEmbedding ? matchIntent(text) : Promise.resolve(matchIntentByName(text, loadSkills())),
-        buildPathlyContext(projectPath ?? undefined),
+        buildSkyTowerContext(projectPath ?? undefined),
       ])
     } catch {
       context = { fsmStage: 'unknown', featureName: '', skills: ['plan','po','storm','build','review','test','retro','explore','debug','design','fix','status','log','end'], studioSchema: [], menu: null, pushedMenu: null }
@@ -564,7 +564,7 @@ export function useHQ() {
     setStatus('running')
     for (const step of steps) {
       try {
-        const result = await window.pathly.automation.executeStep(step.action)
+        const result = await window.tower.automation.executeStep(step.action)
         if (result.success) {
           advanceToNext()
         } else {
@@ -630,7 +630,7 @@ export function useHQ() {
   }
 
   function handleSelectAlt(skill: string): void {
-    setCurrentMatch({ skill, confidence: 1.0, command: `/pathly ${skill}`, description: '' })
+    setCurrentMatch({ skill, confidence: 1.0, command: `/tower ${skill}`, description: '' })
     setCommandRunning(targetKind, false)
     clearOutputLines(targetKind)
   }
@@ -647,7 +647,7 @@ export function useHQ() {
     addTabSilent(id, label, kind)
     xtermRegistry.getOrCreate(id, { fontSize: 12 })
     try {
-      await window.pathly?.terminal?.spawn(id, projectPath, kind === 'shell' ? undefined : kind === 'antigravity' ? 'agy' : kind)
+      await window.tower?.terminal?.spawn(id, projectPath, kind === 'shell' ? undefined : kind === 'antigravity' ? 'agy' : kind)
     } catch (err) {
       // Over-cap or failed spawn: the PTY never started. Tear down the dead tab/xterm
       // instance and surface the reason instead of leaving an empty mini card.
@@ -689,12 +689,12 @@ export function useHQ() {
           previewLines={output.lines}
           onOpenFullTerminal={() => {
             openTab(tabId)
-            document.dispatchEvent(new CustomEvent('pathly:focus-terminal-tab', { detail: { tabId } }))
+            document.dispatchEvent(new CustomEvent('tower:focus-terminal-tab', { detail: { tabId } }))
           }}
           onClose={() => setHiddenMiniCards((state) => ({ ...state, [kind]: true }))}
           onKill={() => {
             void (async () => {
-              try { await window.pathly?.terminal?.kill(tabId) } catch { /* PTY may already be gone */ }
+              try { await window.tower?.terminal?.kill(tabId) } catch { /* PTY may already be gone */ }
               xtermRegistry.dispose(tabId)
               useTerminalStore.getState().closeTab(tabId)
               setCommandRunning(kind, false)
@@ -719,7 +719,7 @@ export function useHQ() {
     }).catch(() => { /* non-blocking */ })
   }
 
-  function handleMenuSelect(item: PathlyMenuItem): void {
+  function handleMenuSelect(item: SkyTowerMenuItem): void {
     if (!projectPath) return
     const kind = item.terminal_kind ?? 'claude'
     setCommandRunning(kind, true)

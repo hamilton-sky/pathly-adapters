@@ -1,0 +1,5 @@
+skill: retro
+filename: tower-retro/SKILL.md
+natural_language: "/tower retro, retrospective, write retro, retro"
+variables:
+  TEMPLATES_DIR: ~/.vscode/extensions/tower/templates

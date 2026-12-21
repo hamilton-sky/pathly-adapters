@@ -2,13 +2,13 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { useFlowFile } from './useFlowFile'
 
-vi.mock('../../../services/pathlyApi', () => ({
+vi.mock('../../../services/towerApi', () => ({
   fetchFlowGraph: vi.fn(),
   saveFlow: vi.fn().mockResolvedValue(undefined),
   saveFlowGraph: vi.fn().mockResolvedValue(undefined),
 }))
 
-import * as pathlyApi from '../../../services/pathlyApi'
+import * as towerApi from '../../../services/towerApi'
 
 const validGraph = {
   version: 1,
@@ -19,13 +19,13 @@ const validGraph = {
 }
 
 function mockFetchGraph(graph: typeof validGraph | null) {
-  ;(pathlyApi.fetchFlowGraph as ReturnType<typeof vi.fn>).mockResolvedValue(
+  ;(towerApi.fetchFlowGraph as ReturnType<typeof vi.fn>).mockResolvedValue(
     graph ? { name: 'test', graph } : null
   )
 }
 
 function mockFetchGraphReject() {
-  ;(pathlyApi.fetchFlowGraph as ReturnType<typeof vi.fn>).mockRejectedValue(
+  ;(towerApi.fetchFlowGraph as ReturnType<typeof vi.fn>).mockRejectedValue(
     new Error('network error')
   )
 }
@@ -79,7 +79,7 @@ describe('useFlowFile', () => {
 
     await result.current.handleVisualSave()
 
-    expect(pathlyApi.saveFlowGraph).toHaveBeenCalledWith('test', validGraph)
+    expect(towerApi.saveFlowGraph).toHaveBeenCalledWith('test', validGraph)
   })
 
   it('calls saveFlow when handleYamlSave is invoked (YAML tab path unchanged)', async () => {
@@ -90,6 +90,6 @@ describe('useFlowFile', () => {
 
     await result.current.handleYamlSave('new yaml content')
 
-    expect(pathlyApi.saveFlow).toHaveBeenCalledWith('test', 'new yaml content')
+    expect(towerApi.saveFlow).toHaveBeenCalledWith('test', 'new yaml content')
   })
 })

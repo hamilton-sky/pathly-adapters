@@ -10,7 +10,7 @@ export function useSpawnCaps(): { caps: SpawnCaps; setCap: (patch: Partial<Spawn
 
   function setCap(patch: Partial<SpawnCaps>): void {
     persistCaps({ ...caps, ...patch })
-    void window.pathly?.terminal?.queueControl?.({ type: 'set-caps', caps: patch })
+    void window.tower?.terminal?.queueControl?.({ type: 'set-caps', caps: patch })
   }
 
   return { caps, setCap }

@@ -10,11 +10,11 @@ import subprocess
 from pathlib import Path
 from _paths import PYTHON
 
-from pathly_orchestrator.supervisor.drain import drain_frontier
-from pathly_orchestrator.supervisor.isolation import SerialIsolation
+from sky_tower_orchestrator.supervisor.drain import drain_frontier
+from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
 
 SCOPE = "proof-feat"
-PLAN = "pathly/features/proof-feat/IMPLEMENTATION_PLAN.md"
+PLAN = "tower/features/proof-feat/IMPLEMENTATION_PLAN.md"
 SAMPLE_TEST = "def test_sample():\n    assert 1 + 1 == 2\n"
 SKIPPED_TEST = (
     "import pytest\n\n\n@pytest.mark.skip\ndef test_sample():\n    assert 1 + 1 == 2\n"
@@ -36,7 +36,7 @@ def make_repo(tmp_path: Path, *, with_git: bool = True) -> Path:
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
     (repo / "tests").mkdir()
-    (repo / "pathly" / "features" / SCOPE).mkdir(parents=True)
+    (repo / "tower" / "features" / SCOPE).mkdir(parents=True)
     (repo / ".gitignore").write_text("BOARD.json\nEVENTS.jsonl\n*.tmp\n")
     (repo / "src" / "app.py").write_text("def greet():\n    return 'hi'\n")
     (repo / "tests" / "test_sample.py").write_text(SAMPLE_TEST)
@@ -62,12 +62,12 @@ class State:
     def __init__(self, repo: Path) -> None:
         self.project_root = str(repo)
         self.topic = SCOPE
-        self.storage_path = str(repo / "pathly" / "features" / SCOPE / "goals" / "g1")
+        self.storage_path = str(repo / "tower" / "features" / SCOPE / "goals" / "g1")
 
 
 def add_task(text: str, files=None) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     mid = post_message(
@@ -85,14 +85,14 @@ def add_task(text: str, files=None) -> str:
 
 
 def row(task_id: str) -> dict:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     found = get_db().execute("SELECT * FROM comms_messages WHERE id=?", (task_id,))
     return dict(found.fetchone())
 
 
 def set_text(task_id: str, text: str) -> None:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     conn.execute("UPDATE comms_messages SET text=? WHERE id=?", (text, task_id))
@@ -100,14 +100,14 @@ def set_text(task_id: str, text: str) -> None:
 
 
 def set_app_setting(key: str, value: str) -> None:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), key, value)
 
 
 def proofs(state: State) -> list[dict]:
-    from pathly_orchestrator.eventlog import read_events
+    from sky_tower_orchestrator.eventlog import read_events
 
     return [e for e in read_events(state.storage_path) if e["type"] == "TASK_PROOF"]
 

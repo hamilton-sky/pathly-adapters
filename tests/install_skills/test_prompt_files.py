@@ -4,9 +4,9 @@ The autouse conftest fixture patches Path.home() (so 'global' scope lands in a t
 points get_db() at a per-test temp DB with migrations applied.
 """
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.prompt_library import create_prompt, list_prompts
-from pathly_orchestrator.skills.prompt_files import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.prompt_library import create_prompt, list_prompts
+from sky_tower_orchestrator.skills.prompt_files import (
     delete_prompt_file,
     list_prompt_files,
     migrate_db_presets_to_files,
@@ -26,7 +26,7 @@ def test_write_and_read_project_prompt(tmp_path):
     assert row["category"] == "analyze" and row["name"] == "mylens"
     assert row["label"] == "My lens"  # from the first '# ' heading
     assert row["scope"] == "project"
-    assert row["path"].endswith("pathly/prompts/analyze/mylens.md")
+    assert row["path"].endswith("tower/prompts/analyze/mylens.md")
     assert read_prompt_file("analyze/mylens", proj) == row
 
 

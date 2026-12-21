@@ -1,4 +1,4 @@
-"""`pathly help` and the chief's texts show each route in the form that works (chief-agent 17).
+"""`tower help` and the chief's texts show each route in the form that works (chief-agent 17).
 
 A bare ``GET /runs`` answers 200 ``[]`` without ``project_root`` (the route returns an empty list
 for a project it was not told), so a chief that followed the help line to the letter would conclude
@@ -22,7 +22,7 @@ from urllib.parse import quote
 
 import pytest
 from chief_bind_support import project_row, record_run
-from chief_cli_support import NO_TOKEN, pathly, server
+from chief_cli_support import NO_TOKEN, tower, server
 from chief_gate_support import _chief, app, project
 from chief_text_support import TEXT_NAMES, norm, text_of
 
@@ -30,7 +30,7 @@ ROOT = "<root>"
 BOARD = ("board=project", f"scope={ROOT}", "feature=project")
 BODY_BOARD = ('"board": "project"', f'"scope": "{ROOT}"', '"feature": "project"')
 
-# What each route `pathly help` lists needs besides its path, as the help prints it. A route that
+# What each route `tower help` lists needs besides its path, as the help prints it. A route that
 # needs nothing is listed with ().
 NEEDS: dict[tuple[str, str], tuple[str, ...]] = {
     ("GET", "/comms"): BOARD,
@@ -45,22 +45,22 @@ NEEDS: dict[tuple[str, str], tuple[str, ...]] = {
 }
 
 
-def _help_lines(pathly) -> dict[tuple[str, str], str]:
-    """Each route line of ``pathly help`` by (method, path without its query)."""
+def _help_lines(tower) -> dict[tuple[str, str], str]:
+    """Each route line of ``tower help`` by (method, path without its query)."""
     lines = {}
-    for line in pathly("help", token=NO_TOKEN).out.splitlines():
+    for line in tower("help", token=NO_TOKEN).out.splitlines():
         found = re.match(r"\s*(GET|POST|PUT|DELETE) (/\S*)", line)
         if found:
             lines[(found.group(1), found.group(2).split("?")[0])] = line
     return lines
 
 
-def test_every_route_help_lists_is_in_the_table_of_what_a_route_needs(pathly):
-    assert set(_help_lines(pathly)) == set(NEEDS)
+def test_every_route_help_lists_is_in_the_table_of_what_a_route_needs(tower):
+    assert set(_help_lines(tower)) == set(NEEDS)
 
 
-def test_a_help_line_names_what_its_route_needs(pathly):
-    lines = _help_lines(pathly)
+def test_a_help_line_names_what_its_route_needs(tower):
+    lines = _help_lines(tower)
 
     for route, needs in NEEDS.items():
         for need in needs:
@@ -77,16 +77,16 @@ ANSWER_KEYS = {
 
 @pytest.mark.parametrize("route", sorted(ANSWER_KEYS), ids=lambda r: r[1])
 def test_the_help_line_of_an_answer_route_shows_exactly_the_keys_of_a_cited_answer(
-    pathly, route
+    tower, route
 ):
-    line = _help_lines(pathly)[route]
+    line = _help_lines(tower)[route]
 
     assert set(re.findall(r'"(\w+)"', line)) == ANSWER_KEYS[route], line
     assert line.rstrip().endswith("only"), line
 
 
-def test_the_help_says_a_chief_never_sends_an_answer_of_its_own(pathly):
-    help_text = norm(pathly("help", token=NO_TOKEN).out)
+def test_the_help_says_a_chief_never_sends_an_answer_of_its_own(tower):
+    help_text = norm(tower("help", token=NO_TOKEN).out)
 
     assert "never send an answer of your own" in help_text
     assert "relays that message's own words" in help_text
@@ -95,12 +95,12 @@ def test_the_help_says_a_chief_never_sends_an_answer_of_its_own(pathly):
 # --- the table, against the routes ---------------------------------------------------------------
 
 
-def _get(pathly, chief, target):
-    return pathly("api", "GET", target, token=chief.token)
+def _get(tower, chief, target):
+    return tower("api", "GET", target, token=chief.token)
 
 
 def test_a_bare_get_route_fails_or_misleads_and_the_form_help_prints_works(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("operator", project)
     root = quote(str(project), safe="")
@@ -108,51 +108,51 @@ def test_a_bare_get_route_fails_or_misleads_and_the_form_help_prints_works(
     goal = project_row(project, "goal")
 
     # GET /comms: no feature is a 400, and the feature alone reads another board.
-    assert _get(pathly, chief, "/comms").code == 1
-    assert json.loads(_get(pathly, chief, "/comms?feature=project").out) == []
+    assert _get(tower, chief, "/comms").code == 1
+    assert json.loads(_get(tower, chief, "/comms?feature=project").out) == []
     board = _get(
-        pathly, chief, f"/comms?board=project&scope={root}&feature=project&type=goal"
+        tower, chief, f"/comms?board=project&scope={root}&feature=project&type=goal"
     )
     assert [row["id"] for row in json.loads(board.out)] == [goal]
 
     # GET /runs: no project_root is 200 and an empty list, which reads as "no runs".
-    bare = _get(pathly, chief, "/runs")
+    bare = _get(tower, chief, "/runs")
     assert (bare.code, json.loads(bare.out)) == (0, [])
-    runs = _get(pathly, chief, f"/runs?project_root={root}")
+    runs = _get(tower, chief, f"/runs?project_root={root}")
     assert [run["run_id"] for run in json.loads(runs.out)] == ["run-1"]
 
     # GET /chief/session: no project_root is a 400.
-    assert _get(pathly, chief, "/chief/session").code == 1
-    session = _get(pathly, chief, f"/chief/session?project_root={root}")
+    assert _get(tower, chief, "/chief/session").code == 1
+    session = _get(tower, chief, f"/chief/session?project_root={root}")
     assert json.loads(session.out)["open"] is True
 
 
 def test_the_get_forms_in_the_help_run_and_answer_with_what_the_project_holds(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("operator", project)
     record_run(project, "run-1")
     project_row(project, "goal")
     root = quote(str(project), safe="")
 
-    for (method, path), line in _help_lines(pathly).items():
+    for (method, path), line in _help_lines(tower).items():
         if method != "GET":
             continue
         target = re.search(r"(/\S*)", line).group(1).replace(ROOT, root)
-        ran = _get(pathly, chief, target)
+        ran = _get(tower, chief, target)
         assert ran.code == 0, (target, ran)
         assert json.loads(ran.out) not in ([], {}, {"open": False}), (target, ran)
 
 
 def test_the_post_routes_that_need_a_root_refuse_a_body_without_one(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("operator", project)
 
-    run = pathly(
+    run = tower(
         "api", "POST", "/runs", '{"kind": "goal", "goal_id": "g"}', token=chief.token
     )
-    order = pathly(
+    order = tower(
         "api", "POST", "/comms/directives", '{"text": "x"}', token=chief.token
     )
 
@@ -161,7 +161,7 @@ def test_the_post_routes_that_need_a_root_refuse_a_body_without_one(
 
 
 def test_a_post_needs_a_feature_and_one_that_names_no_board_lands_on_a_feature_board(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("planner", project)
     root = str(project)
@@ -169,15 +169,15 @@ def test_a_post_needs_a_feature_and_one_that_names_no_board_lands_on_a_feature_b
 
     def posted(**more):
         body = json.dumps({**post, "scope": root, **more})
-        return pathly("api", "POST", "/comms/post", body, token=chief.token)
+        return tower("api", "POST", "/comms/post", body, token=chief.token)
 
     def on_project_board():
         target = f"/comms?board=project&scope={quote(root, safe='')}&feature=project"
-        return [row["text"] for row in json.loads(_get(pathly, chief, target).out)]
+        return [row["text"] for row in json.loads(_get(tower, chief, target).out)]
 
     assert posted().code == 1
     assert on_project_board() == []
-    only_feature = pathly(
+    only_feature = tower(
         "api",
         "POST",
         "/comms/post",
@@ -192,10 +192,10 @@ def test_a_post_needs_a_feature_and_one_that_names_no_board_lands_on_a_feature_b
     assert on_project_board() == ["g"]
 
 
-def test_the_keys_a_help_line_shows_are_keys_the_gate_lets_a_chief_send(pathly, app):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+def test_the_keys_a_help_line_shows_are_keys_the_gate_lets_a_chief_send(tower, app):
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
-    for (method, path), line in _help_lines(pathly).items():
+    for (method, path), line in _help_lines(tower).items():
         rule, _ = app.url_map.bind("localhost").match(
             path, method=method, return_rule=True
         )
@@ -231,17 +231,17 @@ def odd(tmp_path):
 
 
 def test_a_root_with_a_plus_an_ampersand_or_a_percent_is_named_percent_encoded_in_a_query(
-    server, pathly, odd
+    server, tower, odd
 ):
     chief = _chief("operator", odd)
     raw = f"/chief/session?project_root={odd}"
     encoded = f"/chief/session?project_root={quote(str(odd), safe='/')}"
 
     for given in (raw, raw.replace("&", "%26")):
-        refused = _get(pathly, chief, given)
+        refused = _get(tower, chief, given)
         assert refused.code == 1, (given, refused)
         assert json.loads(refused.out)["error"]
-    worked = _get(pathly, chief, encoded)
+    worked = _get(tower, chief, encoded)
 
     assert worked.code == 0, worked
     assert json.loads(worked.out)["run_id"] == chief.run_id
@@ -249,29 +249,29 @@ def test_a_root_with_a_plus_an_ampersand_or_a_percent_is_named_percent_encoded_i
 
 
 def test_a_space_in_a_root_may_stay_in_a_query_because_the_command_encodes_it(
-    server, pathly, tmp_path
+    server, tower, tmp_path
 ):
     root = tmp_path / "my proj"
     root.mkdir()
     chief = _chief("operator", root)
 
-    plain = _get(pathly, chief, f"/chief/session?project_root={root}")
-    encoded = _get(pathly, chief, f"/chief/session?project_root={quote(str(root))}")
+    plain = _get(tower, chief, f"/chief/session?project_root={root}")
+    encoded = _get(tower, chief, f"/chief/session?project_root={quote(str(root))}")
 
     assert (plain.code, encoded.code) == (0, 0), (plain, encoded)
 
 
-def test_a_json_body_keeps_such_a_root_exactly_as_written(server, pathly, odd):
+def test_a_json_body_keeps_such_a_root_exactly_as_written(server, tower, odd):
     chief = _chief("operator", odd)
     body = json.dumps({"project_root": str(odd), "to_agent": "*", "text": "an order"})
 
-    ran = pathly("api", "POST", "/comms/directives", body, token=chief.token)
+    ran = tower("api", "POST", "/comms/directives", body, token=chief.token)
 
     assert ran.code == 0, ran
 
 
 def test_a_root_with_an_apostrophe_and_a_quote_works_written_the_way_the_fragment_says(
-    server, pathly, tmp_path
+    server, tower, tmp_path
 ):
     root = tmp_path / 'it\'s "mine" proj'
     root.mkdir()
@@ -281,8 +281,8 @@ def test_a_root_with_an_apostrophe_and_a_quote_works_written_the_way_the_fragmen
         {"project_root": str(root), "to_agent": "*", "text": "an order"}
     ).replace("'", "\\u0027")
 
-    read = _get(pathly, chief, in_a_query)
-    posted = pathly("api", "POST", "/comms/directives", in_a_body, token=chief.token)
+    read = _get(tower, chief, in_a_query)
+    posted = tower("api", "POST", "/comms/directives", in_a_body, token=chief.token)
 
     assert read.code == 0, read
     assert json.loads(read.out)["run_id"] == chief.run_id

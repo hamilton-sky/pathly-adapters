@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.supervisor.task_prompt import build_task_prompt
+from sky_tower_orchestrator.supervisor.task_prompt import build_task_prompt
 
 HEADING = "## Results of the tasks this one depends on"
 SCOPE = "dep-results-feature"
@@ -28,13 +28,13 @@ class _State:
 
 @pytest.fixture
 def conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 def _task(conn, text: str, depends_on: list[str] | None = None) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -52,7 +52,7 @@ def _task(conn, text: str, depends_on: list[str] | None = None) -> str:
 
 def _done(conn, task_id: str, attempt: int, summary: str | None) -> None:
     """Append the AGENT_DONE a task agent writes (its run id is sched-<id>#<attempt>)."""
-    from pathly_orchestrator.db.queries.fsm_events import append_event
+    from sky_tower_orchestrator.db.queries.fsm_events import append_event
 
     event = {
         "type": "AGENT_DONE",
@@ -76,7 +76,7 @@ def _prompt(conn, task_id: str) -> str:
 
 def _block(prompt: str) -> str:
     """The dependency-results block: from its heading to the runner contract after it."""
-    from pathly_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
+    from sky_tower_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
 
     start = prompt.index(HEADING)
     return prompt[start : prompt.index(RUNNER_CONTRACT_BLOCK, start)].rstrip()
@@ -97,7 +97,7 @@ def test_a_dependent_prompt_carries_its_dependencys_summary(conn):
 
 
 def test_the_block_sits_after_the_task_and_before_the_runner_contract(conn):
-    from pathly_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
+    from sky_tower_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
 
     a = _task(conn, "Build A")
     b = _task(conn, "Build B on top of A", depends_on=[a])
@@ -221,7 +221,7 @@ def test_an_unreadable_depends_on_leaves_the_prompt_without_a_block(conn):
 
 
 def test_latest_task_summaries_returns_the_newest_summary_per_id(conn):
-    from pathly_orchestrator.db.queries.task_results import latest_task_summaries
+    from sky_tower_orchestrator.db.queries.task_results import latest_task_summaries
 
     a = _task(conn, "Build A")
     b = _task(conn, "Build B")
@@ -234,8 +234,8 @@ def test_latest_task_summaries_returns_the_newest_summary_per_id(conn):
 
 
 def test_latest_task_summaries_reads_only_agent_done_events(conn):
-    from pathly_orchestrator.db.queries.fsm_events import append_event
-    from pathly_orchestrator.db.queries.task_results import latest_task_summaries
+    from sky_tower_orchestrator.db.queries.fsm_events import append_event
+    from sky_tower_orchestrator.db.queries.task_results import latest_task_summaries
 
     a = _task(conn, "Build A")
     _done(conn, a, 1, "A-RESULT-MARKER")
@@ -255,8 +255,8 @@ def test_latest_task_summaries_reads_only_agent_done_events(conn):
 
 
 def test_latest_task_summaries_ignores_other_runs(conn):
-    from pathly_orchestrator.db.queries.fsm_events import append_event
-    from pathly_orchestrator.db.queries.task_results import latest_task_summaries
+    from sky_tower_orchestrator.db.queries.fsm_events import append_event
+    from sky_tower_orchestrator.db.queries.task_results import latest_task_summaries
 
     a = _task(conn, "Build A")
     append_event(
@@ -275,7 +275,7 @@ def test_latest_task_summaries_ignores_other_runs(conn):
 
 
 def test_latest_task_summaries_of_nothing_is_empty(conn):
-    from pathly_orchestrator.db.queries.task_results import latest_task_summaries
+    from sky_tower_orchestrator.db.queries.task_results import latest_task_summaries
 
     assert latest_task_summaries(conn, []) == {}
 
@@ -284,7 +284,7 @@ def test_latest_task_summaries_of_nothing_is_empty(conn):
 
 
 def test_execute_task_asks_for_a_summary_that_dependents_read():
-    from pathly_orchestrator.skills.compose import compose_skill
+    from sky_tower_orchestrator.skills.compose import compose_skill
 
     text = compose_skill("development/execute-task", "claude")
 

@@ -22,7 +22,7 @@ def _fresh_conn() -> sqlite3.Connection:
 
 
 def test_write_guard_rolls_back_on_exception():
-    from pathly_orchestrator.db.connection import _get_write_lock
+    from sky_tower_orchestrator.db.connection import _get_write_lock
 
     conn = _fresh_conn()
 
@@ -38,7 +38,7 @@ def test_write_guard_rolls_back_on_exception():
 
 
 def test_write_slot_usable_after_a_failed_write():
-    from pathly_orchestrator.db.connection import _get_write_lock
+    from sky_tower_orchestrator.db.connection import _get_write_lock
 
     conn = _fresh_conn()
 
@@ -56,7 +56,7 @@ def test_write_slot_usable_after_a_failed_write():
 
 def test_successful_write_still_commits():
     """The happy path is unchanged: the body's explicit commit persists the row."""
-    from pathly_orchestrator.db.connection import _get_write_lock
+    from sky_tower_orchestrator.db.connection import _get_write_lock
 
     conn = _fresh_conn()
     with _get_write_lock(conn):

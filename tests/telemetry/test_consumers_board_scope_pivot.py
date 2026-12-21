@@ -12,15 +12,15 @@ import json
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.fsm_events import append_event
-from pathly_orchestrator.db.queries.run_history import upsert_run
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.fsm_events import append_event
+from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
 
 @pytest.fixture()
 def client(tmp_path):
     """Flask test client. DB is isolated per-test by conftest._isolate_db."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -169,7 +169,7 @@ def test_db_features_list_pivots_goal_cost_onto_parent_card(client):
         },
     )
     # parent feature exists on disk only (never-run: STATE.json, no fsm_state row)
-    feat_dir = tmp_path / "pathly" / "features" / "parent-feat"
+    feat_dir = tmp_path / "tower" / "features" / "parent-feat"
     feat_dir.mkdir(parents=True)
     (feat_dir / "STATE.json").write_text(
         json.dumps({"current": "DONE", "flow": "team", "updated_at": "2026-07-22"}),

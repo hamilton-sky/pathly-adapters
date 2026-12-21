@@ -1,4 +1,4 @@
-// HQ operator (pathly/features/local-operator): the local model may PROPOSE
+// HQ operator (tower/features/local-operator): the local model may PROPOSE
 // actions, never run them. llm:chat offers the turn's tools (from POST
 // /hq/prompt — only the actions the user enabled and Settings allows) as
 // node-llama-cpp session functions whose handlers only RECORD the call and tell

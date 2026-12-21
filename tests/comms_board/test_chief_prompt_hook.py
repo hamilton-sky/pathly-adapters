@@ -44,7 +44,7 @@ from chief_human_support import (
     stdin_of,
 )
 
-from pathly_orchestrator.db import get_db
+from sky_tower_orchestrator.db import get_db
 
 
 @pytest.mark.parametrize(
@@ -223,7 +223,7 @@ def _hook_process(
     command: str, stdin: str, home: Path, secret: str
 ) -> subprocess.CompletedProcess:
     """The hook as claude starts it: the secret is in the environment claude passes on."""
-    env = {k: v for k, v in os.environ.items() if k != "PATHLY_API_SECRET"}
+    env = {k: v for k, v in os.environ.items() if k != "SKY_TOWER_API_SECRET"}
     env.update(PYTHONPATH=str(SRC), HOME=str(home), USERPROFILE=str(home))
     env[HOOK_SECRET_ENV] = secret
     return subprocess.run(
@@ -242,14 +242,14 @@ def test_the_written_hook_command_records_over_http(
 ):
     from werkzeug.serving import make_server
 
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", str(server.server_port))
+        monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", str(server.server_port))
         opened = open_session(project, chief_root)
         settings = json.loads(
             (chief_root / opened.run_id / "settings.json").read_text()
@@ -283,7 +283,7 @@ def test_the_written_hook_command_records_over_http(
         .fetchone()[0]
     )
     assert typed.stdout == (
-        f"Pathly recorded this as human message {human}; "
+        f"Sky Tower recorded this as human message {human}; "
         f"cite it with cite={human} when you relay an answer.\n"
     )
     assert (style.stdout, wrapped.stdout, notified.stdout, foreign.stdout) == ("",) * 4
@@ -294,7 +294,7 @@ def test_the_module_is_silent_and_exits_0_when_nothing_listens(tmp_path):
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     command = (
-        f"{shlex.quote(sys.executable)} -m pathly_hooks.chief_prompt"
+        f"{shlex.quote(sys.executable)} -m sky_tower_hooks.chief_prompt"
         f" --run-id chief-aaaaaaaaaaaa --port {port}"
     )
 
@@ -333,7 +333,7 @@ def test_the_module_exits_0_when_nobody_reads_its_stdout(
     env[HOOK_SECRET_ENV] = hook_secret_env
     if unbuffered:
         env["PYTHONUNBUFFERED"] = unbuffered
-    argv = [sys.executable, "-m", "pathly_hooks.chief_prompt"] + argv_for()
+    argv = [sys.executable, "-m", "sky_tower_hooks.chief_prompt"] + argv_for()
     argv[argv.index("--port") + 1] = str(server.server_port)
     try:
         child = subprocess.Popen(

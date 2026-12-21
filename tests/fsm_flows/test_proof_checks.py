@@ -11,10 +11,10 @@ import sys
 
 import pytest
 
-from pathly_orchestrator.proof.checks import Check, ParseError, checks_in, run_checks
-from pathly_orchestrator.proof.command import run_command, to_argv
+from sky_tower_orchestrator.proof.checks import Check, ParseError, checks_in, run_checks
+from sky_tower_orchestrator.proof.command import run_command, to_argv
 
-pytestmark = pytest.mark.no_pathly_autouse
+pytestmark = pytest.mark.no_tower_autouse
 
 FENCE = "```"
 
@@ -118,10 +118,10 @@ def test_missing_text_in_the_output_fails_a_zero_exit(tmp_path):
 
 
 def test_a_command_that_does_not_exist_could_not_run(tmp_path):
-    ok, report = run_checks([Check("pathly-no-such-binary-xyz --run")], tmp_path, 30)
+    ok, report = run_checks([Check("tower-no-such-binary-xyz --run")], tmp_path, 30)
 
     assert ok is False
-    assert "$ pathly-no-such-binary-xyz --run" in report
+    assert "$ tower-no-such-binary-xyz --run" in report
     assert "could not run" in report
 
 
@@ -168,11 +168,11 @@ def test_checks_run_in_the_given_directory(tmp_path):
 def test_run_command_passes_extra_env_and_captures_both_streams(tmp_path):
     code = (
         "import os, sys; "
-        "print(os.environ['PATHLY_PROOF_TEST']); "
+        "print(os.environ['SKY_TOWER_PROOF_TEST']); "
         "print('on stderr', file=sys.stderr)"
     )
 
-    result = run_command(_py(code), tmp_path, 30, {"PATHLY_PROOF_TEST": "seen"})
+    result = run_command(_py(code), tmp_path, 30, {"SKY_TOWER_PROOF_TEST": "seen"})
 
     assert result.code == 0
     assert result.timed_out is False

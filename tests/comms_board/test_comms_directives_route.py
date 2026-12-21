@@ -40,9 +40,9 @@ from directives_support import (
     _token_of,
 )
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_directives import get_binding_decisions
-from pathly_orchestrator.supervisor.chief_session import close_chief
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_directives import get_binding_decisions
+from sky_tower_orchestrator.supervisor.chief_session import close_chief
 
 # --- the chief posts a directive ------------------------------------------------------
 
@@ -69,7 +69,7 @@ def test_an_operator_chief_posts_a_binding_directive(client, project, chief_root
 
 
 def test_the_directive_is_broadcast_like_a_new_row(client, project, chief_root):
-    from pathly_orchestrator.http_server import sse
+    from sky_tower_orchestrator.http_server import sse
 
     opened = open_session(project, chief_root)
     listener: queue.Queue = queue.Queue()
@@ -166,10 +166,10 @@ def test_a_request_with_no_token_and_no_secret_is_refused(client, project):
 
 @pytest.mark.parametrize("origin", [False, True], ids=["curl", "studio"])
 def test_the_server_secret_alone_is_not_enough(client, project, monkeypatch, origin):
-    from pathly_orchestrator.http_server import middleware
+    from sky_tower_orchestrator.http_server import middleware
 
     monkeypatch.setattr(middleware, "_api_secret", "s3cr3t")
-    headers = {"X-Pathly-Secret": "s3cr3t"}
+    headers = {"X-Tower-Secret": "s3cr3t"}
     if origin:
         headers["Origin"] = "http://localhost:5173"
     body = {"project_root": project, "to_agent": "*", "text": TEXT}
@@ -206,14 +206,14 @@ def test_the_caller_is_checked_before_the_body_is_read(
 ):
     """An invalid body from a caller that may not post is a 403, not a 400: a 400 would tell
     anyone who can reach the port which fields the route checks."""
-    from pathly_orchestrator.http_server import middleware
+    from sky_tower_orchestrator.http_server import middleware
 
     headers: dict[str, str] = {}
     if caller == "builder":
         headers[TOKEN] = _token_of("builder", project)
     elif caller == "secret":
         monkeypatch.setattr(middleware, "_api_secret", "s3cr3t")
-        headers["X-Pathly-Secret"] = "s3cr3t"
+        headers["X-Tower-Secret"] = "s3cr3t"
 
     resp = _raw(client, _invalid_bodies(project)[which], **headers)
 

@@ -103,7 +103,7 @@ function runEngineCancellable(
 
   const promise = new Promise<AiResult>((resolve, reject) => {
     rejectPromise = reject
-    unsubscribe = window.pathly.terminal.onExit(
+    unsubscribe = window.tower.terminal.onExit(
       (exitedTabId: string, exitCode?: number, tail?: string) => {
         if (exitedTabId !== tabId || settled) return
         settled = true
@@ -117,7 +117,7 @@ function runEngineCancellable(
         }
       },
     )
-    window.pathly.terminal.spawn(tabId, cwd, undefined, argv, undefined, {
+    window.tower.terminal.spawn(tabId, cwd, undefined, argv, undefined, {
       telemetry: { scopeTier: feature ? 'feature' : 'project', label: 'ai-summary', role: 'ai-router', ...(feature ? { feature } : {}) },
     }).catch((e: unknown) => {
       if (settled) return
@@ -133,7 +133,7 @@ function runEngineCancellable(
     settled = true
     unsubscribe()
     finish('error')                          // closes the tab → monitor clears at once
-    void window.pathly.terminal.kill(tabId)  // kill the PTY (main also frees the scheduler slot)
+    void window.tower.terminal.kill(tabId)  // kill the PTY (main also frees the scheduler slot)
     rejectPromise(new Error('aborted'))       // useResummarize treats 'aborted' as a clean stop
   }
 

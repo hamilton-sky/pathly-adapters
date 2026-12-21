@@ -2,7 +2,7 @@
 //
 // The store is the ONE source behind every prompt dropdown.
 // kind='preset'  → single-select alternatives (analyze/split/comment/diagram/system dropdowns).
-//                  These are now FILES (pathly/prompts/<category>/<name>.md + ~/.pathly/prompts/),
+//                  These are now FILES (tower/prompts/<category>/<name>.md + ~/.sky-tower/prompts/),
 //                  so a row carries a `path` (openable in the MD editor) + `scope`, and its
 //                  `id` is "<category>/<name>". Same JSON shape as before otherwise.
 // kind='ability' → legacy DB rows (real abilities live in services/abilities.ts as files).

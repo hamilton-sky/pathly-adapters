@@ -16,7 +16,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -27,13 +27,13 @@ def client():
 def _no_index_daemon(monkeypatch):
     """Stub index_artifact_async (daemon thread) so it can't race DB isolation.
     insert_artifact still runs synchronously in the post route."""
-    import pathly_orchestrator.runner.hydrate as hyd
+    import sky_tower_orchestrator.runner.hydrate as hyd
 
     monkeypatch.setattr(hyd, "index_artifact_async", lambda *a, **k: None)
 
 
 def _artifact_id_for(message_id):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -44,7 +44,7 @@ def _artifact_id_for(message_id):
 
 
 def _summary_row(artifact_id):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return (
         get_db()
@@ -88,7 +88,7 @@ def _make_artifact(client, tmp_path):
 
 def test_summary_selection_column_exists(client, tmp_path):
     """The additive migration added comms_artifacts.summary_selection idempotently."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     cols = {
         r[1] for r in get_db().execute("PRAGMA table_info(comms_artifacts)").fetchall()

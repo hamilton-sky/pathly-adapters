@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from pathly_orchestrator.supervisor import board_lock
+from sky_tower_orchestrator.supervisor import board_lock
 
 
 @pytest.fixture(autouse=True)

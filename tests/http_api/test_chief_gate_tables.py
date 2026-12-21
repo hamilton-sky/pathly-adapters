@@ -30,7 +30,10 @@ def _chief_reachable(app) -> set[tuple[str, str]]:
     """Every (rule, method) a chief token can get past the route table: the listed non-GET
     routes, and every GET that is not refused.
     """
-    from pathly_orchestrator.http_server.chief_routes import ROUTE_ACTIONS, action_for
+    from sky_tower_orchestrator.http_server.chief_routes import (
+        ROUTE_ACTIONS,
+        action_for,
+    )
 
     found = set()
     for rule in app.url_map.iter_rules():
@@ -61,7 +64,7 @@ def test_the_walk_finds_the_routes_a_chief_can_reach(app):
 
 
 def test_every_route_a_chief_can_reach_says_which_fields_it_reads_as_a_project(app):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     missing = _chief_reachable(app) - set(ROUTE_FIELDS)
 
@@ -72,7 +75,7 @@ def test_every_route_a_chief_can_reach_says_which_fields_it_reads_as_a_project(a
 
 
 def test_the_field_table_lists_no_route_that_does_not_exist(app):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     stale = set(ROUTE_FIELDS) - _chief_reachable(app) - PLANNED
 
@@ -82,7 +85,7 @@ def test_the_field_table_lists_no_route_that_does_not_exist(app):
 
 
 def test_an_entry_names_a_field_or_gives_a_reason(app):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     silent = [
         key
@@ -94,7 +97,7 @@ def test_an_entry_names_a_field_or_gives_a_reason(app):
 
 
 def test_a_route_that_names_its_root_reads_one(app):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     for key, fields in ROUTE_FIELDS.items():
         if (
@@ -107,8 +110,8 @@ def test_a_route_that_names_its_root_reads_one(app):
 
 
 def test_every_route_that_starts_an_agent_in_a_directory_names_its_root():
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
-    from pathly_orchestrator.http_server.chief_routes import (
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_routes import (
         ROUTE_ACTIONS,
         RUN_VERB_ACTIONS,
     )
@@ -134,7 +137,7 @@ def test_every_route_that_starts_an_agent_in_a_directory_names_its_root():
 
 
 def test_the_reads_that_name_their_root_are_the_ones_that_fall_back_to_another_project():
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     names_root = {
         rule
@@ -166,7 +169,7 @@ def test_the_segment_scopes_are_the_two_routes_that_make_a_folder_of_them():
     chief's own root, anything else off the project board is one folder name) and by the
     mirror's own check, so it is not listed here.
     """
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     segments = {
         key
@@ -183,7 +186,7 @@ def test_the_segment_scopes_are_the_two_routes_that_make_a_folder_of_them():
 def test_a_post_that_stores_a_slug_declares_it_a_folder_name():
     """``slug`` of a goal post is stored and later joined into ``goals/<slug>`` by the goal
     run and decompose, so the entry names it as a folder name, not an id."""
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     assert "slug" in ROUTE_FIELDS[("/comms/post", "POST")].segments
 
@@ -194,7 +197,7 @@ def test_a_listed_non_get_route_reads_the_body_and_a_get_route_reads_the_query(a
     """
     import inspect
 
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     crossed = []
     for rule_text, method in ROUTE_FIELDS:
@@ -221,7 +224,7 @@ def test_a_route_with_no_entry_is_refused_not_passed(client, project, monkeypatc
     chief = _chief("status", project)
     assert client.get("/comms?feature=demo", headers=chief.headers).status_code == 200
     monkeypatch.setattr(
-        "pathly_orchestrator.http_server.chief_project.ROUTE_FIELDS", {}
+        "sky_tower_orchestrator.http_server.chief_project.ROUTE_FIELDS", {}
     )
 
     resp = client.get("/comms?feature=demo", headers=chief.headers)

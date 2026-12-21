@@ -1,49 +1,49 @@
-# Pathly Adapters Flow Diagram
+# Sky Tower Adapters Flow Diagram
 
-How a user invokes Pathly from each supported host, what install produces, and
+How a user invokes Sky Tower from each supported host, what install produces, and
 where files land.
 
-> **Primary runtime is headless, board-driven orchestration.** Pathly's design center is the
+> **Primary runtime is headless, board-driven orchestration.** Sky Tower's design center is the
 > Studio **Start** button: `POST /runner/start` → the supervisor drives the FSM and spawns each
 > pipeline stage as a **visible PTY tab**, agent-by-agent, with no human in the per-step loop,
 > while a human supervises through the Command Center board (goals → task-DAG → executors). The
-> per-host `/pathly` invocations below are the **interactive (secondary)** affordance. See
-> [WHAT_IS_PATHLY.md](WHAT_IS_PATHLY.md).
+> per-host `/tower` invocations below are the **interactive (secondary)** affordance. See
+> [WHAT_IS_SKY_TOWER.md](WHAT_IS_SKY_TOWER.md).
 
 ## Host Entry Points
 
 The interactive entry points below are the **secondary** affordance — the primary path is the
-headless Studio runner above. Pathly exposes four interactive entry points:
+headless Studio runner above. Sky Tower exposes four interactive entry points:
 
-- Claude Code: via the `/pathly` dispatcher (`/pathly go`, `/pathly build`, etc.) or direct skill invocations (`/go`, `/build`, `/start`, etc.)
-- Codex: `Use Pathly ...` (natural language)
-- Antigravity: `/pathly ...` slash commands (Gemini CLI layout)
-- Pathly Studio: `pathly-studio`, then use Canvas, Plan, Monitor, Conductor,
+- Claude Code: via the `/tower` dispatcher (`/tower go`, `/tower build`, etc.) or direct skill invocations (`/go`, `/build`, `/start`, etc.)
+- Codex: `Use Sky Tower ...` (natural language)
+- Antigravity: `/tower ...` slash commands (Gemini CLI layout)
+- Sky Tower: `tower-studio`, then use Canvas, Plan, Monitor, Conductor,
   and Terminal inside the local desktop UI.
 
-`pathly-setup` is the install-time CLI only — it deploys agents and skills; it is not a runtime workflow command.
+`tower-setup` is the install-time CLI only — it deploys agents and skills; it is not a runtime workflow command.
 
 ```mermaid
 flowchart TD
     A[plain-English request] --> B{host}
-    B --> CC["Claude Code\n/pathly <subcommand>\nor /skill-name directly"]
-    B --> CX["Codex\nUse Pathly <request>"]
+    B --> CC["Claude Code\n/tower <subcommand>\nor /skill-name directly"]
+    B --> CX["Codex\nUse Sky Tower <request>"]
     B --> CP["Copilot\nCopilot-native skill invocation"]
-    B --> AG["Antigravity\n/pathly <subcommand>"]
-    B --> ST["Pathly Studio\nConductor + Canvas + Monitor"]
+    B --> AG["Antigravity\n/tower <subcommand>"]
+    B --> ST["Sky Tower\nConductor + Canvas + Monitor"]
 
     CC --> CA[claude adapter\n~/.claude/agents/ + ~/.claude/skills/]
     CX --> XA[codex adapter\n~/.codex/agents/ + ~/.agents/skills/]
-    CP --> PA[copilot adapter\n~/.vscode/extensions/pathly/agents/ + skills/]
+    CP --> PA[copilot adapter\n~/.vscode/extensions/tower/agents/ + skills/]
     AG --> AA[antigravity adapter\n~/.gemini/antigravity-cli/agents/ + skills/]
-    ST --> FS[pathly-fsm-http\nproject pathly/features/**\nwindow.pathly.terminal]
+    ST --> FS[tower-fsm-http\nproject tower/features/**\nwindow.tower.terminal]
 ```
 
 ## Install Flow
 
 ```mermaid
 flowchart TD
-    A[pathly-setup] --> B[detect.py\nscans for host tools]
+    A[tower-setup] --> B[detect.py\nscans for host tools]
     B --> C{detected hosts}
     C --> D[Claude Code]
     C --> E[Codex]
@@ -71,42 +71,42 @@ flowchart TD
 │   ├── architect.md
 │   └── ... (11 more)
 ├── skills/                    ← stitched skill files (nested: each skill is a folder)
-│   ├── pathly/
+│   ├── tower/
 │   │   └── SKILL.md           ← main dispatcher
-│   ├── pathly-build/
+│   ├── tower-build/
 │   │   └── SKILL.md
-│   ├── pathly-review/
+│   ├── tower-review/
 │   │   └── SKILL.md
-│   ├── pathly-team/
+│   ├── tower-team/
 │   │   └── SKILL.md
-│   ├── pathly-test/
+│   ├── tower-test/
 │   │   └── SKILL.md
-│   ├── pathly-commit/
+│   ├── tower-commit/
 │   │   └── SKILL.md           ← transition-action (spawned by orchestrator)
-│   ├── pathly-archive-artifacts/
+│   ├── tower-archive-artifacts/
 │   │   └── SKILL.md           ← transition-action (spawned by orchestrator)
-│   └── pathly-*/              (one folder per sub-skill, all prefixed)
-└── plugins/pathly/
-    └── templates/pathly plan/
+│   └── tower-*/              (one folder per sub-skill, all prefixed)
+└── plugins/tower/
+    └── templates/tower plan/
         └── *.template.md
 ```
 
-Source: `src/pathly_data/adapters/claude/_meta/*.yaml` + `src/pathly_data/core/` content
-Plugin manifest: `src/pathly_data/adapters/claude/.claude-plugin/plugin.json`
+Source: `src/sky_tower_data/adapters/claude/_meta/*.yaml` + `src/sky_tower_data/core/` content
+Plugin manifest: `src/sky_tower_data/adapters/claude/.claude-plugin/plugin.json`
 
 ### Codex
 
 ```text
 ~/.codex/
 ├── agents/                    ← stitched optional named role contracts (.toml)
-└── plugins/pathly/            ← local plugin bundle, templates, flows, skill copies
+└── plugins/tower/            ← local plugin bundle, templates, flows, skill copies
 
 ~/.agents/
 └── skills/                    ← stitched Codex skills (natural language, not slash commands)
 ```
 
-Source: `src/pathly_data/adapters/codex/_meta/*.yaml` + `src/pathly_data/core/` content
-Plugin manifest: `src/pathly_data/adapters/codex/.codex-plugin/plugin.json`
+Source: `src/sky_tower_data/adapters/codex/_meta/*.yaml` + `src/sky_tower_data/core/` content
+Plugin manifest: `src/sky_tower_data/adapters/codex/.codex-plugin/plugin.json`
 Public marketplace metadata: `.agents/plugins/marketplace.json`
 
 ### Copilot
@@ -116,85 +116,85 @@ VS Code agents folder/
 └── stitched agent + skill files (Copilot-compatible format)
 ```
 
-Source: `src/pathly_data/adapters/copilot/_meta/*.yaml` + `src/pathly_data/core/` content
+Source: `src/sky_tower_data/adapters/copilot/_meta/*.yaml` + `src/sky_tower_data/core/` content
 
 ## Host-Specific Invocation
 
 ### Claude Code
 
-All Pathly commands go through the `/pathly` dispatcher. Sub-skills are installed
-with a `pathly-` prefix so they never collide with other tools' slash commands.
+All Sky Tower commands go through the `/tower` dispatcher. Sub-skills are installed
+with a `tower-` prefix so they never collide with other tools' slash commands.
 
 ```text
 Command                   Purpose
 ──────────────────────────────────────────────────────────────────────
-/pathly start             welcome screen + journey map
-/pathly go                director routes intent (describe what you want)
-/pathly build             implement next conversation (auto-detects feature)
-/pathly storm             brainstorm with architect
-/pathly plan              create/update feature plan (auto-detects feature)
-/pathly goalize           create a goal + task-DAG from chat (interactive)
-/pathly review            code review
-/pathly test              run acceptance tests (auto-detects feature)
-/pathly debug             investigate a bug
-/pathly explore           explore codebase (explorer + scout-flow)
-/pathly po                clarify requirements with PO
-/pathly meet              consult a role mid-flow
-/pathly verify*           check for stale feedback
-/pathly pause             pause session
-/pathly end               retro + archive
-/pathly retro             write retrospective (auto-detects feature)
-/pathly team              run full team pipeline (auto-detects feature)
-/pathly scout-path        targeted code-path scout (read-only lookup)
-/pathly archive           archive completed feature (auto-detects feature)
-/pathly lessons           promote lessons from retros
-/pathly prd-import        import a PRD file
-/pathly help              state-aware menu
-/pathly fix               resolve open feedback for active feature
-/pathly ff                fast-forward FSM to next state (skips current stage agent)
-/pathly back              roll back FSM one state (with confirmation)
-/pathly status            cross-feature dashboard (all active flows + states)
-/pathly log               event timeline for active or named feature
-/pathly design            generate DESIGN.md visual spec (after plan, before build)
+/tower start             welcome screen + journey map
+/tower go                director routes intent (describe what you want)
+/tower build             implement next conversation (auto-detects feature)
+/tower storm             brainstorm with architect
+/tower plan              create/update feature plan (auto-detects feature)
+/tower goalize           create a goal + task-DAG from chat (interactive)
+/tower review            code review
+/tower test              run acceptance tests (auto-detects feature)
+/tower debug             investigate a bug
+/tower explore           explore codebase (explorer + scout-flow)
+/tower po                clarify requirements with PO
+/tower meet              consult a role mid-flow
+/tower verify*           check for stale feedback
+/tower pause             pause session
+/tower end               retro + archive
+/tower retro             write retrospective (auto-detects feature)
+/tower team              run full team pipeline (auto-detects feature)
+/tower scout-path        targeted code-path scout (read-only lookup)
+/tower archive           archive completed feature (auto-detects feature)
+/tower lessons           promote lessons from retros
+/tower prd-import        import a PRD file
+/tower help              state-aware menu
+/tower fix               resolve open feedback for active feature
+/tower ff                fast-forward FSM to next state (skips current stage agent)
+/tower back              roll back FSM one state (with confirmation)
+/tower status            cross-feature dashboard (all active flows + states)
+/tower log               event timeline for active or named feature
+/tower design            generate DESIGN.md visual spec (after plan, before build)
 ```
 
-*`/pathly verify` dispatches to `verify-state` (different stem from all other `/pathly <x>` → `<x>` pairs).
+*`/tower verify` dispatches to `verify-state` (different stem from all other `/tower <x>` → `<x>` pairs).
 
 ### Codex
 
 ```text
-Use Pathly help
-Use Pathly flow for checkout-flow
-Use Pathly po for checkout-flow
-Use Pathly to debug checkout button does nothing
-Use Pathly to explore how checkout state flows
+Use Sky Tower help
+Use Sky Tower flow for checkout-flow
+Use Sky Tower po for checkout-flow
+Use Sky Tower to debug checkout button does nothing
+Use Sky Tower to explore how checkout state flows
 ```
 
-Current Codex builds do not expose `/pathly` slash commands. Use explicit
+Current Codex builds do not expose `/tower` slash commands. Use explicit
 natural-language invocation. If Codex replies by inspecting the current repo
-instead of using Pathly, the plugin was not selected — retry with `Use Pathly ...`.
-Generated skills prepend a Codex execution contract: a named Pathly role is used
+instead of using Sky Tower, the plugin was not selected — retry with `Use Sky Tower ...`.
+Generated skills prepend a Codex execution contract: a named Sky Tower role is used
 only when exposed as callable; otherwise lifecycle work runs in the current
 agent, and generic delegation is used only when requested and permitted.
 
 ### Copilot
 
 ```text
-@pathly start
-@pathly go
-@pathly build
-@pathly end
-@pathly help
+@tower start
+@tower go
+@tower build
+@tower end
+@tower help
 ```
 
-Invocation syntax varies by VS Code / Copilot version. If `@pathly` is not available in your
-Copilot chat, try referencing the agent by name (e.g. `#pathly`) or check Copilot chat settings
+Invocation syntax varies by VS Code / Copilot version. If `@tower` is not available in your
+Copilot chat, try referencing the agent by name (e.g. `#tower`) or check Copilot chat settings
 after install.
 
-### Pathly Studio
+### Sky Tower
 
 ```text
-pathly-studio
+tower-studio
 ```
 
 Studio is a local UI over the same files and HTTP runtime:
@@ -210,36 +210,36 @@ A floating Engines dock monitors every live CLI engine; a full Terminal hosts th
 tabs — mini and full views share one xterm instance per `tabId` through `xtermRegistry`
 (hiding a view preserves the process; the bin action kills and removes the instance).
 
-## pathly-setup Commands
+## tower-setup Commands
 
 ```bash
-pathly-setup                          # detect hosts; launch interactive menu
-pathly-setup --dry-run                # preview what would be written
-pathly-setup --apply                  # install into all detected hosts
-pathly-setup claude --apply           # install for Claude Code only
-pathly-setup codex --apply            # install for Codex only
-pathly-setup copilot --apply          # install for Copilot / VS Code only
-pathly-setup antigravity --apply      # install for Antigravity (Gemini CLI) only
-pathly-setup --repair                 # overwrite Pathly-owned files
-pathly-setup --force                  # overwrite all files, even non-Pathly-owned
-pathly-setup --uninstall              # remove all Pathly-owned files
+tower-setup                          # detect hosts; launch interactive menu
+tower-setup --dry-run                # preview what would be written
+tower-setup --apply                  # install into all detected hosts
+tower-setup claude --apply           # install for Claude Code only
+tower-setup codex --apply            # install for Codex only
+tower-setup copilot --apply          # install for Copilot / VS Code only
+tower-setup antigravity --apply      # install for Antigravity (Gemini CLI) only
+tower-setup --repair                 # overwrite Sky Tower-owned files
+tower-setup --force                  # overwrite all files, even non-Sky Tower-owned
+tower-setup --uninstall              # remove all Sky Tower-owned files
 ```
 
-Dry-run output shows: detected hosts, Pathly version, planned adapter writes,
+Dry-run output shows: detected hosts, Sky Tower version, planned adapter writes,
 existing files that would be replaced, final start command per host.
 
 ## Stitch: Core + Adapter Metadata
 
-`src/pathly_data/core/skills/` contains skill *logic* in natural language. Each
+`src/sky_tower_data/core/skills/` contains skill *logic* in natural language. Each
 adapter renders role directions for its host. Codex prepends
 `adapters/codex/SKILL_EXECUTION.md`; Claude may add tool-specific spawn calls:
 
 ```
-# src/pathly_data/core/skills/team.md
+# src/sky_tower_data/core/skills/team.md
 Delegate implementation to the builder agent.
 Then delegate review to the reviewer agent.
 
-# src/pathly_data/adapters/claude/_meta/go_skill.yaml  (adds Agent() spawn calls for Claude Code)
+# src/sky_tower_data/adapters/claude/_meta/go_skill.yaml  (adds Agent() spawn calls for Claude Code)
 Spawn Agent(subagent_type="builder") for implementation.
 Spawn Agent(subagent_type="reviewer") for review.
 ```

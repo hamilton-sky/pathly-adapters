@@ -23,11 +23,11 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms_tasks import complete_task
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms_tasks import complete_task
+from sky_tower_orchestrator.proof import tree
 
 # --- the base the diff starts from ----------------------------------------------------
 

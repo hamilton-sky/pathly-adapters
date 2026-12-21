@@ -1,7 +1,7 @@
 """chief-agent 08: the chief gate refuses every call a chief token's tier does not allow.
 
 ``chief_gate`` is a ``before_request`` hook registered right after ``_log_request``. It acts only
-on a request that carries ``X-Pathly-Run-Token`` whose token row has role ``chief``; a builder
+on a request that carries ``X-Tower-Run-Token`` whose token row has role ``chief``; a builder
 token and no token at all are untouched (an unknown or revoked token never reaches it:
 ``run_token_guard`` answers 401 first, see ``test_unknown_run_token.py``; a revoked chief token is
 left to this gate). For a chief it answers 401 when the session is closed (a revoked chief token must never fall back to anonymous, because anonymous
@@ -44,8 +44,8 @@ from chief_gate_support import (
 
 
 def _escalation(to_agent: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     return post_message(
         get_db(),
@@ -86,7 +86,7 @@ def test_the_route_still_gets_the_body_the_gate_read(client, project):
     )
 
     assert resp.status_code == 200, resp.get_data(as_text=True)
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -239,7 +239,7 @@ UNLISTED = [
 def test_unlisted_routes_are_refused_to_every_tier(
     client, project, tier, verb, path, body
 ):
-    from pathly_orchestrator.supervisor.chief_tiers import actions_for
+    from sky_tower_orchestrator.supervisor.chief_tiers import actions_for
 
     chief = _chief(tier, project)
 
@@ -293,7 +293,7 @@ def test_the_chiefs_own_project_passes_however_it_is_spelled(
     backslashes is another folder than the chief's own and is refused (round 7).
     """
     monkeypatch.setattr(
-        "pathly_orchestrator.scope_names.host_is_windows",
+        "sky_tower_orchestrator.scope_names.host_is_windows",
         lambda: windows,
         raising=False,
     )
@@ -386,8 +386,8 @@ def test_a_chief_can_post_a_decision_on_the_project_board(client, project):
 
 
 def test_a_saved_write_list_without_chief_keeps_the_existing_refusal(client, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_write_permissions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_write_permissions
 
     root = str(project)
     set_write_permissions(get_db(), root, {"project": ["human"]})
@@ -406,10 +406,10 @@ def test_a_saved_write_list_without_chief_keeps_the_existing_refusal(client, pro
 
 
 def test_chief_is_a_default_project_writer():
-    from pathly_orchestrator.db.queries.app_settings import (
+    from sky_tower_orchestrator.db.queries.app_settings import (
         _DEFAULT_WRITE_PERMISSIONS,
     )
-    from pathly_orchestrator.http_server.blueprints.comms._helpers import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._helpers import (
         _GLOBAL_WRITERS,
         _PROJECT_WRITERS,
     )
@@ -458,7 +458,7 @@ def test_an_operator_acknowledges_an_ordinary_row_and_a_human_escalation_needs_a
 ):
     chief = _chief("operator", project)
     # the row is the project's: the feature has a folder there
-    (project / "pathly" / "features" / "demo").mkdir(parents=True)
+    (project / "tower" / "features" / "demo").mkdir(parents=True)
 
     ok = client.post(
         "/comms/acknowledge",
@@ -486,8 +486,8 @@ def test_an_operator_acknowledges_an_ordinary_row_and_a_human_escalation_needs_a
 
 
 def test_a_revoked_chief_token_gets_401(client, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import revoke_run_tokens
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import revoke_run_tokens
 
     chief = _chief("operator", project)
     assert client.get("/comms?feature=demo", headers=chief.headers).status_code == 200
@@ -504,7 +504,7 @@ def test_a_revoked_chief_token_gets_401(client, project):
 
 
 def test_a_live_chief_token_of_a_closed_session_gets_401(client, project):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     chief = _chief("operator", project)
     conn = get_db()
@@ -520,8 +520,8 @@ def test_a_live_chief_token_of_a_closed_session_gets_401(client, project):
 
 
 def test_a_chief_token_without_a_session_gets_401(client, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     token = mint_run_token(
         get_db(),
@@ -533,14 +533,14 @@ def test_a_chief_token_without_a_session_gets_401(client, project):
         str(project),
     )
 
-    resp = client.get("/comms?feature=demo", headers={"X-Pathly-Run-Token": token})
+    resp = client.get("/comms?feature=demo", headers={"X-Tower-Run-Token": token})
 
     assert resp.status_code == 401
 
 
 def test_closing_the_session_through_the_queries_ends_the_chief(client, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries import chief as sessions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries import chief as sessions
 
     chief = _chief("operator", project)
     assert sessions.close_session(get_db(), chief.run_id, "tab closed")
@@ -568,13 +568,13 @@ def test_an_unknown_path_is_a_404_and_a_wrong_method_a_405(client, project):
 
 
 def test_builder_and_missing_tokens_are_unaffected(client, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     builder = mint_run_token(
         get_db(), "run-b", "builder", "demo", str(project), "feature", "demo"
     )
-    callers = [{}, {"X-Pathly-Run-Token": builder}]
+    callers = [{}, {"X-Tower-Run-Token": builder}]
 
     for headers in callers:
         query = client.post("/db/query", json={"sql": "SELECT 1 AS n"}, headers=headers)
@@ -589,7 +589,7 @@ def test_builder_and_missing_tokens_are_unaffected(client, project):
 
 def test_an_unknown_token_is_401_not_anonymous(client):
     resp = client.post(
-        "/db/query", json={"sql": "SELECT 1"}, headers={"X-Pathly-Run-Token": "nope"}
+        "/db/query", json={"sql": "SELECT 1"}, headers={"X-Tower-Run-Token": "nope"}
     )
 
     assert resp.status_code == 401
@@ -597,8 +597,8 @@ def test_an_unknown_token_is_401_not_anonymous(client):
 
 
 def test_a_revoked_builder_token_is_401_not_anonymous(client, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import (
         mint_run_token,
         revoke_run_tokens,
     )
@@ -610,7 +610,7 @@ def test_a_revoked_builder_token_is_401_not_anonymous(client, project):
     revoke_run_tokens(conn, "run-r")
 
     resp = client.post(
-        "/db/query", json={"sql": "SELECT 1"}, headers={"X-Pathly-Run-Token": token}
+        "/db/query", json={"sql": "SELECT 1"}, headers={"X-Tower-Run-Token": token}
     )
 
     assert resp.status_code == 401
@@ -629,7 +629,7 @@ def _routed(app) -> set[tuple[str, str]]:
 
 
 def test_every_listed_rule_exists(app):
-    from pathly_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
+    from sky_tower_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
 
     missing = set(ROUTE_ACTIONS) - _routed(app) - PLANNED
 
@@ -638,14 +638,14 @@ def test_every_listed_rule_exists(app):
 
 
 def test_every_listed_action_is_a_tier_action():
-    from pathly_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
-    from pathly_orchestrator.supervisor.chief_tiers import ACTIONS
+    from sky_tower_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
+    from sky_tower_orchestrator.supervisor.chief_tiers import ACTIONS
 
     assert set(ROUTE_ACTIONS.values()) <= set(ACTIONS)
 
 
 def test_reads_are_every_get_except_the_secret_bearing_ones():
-    from pathly_orchestrator.http_server.chief_routes import action_for
+    from sky_tower_orchestrator.http_server.chief_routes import action_for
 
     def classify(rule, method="GET"):
         return action_for(rule, method, {}, {}, lambda message_id: False)
@@ -664,7 +664,7 @@ def test_reads_are_every_get_except_the_secret_bearing_ones():
 def test_every_unlisted_non_get_route_is_refused_to_an_operator(
     app, client, project, monkeypatch
 ):
-    from pathly_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
+    from sky_tower_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
 
     exits: list[int] = []
     # /shutdown ends the process on a timer; a refused call never reaches it.

@@ -5,7 +5,7 @@ import { composeSkillPrompt, type ComposedSegment } from '../../../../services/s
 const EVAL_SKILL_REL = 'planning/evaluate'
 
 // The REAL prompt the server assembles for a board evaluation: the evaluator skill COMPOSED
-// with its Pathly fragments (comms-post + completion-report), then the user's lens
+// with its Sky Tower fragments (comms-post + completion-report), then the user's lens
 // (## System instructions) and extra (## Task), then a note that the live board context is
 // appended at spawn and so can't be shown verbatim.
 //

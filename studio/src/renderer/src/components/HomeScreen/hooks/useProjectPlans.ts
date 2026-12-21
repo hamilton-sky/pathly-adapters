@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../../store'
-import { listDirs } from '../../../services/pathlyApi'
+import { listDirs } from '../../../services/towerApi'
 import { fetchDbFeatureMap } from '../../../store/commsApi'
 import type { PlanRow, ProjectPlans } from '../types'
 
 const ROOTS: Array<{ subdir: string; flowType: 'team' | 'debug' | 'explore' }> = [
-  { subdir: 'pathly/features',     flowType: 'team'    },
-  { subdir: 'pathly/debugs',       flowType: 'debug'   },
-  { subdir: 'pathly/explorations', flowType: 'explore' },
+  { subdir: 'tower/features',     flowType: 'team'    },
+  { subdir: 'tower/debugs',       flowType: 'debug'   },
+  { subdir: 'tower/explorations', flowType: 'explore' },
 ]
 
 async function scanRoot(

@@ -7,13 +7,13 @@ event seq), the superseding BILLING_UPDATE folded in (never summed), event-less
 editor/chat rows left untouched, and the whole thing idempotent.
 """
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.fsm_events import append_event
-from pathly_orchestrator.db.queries.invocations import write_agent_invocation
-from pathly_orchestrator.db.queries.invocation_projection import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.fsm_events import append_event
+from sky_tower_orchestrator.db.queries.invocations import write_agent_invocation
+from sky_tower_orchestrator.db.queries.invocation_projection import (
     backfill_invocations_from_events,
 )
-from pathly_orchestrator.db.queries.trends import get_daily_trends_all
+from sky_tower_orchestrator.db.queries.trends import get_daily_trends_all
 
 PR = "C:/proj"
 

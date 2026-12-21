@@ -2,7 +2,7 @@
 
 ``POST /chief/human-messages`` (``blueprints/chief/human.py``) stores a prompt for an open
 chief session, only for a caller that holds the session's hook secret and names the session's
-own claude session id; ``pathly_hooks.chief_prompt`` is the UserPromptSubmit hook the chief's
+own claude session id; ``sky_tower_hooks.chief_prompt`` is the UserPromptSubmit hook the chief's
 claude settings run: it posts the hook's JSON, prints the cite line for a ``human`` message and
 always exits 0. ``chief_human_support.py`` opens the sessions; ``test_chief_prompt_hook.py``
 holds the hook's edge cases and the real-process check.
@@ -36,9 +36,9 @@ from chief_human_support import (
     stdin_of,
 )
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief as chief_queries
-from pathly_orchestrator.supervisor.chief_session import close_chief
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief as chief_queries
+from sky_tower_orchestrator.supervisor.chief_session import close_chief
 
 ROUTE = "/chief/human-messages"
 
@@ -206,7 +206,7 @@ def test_a_chief_token_on_the_route_is_403_at_every_tier(
     resp = client.post(
         ROUTE,
         json=body_of(opened),
-        headers={"X-Pathly-Run-Token": opened.run_token},
+        headers={"X-Tower-Run-Token": opened.run_token},
     )
 
     assert resp.status_code == 403
@@ -216,7 +216,7 @@ def test_a_chief_token_on_the_route_is_403_at_every_tier(
     assert rows_of(opened.run_id) == []
 
 
-# ── pathly_hooks.chief_prompt ────────────────────────────────────────────────────
+# ── sky_tower_hooks.chief_prompt ────────────────────────────────────────────────────
 
 
 def test_hook_posts_prompt_and_session_id_and_prints_the_id(
@@ -228,7 +228,7 @@ def test_hook_posts_prompt_and_session_id_and_prints_the_id(
 
     assert code == 0
     assert capsys.readouterr().out == (
-        "Pathly recorded this as human message 7; "
+        "Sky Tower recorded this as human message 7; "
         "cite it with cite=7 when you relay an answer.\n"
     )
     ((method, path, payload, kwargs),) = server.calls

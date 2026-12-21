@@ -21,7 +21,7 @@ import pytest
 @pytest.fixture()
 def client(tmp_path):
     """Flask test client. DB is isolated per-test by conftest._isolate_db."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -29,8 +29,8 @@ def client(tmp_path):
 
 
 def _seed_feature(conn, pr: str, feat: str, flow: str, summary: str | None):
-    from pathly_orchestrator.db.queries.fsm_events import append_event
-    from pathly_orchestrator.db.queries.fsm_state import write_state
+    from sky_tower_orchestrator.db.queries.fsm_events import append_event
+    from sky_tower_orchestrator.db.queries.fsm_state import write_state
 
     write_state(conn, pr, feat, {"current_state": "BUILDING", "flow": flow})
     if summary is not None:
@@ -51,7 +51,7 @@ def _seed_feature(conn, pr: str, feat: str, flow: str, summary: str | None):
 
 def test_db_features_rows_carry_flow_and_last_summary(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -68,7 +68,7 @@ def test_last_summary_keyed_per_feature_goal_run_slug(client):
     """A goal-run feature (keyed by its run slug) resolves its OWN AGENT_DONE,
     never the board scope's — the (pr, feat) key must match the row's own key."""
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -85,7 +85,7 @@ def test_last_summary_keyed_per_feature_goal_run_slug(client):
 
 def test_feature_without_agent_done_has_empty_last_summary(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -98,11 +98,11 @@ def test_feature_without_agent_done_has_empty_last_summary(client):
 
 
 def test_filesystem_fallback_covers_feature_centric_layout(client):
-    """A never-run feature under pathly/features/<name>/ (STATE.json on disk, no DB
+    """A never-run feature under tower/features/<name>/ (STATE.json on disk, no DB
     row) must still list — this is what lets Studio drop its own disk scan."""
     c, tmp_path = client
 
-    feat_dir = tmp_path / "proj" / "pathly" / "features" / "never-ran"
+    feat_dir = tmp_path / "proj" / "tower" / "features" / "never-ran"
     feat_dir.mkdir(parents=True)
     (feat_dir / "STATE.json").write_text(
         json.dumps({"current": "PLANNING", "flow": "team", "updated_at": "2026-07-22"}),
@@ -122,7 +122,7 @@ def test_split_feature_detail_routes_still_serve(client):
     """The four routes extracted to db_api_feature_detail.py answer on the same URLs
     with the same shapes."""
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     pr = str(tmp_path).replace("\\", "/")
@@ -147,7 +147,7 @@ def test_mark_done_endpoint_sets_state_done(client):
     c, tmp_path = client
 
     pr = str(tmp_path).replace("\\", "/")
-    feat_dir = tmp_path / "pathly" / "features" / "feat-md"
+    feat_dir = tmp_path / "tower" / "features" / "feat-md"
     feat_dir.mkdir(parents=True)
     (feat_dir / "STATE.json").write_text(
         json.dumps({"current": "STORMING", "flow": "team"}), encoding="utf-8"

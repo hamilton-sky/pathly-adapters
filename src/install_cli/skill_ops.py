@@ -1,4 +1,4 @@
-"""``pathly-setup <host> --list`` and ``--remove <skill>``: CLI parity with the Studio picker.
+"""``tower-setup <host> --list`` and ``--remove <skill>``: CLI parity with the Studio picker.
 
 The picker's model is declarative — the desired set is {defaults ∪ requested} and a
 ``--repair`` apply makes the host match it, pruning the rest. ``--remove`` is the same
@@ -51,7 +51,8 @@ def unknown_everywhere(hosts: list[str], names: set[str]) -> list[str]:
 
 def _state(info: SkillInfo, *, on_disk: bool, tracked: str) -> str:
     """``tracked`` is "owned" (in the manifest), "adoptable" (untracked but provably
-    Pathly's — the next apply/remove/uninstall adopts it) or "foreign" (not adopted)."""
+    Sky Tower's — the next apply/remove/uninstall adopts it) or "foreign" (not adopted).
+    """
     if info.default:
         return "default" if on_disk else "default (not installed)"
     if not on_disk:
@@ -103,15 +104,15 @@ def run_list(host: str) -> bool:
     for key, dirname, state, requires in rows:
         print(f"  {key:<{w_key}}  {dirname:<{w_dir}}  {state:<{w_state}}  {requires}")
     print(
-        f"\n  add:    pathly-setup {host} --export <skill>"
+        f"\n  add:    tower-setup {host} --export <skill>"
         "   (also installs what it requires; with --apply --repair the set is exact:"
         " anything not named is pruned)"
-        f"\n  remove: pathly-setup {host} --remove <skill>"
+        f"\n  remove: tower-setup {host} --remove <skill>"
         "   (refused while an installed skill requires it)"
     )
     if adoptable:
         print(
-            f"\n  {len(adoptable)} untracked Pathly skill(s) will be adopted into the manifest "
+            f"\n  {len(adoptable)} untracked Sky Tower skill(s) will be adopted into the manifest "
             "by the next --apply / --remove / --uninstall."
         )
     return True
@@ -128,12 +129,12 @@ def run_remove(host: str, names: list[str], *, dry_run: bool = False) -> bool:
     if unknown:
         print(
             f"[{host}] Error: unknown skill(s): {', '.join(unknown)} "
-            f"(see `pathly-setup {host} --list`)",
+            f"(see `tower-setup {host} --list`)",
             file=sys.stderr,
         )
         return False
 
-    # Untracked Pathly skills are adopted first so they can be removed like the rest (a
+    # Untracked Sky Tower skills are adopted first so they can be removed like the rest (a
     # dry run only reports them — the manifest is not touched).
     adopted = adopt_untracked(host, dest, catalog, dry_run=dry_run)
     owned = owned_names(dest) | set(adopted)
@@ -156,9 +157,9 @@ def run_remove(host: str, names: list[str], *, dry_run: bool = False) -> bool:
             problems.append(
                 (
                     key,
-                    "it is on disk but is not Pathly's (not tracked in the manifest and "
-                    "not recognisably Pathly-generated — see the warning above), "
-                    "so Pathly will not delete it",
+                    "it is on disk but is not Sky Tower's (not tracked in the manifest and "
+                    "not recognisably Sky Tower-generated — see the warning above), "
+                    "so Sky Tower will not delete it",
                 )
             )
         else:

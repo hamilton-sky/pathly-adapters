@@ -18,14 +18,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -62,7 +62,7 @@ def _post_task(
 
 def _make_task_pending(message_id: str) -> None:
     """Set task_status=pending directly in the DB (bypasses HTTP)."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     conn.execute(
@@ -152,7 +152,7 @@ def test_fail_task_with_dependents_returns_blocked_list(client):
 
 def test_fail_task_dependents_show_as_blocked_in_get(client):
     """After failing a task, GET /comms/tasks?status=pending should not include blocked dependents."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     dep_id = _post_task(client, "parent task", scope="fail2", feature="fail2")
     child_id = _post_task(

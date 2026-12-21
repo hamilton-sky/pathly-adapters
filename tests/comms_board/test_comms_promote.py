@@ -17,7 +17,7 @@ import pytest
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -50,7 +50,7 @@ def _post(
 
 
 def _row(message_id: str) -> dict:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -130,14 +130,14 @@ def test_target_scope_normalizes_a_windows_project_root():
     Unit-level on purpose: driving this through HTTP would fire the board-disk
     mirror, which creates the (fictional) root on disk.
     """
-    from pathly_orchestrator.http_server.blueprints.comms.promote import (
+    from sky_tower_orchestrator.http_server.blueprints.comms.promote import (
         _resolve_target_scope,
     )
 
     scope = _resolve_target_scope(
-        {"project_root": "C:\\Users\\dev\\pathly-adapters\\"}, "project"
+        {"project_root": "C:\\Users\\dev\\sky-tower\\"}, "project"
     )
-    assert scope == "C:/Users/dev/pathly-adapters"
+    assert scope == "C:/Users/dev/sky-tower"
     assert _resolve_target_scope({}, "global") == "global"
     assert _resolve_target_scope({"to_scope": " custom "}, "project") == "custom"
 
@@ -167,7 +167,7 @@ def test_promote_is_idempotent(client):
     assert second["message_id"] == first["message_id"]
     assert second["already_promoted"] is True
 
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     count = (
         get_db()
@@ -261,7 +261,7 @@ def test_promote_allows_retro(client):
     It is NOT in _GLOBAL_WRITERS; gating promotion on that set would lock the one
     headless consolidation stage out of the boards it exists to feed.
     """
-    from pathly_orchestrator.http_server.blueprints.comms._helpers import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._helpers import (
         _GLOBAL_WRITERS,
     )
 
@@ -299,7 +299,7 @@ def test_promoted_row_is_embedded_and_searchable(client, monkeypatch):
     is that the embed hook FIRED for the new row id; the keyword arm of
     /comms/search then confirms the row is actually addressable on the target tier.
     """
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     calls: list[tuple[str, str]] = []
     monkeypatch.setattr(
@@ -332,7 +332,7 @@ def test_promoted_row_is_embedded_and_searchable(client, monkeypatch):
 
 def test_promote_idempotent_hit_does_not_re_embed(client, monkeypatch):
     """The second promotion returns the stored row — re-embedding it is waste."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     calls: list[str] = []
     monkeypatch.setattr(

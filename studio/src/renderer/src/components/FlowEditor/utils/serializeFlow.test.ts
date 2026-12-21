@@ -38,7 +38,7 @@ describe('serializeFlow', () => {
     const flow: FlowYaml = { ...base, adapter_map: { PO_DISCUSSING: 'codex', ARCHITECTING: 'claude' } }
     const parsed = jsYaml.load(serializeFlow(flow)) as FlowYaml
     const adapterMap = parsed.adapter_map as Record<string, string>
-    // Mirrors the FSM validator's hard requirement (src/pathly_orchestrator/fsm/state.py).
+    // Mirrors the FSM validator's hard requirement (src/sky_tower_orchestrator/fsm/state.py).
     expect(adapterMap).toBeDefined()
     expect('default' in adapterMap).toBe(true)
     expect(adapterMap.default).toBe('claude')

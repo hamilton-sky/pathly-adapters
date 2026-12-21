@@ -7,21 +7,21 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.fsm import run_gates, _verify_passed
-from pathly_orchestrator.fsm_ops import complete_stage
+from sky_tower_orchestrator.fsm import run_gates, _verify_passed
+from sky_tower_orchestrator.fsm_ops import complete_stage
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
 def _storage(tmp_path: Path, topic: str = "test-feature") -> Path:
-    p = tmp_path / "pathly" / "plans" / topic
+    p = tmp_path / "tower" / "plans" / topic
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 def _read_events_from_db(storage: Path, topic: str = "test-feature") -> list[dict]:
-    """Read events from SQLite (events now stored in pathly.db, not EVENTS.jsonl)."""
-    from pathly_orchestrator import db as _db
+    """Read events from SQLite (events now stored in tower.db, not EVENTS.jsonl)."""
+    from sky_tower_orchestrator import db as _db
 
     conn = _db.get_db()
     project_root = str(storage.parent.parent.parent)
@@ -32,7 +32,7 @@ def _make_flow(gates: dict) -> dict:
     return {
         "version": 1,
         "flow": "test",
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "states": ["A", "B", "C", "DONE"],
         "transitions": {"A": ["B"], "B": ["C"], "C": ["DONE"], "DONE": []},
         "agent_map": {
@@ -151,7 +151,7 @@ def _make_team_like_flow() -> dict:
     return {
         "version": 1,
         "flow": "test",
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "states": ["BUILDING", "REVIEWING", "DONE"],
         "transitions": {"BUILDING": ["REVIEWING"], "REVIEWING": ["DONE"], "DONE": []},
         "agent_map": {
@@ -182,7 +182,7 @@ def _make_team_like_flow() -> dict:
 
 def test_complete_stage_gate_blocks(tmp_path, monkeypatch):
     """State must not advance when gate fails."""
-    import pathly_orchestrator.fsm_ops as fsm_ops
+    import sky_tower_orchestrator.fsm_ops as fsm_ops
 
     flow = _make_team_like_flow()
     monkeypatch.setattr(fsm_ops, "_load_flow", lambda _name, _root=None: flow)
@@ -217,7 +217,7 @@ def test_complete_stage_gate_blocks(tmp_path, monkeypatch):
 
 def test_complete_stage_gate_then_advance(tmp_path, monkeypatch):
     """After feedback resolved and gate passes, state must advance."""
-    import pathly_orchestrator.fsm_ops as fsm_ops
+    import sky_tower_orchestrator.fsm_ops as fsm_ops
 
     flow = _make_team_like_flow()
     monkeypatch.setattr(fsm_ops, "_load_flow", lambda _name, _root=None: flow)
@@ -268,7 +268,7 @@ def _make_flow_with_scope_gate(gates: dict | None = None) -> dict:
 
 def test_scope_gate_pass(tmp_path, monkeypatch):
     """Diff only touches declared files — gate passes, no feedback file written."""
-    import pathly_orchestrator.fsm as fsm_mod
+    import sky_tower_orchestrator.fsm as fsm_mod
 
     storage = _storage(tmp_path)
     (storage / "SCOPE.md").write_text(
@@ -306,7 +306,7 @@ def test_scope_gate_pass(tmp_path, monkeypatch):
 
 def test_scope_gate_fail_undeclared_path(tmp_path, monkeypatch):
     """Diff includes a path not in declared scope — gate fails, SCOPE_VIOLATION.md written."""
-    import pathly_orchestrator.fsm as fsm_mod
+    import sky_tower_orchestrator.fsm as fsm_mod
 
     storage = _storage(tmp_path)
     (storage / "SCOPE.md").write_text("Files:\n- `src/foo.py`\n", encoding="utf-8")
@@ -354,7 +354,7 @@ def test_scope_gate_fail_undeclared_path(tmp_path, monkeypatch):
 
 def test_scope_gate_no_declared_scope(tmp_path, monkeypatch):
     """Scope file exists but contains no file list — GATE_SKIPPED emitted, gate passes."""
-    import pathly_orchestrator.fsm as fsm_mod
+    import sky_tower_orchestrator.fsm as fsm_mod
 
     storage = _storage(tmp_path)
     (storage / "SCOPE.md").write_text(
@@ -467,7 +467,7 @@ def _write_build_baseline(storage: Path) -> None:
 
 def _fake_diff(monkeypatch, changed: list[str]) -> None:
     """``git diff`` reports ``changed``; ``git status`` reports nothing untracked."""
-    import pathly_orchestrator.fsm as fsm_mod
+    import sky_tower_orchestrator.fsm as fsm_mod
 
     def fake_run(args, **kwargs):
         if "diff" in args:
@@ -490,8 +490,8 @@ def test_scope_gate_plan_files_edited_by_the_builder_fail(tmp_path, monkeypatch)
         monkeypatch,
         [
             "src/app.py",
-            "pathly/plans/test-feature/CONVERSATION_PROMPTS.md",
-            "pathly/plans/test-feature/PROGRESS.md",
+            "tower/plans/test-feature/CONVERSATION_PROMPTS.md",
+            "tower/plans/test-feature/PROGRESS.md",
         ],
     )
 
@@ -502,8 +502,8 @@ def test_scope_gate_plan_files_edited_by_the_builder_fail(tmp_path, monkeypatch)
         "feedback_file": "SCOPE_VIOLATION.md",
     }
     text = (storage / "feedback" / "SCOPE_VIOLATION.md").read_text(encoding="utf-8")
-    assert "pathly/plans/test-feature/CONVERSATION_PROMPTS.md" in text
-    assert "pathly/plans/test-feature/PROGRESS.md" in text
+    assert "tower/plans/test-feature/CONVERSATION_PROMPTS.md" in text
+    assert "tower/plans/test-feature/PROGRESS.md" in text
     assert "src/app.py" not in text
 
 
@@ -516,8 +516,8 @@ def test_scope_gate_plan_files_feedback_and_verify_pass(tmp_path, monkeypatch):
         monkeypatch,
         [
             "src/app.py",
-            "pathly/plans/test-feature/feedback/IMPL_QUESTIONS.md",
-            "pathly/plans/test-feature/VERIFY.md",
+            "tower/plans/test-feature/feedback/IMPL_QUESTIONS.md",
+            "tower/plans/test-feature/VERIFY.md",
         ],
     )
 
@@ -537,7 +537,7 @@ def test_scope_gate_plan_files_do_not_mask_undeclared_codebase(tmp_path, monkeyp
         [
             "src/app.py",
             "src/out_of_scope.py",
-            "pathly/plans/test-feature/VERIFY.md",
+            "tower/plans/test-feature/VERIFY.md",
         ],
     )
 
@@ -547,7 +547,7 @@ def test_scope_gate_plan_files_do_not_mask_undeclared_codebase(tmp_path, monkeyp
     assert result["gate_failed"] == "scope_gate"
     text = (storage / "feedback" / "SCOPE_VIOLATION.md").read_text(encoding="utf-8")
     assert "src/out_of_scope.py" in text
-    assert "pathly/plans/test-feature/VERIFY.md" not in text
+    assert "tower/plans/test-feature/VERIFY.md" not in text
 
 
 # ── on_board_count gate tests ─────────────────────────────────────────────────
@@ -558,7 +558,7 @@ def _flow_with_board_count(op="gt", compare_to=0):
         "states": ["A", "DONE"],
         "initial": "A",
         "agent_map": {"A": "planner"},
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "transition_rules": {
             "A": {
                 "on_board_count": {"op": op, "compare_to": compare_to, "next": "DONE"},
@@ -569,10 +569,10 @@ def _flow_with_board_count(op="gt", compare_to=0):
 
 
 def test_on_board_count_advances_when_seeded(tmp_path, monkeypatch):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     monkeypatch.setattr(
-        "pathly_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
         lambda conn, gid: 3,
     )
     storage = _storage(tmp_path)
@@ -583,10 +583,10 @@ def test_on_board_count_advances_when_seeded(tmp_path, monkeypatch):
 
 
 def test_on_board_count_stays_when_empty(tmp_path, monkeypatch):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     monkeypatch.setattr(
-        "pathly_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
         lambda conn, gid: 0,
     )
     storage = _storage(tmp_path)
@@ -597,7 +597,7 @@ def test_on_board_count_stays_when_empty(tmp_path, monkeypatch):
 
 
 def test_on_board_count_skipped_without_goal_id(tmp_path):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     storage = _storage(tmp_path)
     out = et.evaluate_transition_rules(
@@ -608,10 +608,10 @@ def test_on_board_count_skipped_without_goal_id(tmp_path):
 
 def test_on_board_count_honors_zero_threshold(tmp_path, monkeypatch):
     """compare_to=0 with op=gte must be honored (not treated as falsy)."""
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     monkeypatch.setattr(
-        "pathly_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
         lambda conn, gid: 0,
     )
     storage = _storage(tmp_path)
@@ -622,13 +622,13 @@ def test_on_board_count_honors_zero_threshold(tmp_path, monkeypatch):
 
 
 def test_on_board_count_fails_closed_on_db_error(tmp_path, monkeypatch):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     def _boom(conn, gid):
         raise RuntimeError("db down")
 
     monkeypatch.setattr(
-        "pathly_orchestrator.db.queries.comms_tasks.count_tasks_for_goal", _boom
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_tasks_for_goal", _boom
     )
     storage = _storage(tmp_path)
     out = et.evaluate_transition_rules(
@@ -639,10 +639,12 @@ def test_on_board_count_fails_closed_on_db_error(tmp_path, monkeypatch):
 
 def test_count_tasks_for_goal_counts():
     import sqlite3
-    from pathly_orchestrator.db.migrations import _run_migrations
-    from pathly_orchestrator.db.migrations_incremental import _add_additive_migrations
-    from pathly_orchestrator.db.queries.comms_messages import post_message
-    from pathly_orchestrator.db.queries.comms_tasks import count_tasks_for_goal
+    from sky_tower_orchestrator.db.migrations import _run_migrations
+    from sky_tower_orchestrator.db.migrations_incremental import (
+        _add_additive_migrations,
+    )
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_tasks import count_tasks_for_goal
 
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
@@ -669,7 +671,7 @@ def _flow_with_scope_count(op="gt", compare_to=0, metric="ready"):
         "states": ["REVIEWING", "BUILDING", "TESTING"],
         "initial": "REVIEWING",
         "agent_map": {"REVIEWING": "reviewer"},
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "transition_rules": {
             "REVIEWING": {
                 "on_scope_count": {
@@ -685,10 +687,10 @@ def _flow_with_scope_count(op="gt", compare_to=0, metric="ready"):
 
 
 def test_on_scope_count_advances_when_ready(tmp_path, monkeypatch):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     monkeypatch.setattr(
-        "pathly_orchestrator.db.queries.comms_tasks.count_ready_tasks_for_scope",
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_ready_tasks_for_scope",
         lambda conn, board, scope: 2,
     )
     storage = _storage(tmp_path)
@@ -699,10 +701,10 @@ def test_on_scope_count_advances_when_ready(tmp_path, monkeypatch):
 
 
 def test_on_scope_count_falls_through_when_drained(tmp_path, monkeypatch):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     monkeypatch.setattr(
-        "pathly_orchestrator.db.queries.comms_tasks.count_ready_tasks_for_scope",
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_ready_tasks_for_scope",
         lambda conn, board, scope: 0,
     )
     storage = _storage(tmp_path)
@@ -713,7 +715,7 @@ def test_on_scope_count_falls_through_when_drained(tmp_path, monkeypatch):
 
 
 def test_on_scope_count_skipped_without_feature_scope(tmp_path):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     storage = _storage(tmp_path)
     out = et.evaluate_transition_rules(
@@ -723,13 +725,14 @@ def test_on_scope_count_skipped_without_feature_scope(tmp_path):
 
 
 def test_on_scope_count_fails_closed_on_db_error(tmp_path, monkeypatch):
-    from pathly_orchestrator.fsm import engine_transitions as et
+    from sky_tower_orchestrator.fsm import engine_transitions as et
 
     def _boom(conn, board, scope):
         raise RuntimeError("db down")
 
     monkeypatch.setattr(
-        "pathly_orchestrator.db.queries.comms_tasks.count_ready_tasks_for_scope", _boom
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_ready_tasks_for_scope",
+        _boom,
     )
     storage = _storage(tmp_path)
     out = et.evaluate_transition_rules(
@@ -743,10 +746,12 @@ def test_count_ready_and_incomplete_tasks_for_scope_span_goals():
     goals sharing a (board, scope) — the whole feature's task frontier, not one goal's.
     """
     import sqlite3
-    from pathly_orchestrator.db.migrations import _run_migrations
-    from pathly_orchestrator.db.migrations_incremental import _add_additive_migrations
-    from pathly_orchestrator.db.queries.comms_messages import post_message
-    from pathly_orchestrator.db.queries.comms_tasks import (
+    from sky_tower_orchestrator.db.migrations import _run_migrations
+    from sky_tower_orchestrator.db.migrations_incremental import (
+        _add_additive_migrations,
+    )
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_tasks import (
         count_incomplete_tasks_for_scope,
         count_ready_tasks_for_scope,
     )
@@ -794,16 +799,16 @@ def test_complete_stage_feature_scoped_board_loop(tmp_path, monkeypatch):
     goal would disagree with the frontier the builder actually sees. A Studio-Start /
     interactive team run passes NO goal_id; with a ready task, REVIEWING loops back to
     BUILDING; once every task is done it advances to TESTING."""
-    import pathly_orchestrator.fsm_ops as fsm_ops
-    from pathly_orchestrator import eventlog
-    from pathly_orchestrator.db import get_db
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    import sky_tower_orchestrator.fsm_ops as fsm_ops
+    from sky_tower_orchestrator import eventlog
+    from sky_tower_orchestrator.db import get_db
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     FEATURE = "board-loop-feat"
     flow = {
         "version": 1,
         "flow": "test",
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
         "states": ["BUILDING", "REVIEWING", "TESTING", "DONE"],
         "transitions": {
             "BUILDING": ["REVIEWING"],
@@ -846,7 +851,7 @@ def test_complete_stage_feature_scoped_board_loop(tmp_path, monkeypatch):
         lambda fc, state, sp, goal_id="": f"instructions for {state}",
     )
 
-    storage = tmp_path / "pathly" / "plans" / FEATURE
+    storage = tmp_path / "tower" / "plans" / FEATURE
     storage.mkdir(parents=True)
     # Authoritative DB state (read_state reads the DB first, then the STATE.json mirror).
     eventlog.write_state(str(storage), {"current": "REVIEWING", "feature": FEATURE})

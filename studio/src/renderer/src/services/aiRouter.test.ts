@@ -41,8 +41,8 @@ const onExit = vi.fn((cb: (tabId: string, exitCode?: number, tail?: string) => v
 beforeEach(() => {
   vi.clearAllMocks()
   exitCb = null
-  ;(window as unknown as { pathly: { terminal: unknown } }).pathly = {
-    ...(window as unknown as { pathly: object }).pathly,
+  ;(window as unknown as { tower: { terminal: unknown } }).tower = {
+    ...(window as unknown as { tower: object }).tower,
     terminal: { spawn, onExit },
   }
 })

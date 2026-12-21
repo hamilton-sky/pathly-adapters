@@ -104,7 +104,7 @@ export async function startDiagramRun(forFile: string, prompt: string, cli: Edit
   terminal.openTab(tabId)
   toast(`Diagram started · ${fileName} (${cliLabel(cli)})`, 'info', 'phase_summary')
 
-  const unsubscribe = window.pathly.terminal.onExit(
+  const unsubscribe = window.tower.terminal.onExit(
     (exitedTabId: string, exitCode?: number, tail?: string) => {
       if (exitedTabId !== tabId) return
       unsubscribe()
@@ -134,7 +134,7 @@ export async function startDiagramRun(forFile: string, prompt: string, cli: Edit
 
   try {
     const feature = featureFromPath(forFile)
-    await window.pathly.terminal.spawn(tabId, getSpawnCwd(forFile), undefined, buildCliArgv(cli, prompt, effectiveModel('diagram', cli)), undefined, {
+    await window.tower.terminal.spawn(tabId, getSpawnCwd(forFile), undefined, buildCliArgv(cli, prompt, effectiveModel('diagram', cli)), undefined, {
       telemetry: { scopeTier: feature ? 'feature' : 'project', label: 'ai-diagram', role: 'diagrammer', ...(feature ? { feature } : {}) },
     })
     return 'launched'

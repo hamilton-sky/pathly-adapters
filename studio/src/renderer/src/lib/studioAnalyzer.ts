@@ -14,7 +14,7 @@ type ToolHandler = (params: unknown) => Promise<unknown>
 
 async function safeRead(path: string, maxChars: number): Promise<string> {
   try {
-    const content = await window.pathly.fs.read(path)
+    const content = await window.tower.fs.read(path)
     const text = content ?? ''
     return text.length > maxChars ? text.slice(0, maxChars) : text
   } catch {
@@ -28,7 +28,7 @@ async function getFsmState(): Promise<{ stage: string; feature: string; rigor: s
     return { stage: 'unknown', feature: '', rigor: 'lite' }
   }
 
-  const state = (await window.pathly.fsm.state(activeTopic).catch(() => null)) as FsmState | null
+  const state = (await window.tower.fsm.state(activeTopic).catch(() => null)) as FsmState | null
   return {
     stage: state?.stage ?? state?.current ?? 'unknown',
     feature: state?.feature ?? activeTopic,
@@ -47,7 +47,7 @@ async function getFeaturePlan(): Promise<{
     return { userStories: '', implementationPlan: '', progress: '', success: true }
   }
 
-  const base = `${projectPath}/pathly/features/${activeTopic}`
+  const base = `${projectPath}/tower/features/${activeTopic}`
   const [userStories, implementationPlan, progress] = await Promise.all([
     safeRead(`${base}/USER_STORIES.md`, 2000),
     safeRead(`${base}/IMPLEMENTATION_PLAN.md`, 4000),
@@ -71,14 +71,14 @@ function getStudioSchema(): { openPanels: string[]; activeTab: string } {
 }
 
 async function automationExecuteStep(params: unknown): Promise<unknown> {
-  return window.pathly.automation.executeStep(params as { type: 'click' | 'fill' | 'select' | 'navigate'; label: string; value?: string })
+  return window.tower.automation.executeStep(params as { type: 'click' | 'fill' | 'select' | 'navigate'; label: string; value?: string })
 }
 
 async function listPlans(): Promise<{ plans: Array<{ name: string; fsmStage: string; status: string }>; success: boolean }> {
   const { projectPath } = useProjectStore.getState()
   if (!projectPath) return { plans: [], success: true }
-  const plansDir = `${projectPath}/pathly/features`
-  const folders = await window.pathly.fs.listDirs(plansDir).catch(() => [] as string[])
+  const plansDir = `${projectPath}/tower/features`
+  const folders = await window.tower.fs.listDirs(plansDir).catch(() => [] as string[])
   const plans = await Promise.all(
     folders
       .filter((f) => f !== '.archive')
@@ -106,7 +106,7 @@ async function getEvents(params: unknown): Promise<{ events: string; success: bo
   if (!projectPath) return { events: '', success: true }
   const topic = p?.feature ?? activeTopic
   if (!topic) return { events: '', success: true }
-  const raw = await safeRead(`${projectPath}/pathly/features/${topic}/EVENTS.jsonl`, 50000)
+  const raw = await safeRead(`${projectPath}/tower/features/${topic}/EVENTS.jsonl`, 50000)
   if (!raw) return { events: '', success: true }
   const lines = raw.split('\n').filter(Boolean)
   return { events: lines.slice(-limit).join('\n'), success: true }
@@ -119,7 +119,7 @@ async function getFailures(params: unknown): Promise<{ review: string; test: str
   if (!projectPath) return { review: '', test: '', success: true }
   const topic = p?.feature ?? activeTopic
   if (!topic) return { review: '', test: '', success: true }
-  const base = `${projectPath}/pathly/features/${topic}/feedback`
+  const base = `${projectPath}/tower/features/${topic}/feedback`
   const [review, test] = await Promise.all([
     type === 'test' ? Promise.resolve('') : safeRead(`${base}/REVIEW_FAILURES.md`, 3000),
     type === 'review' ? Promise.resolve('') : safeRead(`${base}/TEST_FAILURES.md`, 3000),
@@ -133,18 +133,18 @@ async function createPlan(params: unknown): Promise<{ path?: string; success: bo
   if (!featureName) return { success: false, error: 'featureName is required' }
   const { projectPath } = useProjectStore.getState()
   if (!projectPath) return { success: false, error: 'No project path' }
-  const plansDir = `${projectPath}/pathly/features`
-  const existing = await window.pathly.fs.listDirs(plansDir).catch(() => [] as string[])
+  const plansDir = `${projectPath}/tower/features`
+  const existing = await window.tower.fs.listDirs(plansDir).catch(() => [] as string[])
   if (existing.includes(featureName)) return { success: false, error: 'Plan already exists' }
   const planDir = `${plansDir}/${featureName}`
   const stateJson = JSON.stringify({ state: 'PLAN', feature: featureName, rigor: 'standard' }, null, 2)
   const desc = p?.description ? `\n${p.description}\n` : '\n'
   const storiesTemplate = `# ${featureName} — User Stories\n${desc}\n## Stories\n\n| ID | Title | Acceptance Criteria |\n|---|---|---|\n| S-01 | | |\n`
   await Promise.all([
-    window.pathly.fs.write(`${planDir}/STATE.json`, stateJson),
-    window.pathly.fs.write(`${planDir}/USER_STORIES.md`, storiesTemplate),
+    window.tower.fs.write(`${planDir}/STATE.json`, stateJson),
+    window.tower.fs.write(`${planDir}/USER_STORIES.md`, storiesTemplate),
   ])
-  return { path: `pathly/features/${featureName}`, success: true }
+  return { path: `tower/features/${featureName}`, success: true }
 }
 
 async function runSkill(params: unknown): Promise<{ success: boolean; runId?: string; error?: string }> {
@@ -155,7 +155,7 @@ async function runSkill(params: unknown): Promise<{ success: boolean; runId?: st
   if (!skill) return { success: false, error: 'skill is required' }
   const { projectPath } = useProjectStore.getState()
   if (!projectPath) return { success: false, error: 'No project path' }
-  return window.pathly.fsm.runSkill(feature, skill, projectPath)
+  return window.tower.fsm.runSkill(feature, skill, projectPath)
 }
 
 // Valid panels: 'chat' | 'terminal' | 'plan' | 'editor' | 'flow' | 'monitor' | 'settings'
@@ -163,8 +163,8 @@ async function navigateTo(params: unknown): Promise<{ success: boolean; error?: 
   const p = params as { panel?: string } | null
   const panel = p?.panel
   if (!panel) return { success: false, error: 'panel is required' }
-  if (typeof window.__pathlyNavigate === 'function') {
-    window.__pathlyNavigate(panel)
+  if (typeof window.__towerNavigate === 'function') {
+    window.__towerNavigate(panel)
     return { success: true }
   }
   return { success: false, error: 'navigate not available' }

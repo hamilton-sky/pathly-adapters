@@ -9,7 +9,7 @@ import pytest
 import yaml
 from importlib.resources import files
 
-from pathly_orchestrator.db.queries.flow_defs import (
+from sky_tower_orchestrator.db.queries.flow_defs import (
     _assemble_from_parts,
     _decompose_flow_dict,
     ensure_adapter_map_default,
@@ -17,7 +17,7 @@ from pathly_orchestrator.db.queries.flow_defs import (
     read_flow_nodes,
     upsert_flow_definition,
 )
-from pathly_orchestrator.fsm.state import validate_flow_dict
+from sky_tower_orchestrator.fsm.state import validate_flow_dict
 
 # ---------------------------------------------------------------------------
 # Fixture dicts for branches not covered by bundled flows (T1.5)
@@ -26,7 +26,7 @@ from pathly_orchestrator.fsm.state import validate_flow_dict
 FIXTURE_DECIDE = {
     "version": 1,
     "flow": "decide-test",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["CHOOSING", "PATH_A", "PATH_B"],
     "transitions": {"CHOOSING": ["PATH_A", "PATH_B"], "PATH_A": [], "PATH_B": []},
     "agent_map": {
@@ -51,7 +51,7 @@ FIXTURE_DECIDE = {
 FIXTURE_ON_CONTENT = {
     "version": 1,
     "flow": "content-test",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["DRAFTING", "REVIEWING", "DONE"],
     "transitions": {
         "DRAFTING": ["REVIEWING", "DRAFTING"],
@@ -79,7 +79,7 @@ FIXTURE_ON_CONTENT = {
 FIXTURE_ON_BOARD_COUNT = {
     "version": 1,
     "flow": "counter-test",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["BUILDING", "REVIEWING", "DONE"],
     "transitions": {
         "BUILDING": ["REVIEWING"],
@@ -176,7 +176,7 @@ BUNDLED_FLOWS = ["team", "debug", "explore", "test", "quick-fix"]
 @pytest.mark.parametrize("flow_name", BUNDLED_FLOWS)
 def test_round_trip(flow_name):
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath(f"core/flows/{flow_name}.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -196,14 +196,14 @@ def test_round_trip(flow_name):
 
 
 def test_upsert_idempotency():
-    from pathly_orchestrator.db.migrations import _run_migrations
+    from sky_tower_orchestrator.db.migrations import _run_migrations
 
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
     _run_migrations(conn)
 
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/flows/team.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -230,7 +230,7 @@ def test_upsert_idempotency():
 FIXTURE_PER_STAGE_ADAPTERS_NO_DEFAULT = {
     "version": 1,
     "flow": "adapter-test",
-    "storage_path": "pathly/{topic}/",
+    "storage_path": "tower/{topic}/",
     "states": ["PO_DISCUSSING", "ARCHITECTING", "PLANNING"],
     "transitions": {
         "PO_DISCUSSING": ["ARCHITECTING"],
@@ -349,7 +349,7 @@ def test_team_and_test_flows_declare_feedback_priority():
     ]
     for flow_name in ("team", "test"):
         text = (
-            files("pathly_data")
+            files("sky_tower_data")
             .joinpath(f"core/flows/{flow_name}.flow.yaml")
             .read_text(encoding="utf-8")
         )

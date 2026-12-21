@@ -26,8 +26,8 @@ from chief_gate_support import (
 
 
 def _seed_board(root: Path | str, text: str) -> None:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     post_message(
         get_db(),

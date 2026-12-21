@@ -10,21 +10,21 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.migrations import _run_migrations
-from pathly_orchestrator.db.queries.comms_messages import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.migrations import _run_migrations
+from sky_tower_orchestrator.db.queries.comms_messages import (
     post_message,
     soft_delete_message,
     update_message_text,
 )
-from pathly_orchestrator.db.queries.comms_tasks import claim_task, complete_task
-from pathly_orchestrator.db.queries.task_proof import (
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task, complete_task
+from sky_tower_orchestrator.db.queries.task_proof import (
     get_task,
     set_floor_allow,
     tasks_claimed_since,
     tasks_completed_since,
 )
-from pathly_orchestrator.supervisor.task_retry import retry_task
+from sky_tower_orchestrator.supervisor.task_retry import retry_task
 
 # Isolation is handled by the _isolate_db autouse fixture in conftest.py.
 NEW_COLUMNS = {"claimed_text", "floor_allow"}

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.run_log import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.run_log import (
     get_run_log,
     update_run_log_stdout,
     write_run_log_spawn,
@@ -85,7 +85,7 @@ def test_full_untruncated_stdout_roundtrips(tmp_path: Path) -> None:
 def test_p0a_schema_and_migration_idempotent(tmp_path: Path) -> None:
     """P0(a) acceptance: run_log table + its index exist, comms_messages.run_id is added
     nullable, and re-running the migration is a clean no-op."""
-    from pathly_orchestrator.db.migrations import _run_migrations
+    from sky_tower_orchestrator.db.migrations import _run_migrations
 
     conn = get_db()  # first migration pass already ran inside get_db()
 

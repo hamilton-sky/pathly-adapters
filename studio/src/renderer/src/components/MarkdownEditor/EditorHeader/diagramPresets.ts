@@ -9,9 +9,9 @@ import type { PromptPreset } from '../../shared/PromptActionConfig/presetTypes'
 import type { DiagramStyle } from '../diagramTypes'
 
 // localStorage keys — parallel to CLI_KEY_SPLIT / PRESET_KEY_SPLIT in editorCli.ts.
-export const CLI_KEY_DIAGRAM = 'pathly.notebook.cli.diagram'
-export const PRESET_KEY_DIAGRAM = 'pathly.notebook.preset.diagram'
-export const STORAGE_KEY_DIAGRAM = 'pathly.notebook.prompt.diagram'
+export const CLI_KEY_DIAGRAM = 'tower.notebook.cli.diagram'
+export const PRESET_KEY_DIAGRAM = 'tower.notebook.preset.diagram'
+export const STORAGE_KEY_DIAGRAM = 'tower.notebook.prompt.diagram'
 
 export interface DiagramPreset extends PromptPreset {
   /** Which renderer this preset targets. */

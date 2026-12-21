@@ -4,7 +4,7 @@ import { navigationDecision, windowOpenDecision } from './navigationPolicy'
 /**
  * Keep an app window (one loaded WITH the preload) on the app. Links in rendered
  * Markdown open in the system browser; nothing can navigate the window, or open a new
- * one, onto a page that would inherit window.pathly. Call on every preload window.
+ * one, onto a page that would inherit window.tower. Call on every preload window.
  */
 export function guardAppWindow(win: BrowserWindow): void {
   const contents = win.webContents

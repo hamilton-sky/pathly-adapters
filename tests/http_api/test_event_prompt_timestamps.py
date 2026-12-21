@@ -1,8 +1,8 @@
 from _paths import REPO_ROOT
 
 _PROMPT_ROOTS = [
-    REPO_ROOT / "src/pathly_data/core/skills",
-    REPO_ROOT / "src/pathly_data/core/agents",
+    REPO_ROOT / "src/sky_tower_data/core/skills",
+    REPO_ROOT / "src/sky_tower_data/core/agents",
 ]
 
 

@@ -3,7 +3,7 @@
 ``open_chief`` writes no ``hook_secret`` file: for a claude chief the server keeps the plaintext
 in memory (``supervisor/chief_secret_claim``) and stores only its sha256. Studio's main process
 (a tokenless caller) claims it once with ``POST /chief/hook-secret``; a second claim closes the
-chief (ticket 13, question 2 = A). The hook reads it from ``PATHLY_CHIEF_HOOK_SECRET`` in claude's
+chief (ticket 13, question 2 = A). The hook reads it from ``SKY_TOWER_CHIEF_HOOK_SECRET`` in claude's
 environment, so the settings deny the chief the tools that would print that environment.
 """
 
@@ -23,23 +23,23 @@ from chief_open_support import (
     project,
 )
 
-from pathly_hooks import chief_prompt
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief as chief_queries
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token
-from pathly_orchestrator.db.secret_scan import contains_secret_hash
-from pathly_orchestrator.http_server import sse
-from pathly_orchestrator.runner.chief_argv import claude_settings
-from pathly_orchestrator.supervisor import chief_secret_claim
+from sky_tower_hooks import chief_prompt
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief as chief_queries
+from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
+from sky_tower_orchestrator.db.secret_scan import contains_secret_hash
+from sky_tower_orchestrator.http_server import sse
+from sky_tower_orchestrator.runner.chief_argv import claude_settings
+from sky_tower_orchestrator.supervisor import chief_secret_claim
 
 ROUTE = "/chief/hook-secret"
-TOKEN_HEADER = "X-Pathly-Run-Token"
-ENV = "PATHLY_CHIEF_HOOK_SECRET"
+TOKEN_HEADER = "X-Tower-Run-Token"
+ENV = "SKY_TOWER_CHIEF_HOOK_SECRET"
 
 
 @pytest.fixture()
 def client(monkeypatch):
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     monkeypatch.setattr(sse, "_broadcast_runner", Host())
     app.config["TESTING"] = True
@@ -124,7 +124,7 @@ def test_claim_in_the_supervisor_returns_the_secret_once(project, chief_root):
 
 @pytest.mark.parametrize("role", ["builder", "chief"])
 def test_a_caller_with_a_run_token_is_403(project, chief_root, client, role):
-    from pathly_orchestrator.fsm_compose import resolve_board_scope
+    from sky_tower_orchestrator.fsm_compose import resolve_board_scope
 
     host = Host()
     run_id = open_with(project, host)["run_id"]
@@ -150,7 +150,7 @@ def test_an_unknown_session_is_404(client, run_id):
 
 
 def test_a_closed_session_is_404(project, chief_root, client):
-    from pathly_orchestrator.supervisor.chief_session import close_chief
+    from sky_tower_orchestrator.supervisor.chief_session import close_chief
 
     run_id = open_with(project, Host())["run_id"]
     close_chief(run_id, "test")

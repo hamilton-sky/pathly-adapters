@@ -1,0 +1,5 @@
+skill: start
+filename: tower-start/SKILL.md
+natural_language: "/tower start, begin tower, welcome, tower start"
+# requires: skills this skill's own text tells the host to invoke (free-text intent is routed via go)
+requires: [go]

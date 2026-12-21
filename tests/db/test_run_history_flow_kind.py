@@ -19,9 +19,9 @@ import sqlite3
 
 import pytest
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.run_history import upsert_run
-from pathly_orchestrator.db.queries.run_history_read import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.run_history import upsert_run
+from sky_tower_orchestrator.db.queries.run_history_read import (
     _classify_kind,
     get_run_detail,
     list_runs,
@@ -54,8 +54,8 @@ def _ins(conn: sqlite3.Connection, sql: str, args: tuple) -> None:
 def test_record_run_history_stamps_flow_name_not_cli_adapter() -> None:
     """GAP 1 (unit): the helper writes state.flow as the parent adapter, at both running and
     finish — even though state.current_adapter is a real CLI ("claude")."""
-    from pathly_orchestrator.supervisor.registry import _record_run_history
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _record_run_history
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     conn = get_db()
     state = RunnerState(

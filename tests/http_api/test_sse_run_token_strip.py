@@ -23,7 +23,7 @@ MARKER = "marker-token-7f3a9c1e5b"
 @pytest.fixture()
 def channels():
     """One queue on each of the three registries, restored afterwards."""
-    from pathly_orchestrator.http_server import sse
+    from sky_tower_orchestrator.http_server import sse
 
     runner_q: _queue.Queue = _queue.Queue(maxsize=10)
     spawn_q: _queue.Queue = _queue.Queue(maxsize=10)
@@ -64,7 +64,7 @@ def _spawn_payload() -> dict:
 
 
 def test_terminal_spawn_token_reaches_only_the_spawn_channel(channels):
-    from pathly_orchestrator.http_server.sse import _broadcast_runner
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner
 
     _broadcast_runner(TOPIC, _spawn_payload())
 
@@ -78,7 +78,7 @@ def test_terminal_spawn_token_reaches_only_the_spawn_channel(channels):
 
 
 def test_stripped_copies_keep_every_other_field(channels):
-    from pathly_orchestrator.http_server.sse import _broadcast_runner
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner
 
     payload = _spawn_payload()
     _broadcast_runner(TOPIC, payload)
@@ -90,7 +90,7 @@ def test_stripped_copies_keep_every_other_field(channels):
 
 
 def test_the_callers_payload_still_has_its_token(channels):
-    from pathly_orchestrator.http_server.sse import _broadcast_runner
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner
 
     payload = _spawn_payload()
     _broadcast_runner(TOPIC, payload)
@@ -100,7 +100,7 @@ def test_the_callers_payload_still_has_its_token(channels):
 
 
 def test_a_none_token_is_stripped_from_the_non_spawn_copies_too(channels):
-    from pathly_orchestrator.http_server.sse import _broadcast_runner
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner
 
     payload = _spawn_payload()
     payload["run_token"] = None
@@ -112,7 +112,7 @@ def test_a_none_token_is_stripped_from_the_non_spawn_copies_too(channels):
 
 
 def test_an_event_without_the_key_is_delivered_unchanged_everywhere(channels):
-    from pathly_orchestrator.http_server.sse import _broadcast_runner
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner
 
     payload = {"type": "TERMINAL_KILL", "tab_id": "tab-1", "run_id": RUN_ID}
     _broadcast_runner(TOPIC, payload)
@@ -123,7 +123,7 @@ def test_an_event_without_the_key_is_delivered_unchanged_everywhere(channels):
 
 
 def test_a_non_spawn_event_is_delivered_unchanged_on_topic_and_run(channels):
-    from pathly_orchestrator.http_server.sse import _broadcast_runner
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner
 
     payload = {"type": "STAGE_RESULT", "run_id": RUN_ID, "stage": "BUILDING"}
     _broadcast_runner(TOPIC, payload)

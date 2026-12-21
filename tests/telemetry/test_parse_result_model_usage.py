@@ -8,7 +8,7 @@ the correct total instead of returning 0.
 
 import json
 
-from pathly_orchestrator.runner.output import parse_result
+from sky_tower_orchestrator.runner.output import parse_result
 
 
 def test_extracts_normalized_model_usage():
@@ -90,7 +90,7 @@ def test_surfaces_cli_error_signal_for_failure_guards():
     can fail the run instead of marking clean-exit-over-failed-work as done (silent-failure
     guard #2). Before the fix these keys were dropped from the return dict, so the guards'
     branches were unreachable."""
-    from pathly_orchestrator.supervisor.scheduler import _outcome_is_failure
+    from sky_tower_orchestrator.supervisor.scheduler import _outcome_is_failure
 
     payload = json.dumps(
         {
@@ -112,7 +112,7 @@ def test_surfaces_cli_error_signal_for_failure_guards():
 def test_clean_success_is_not_flagged_as_failure():
     """A normal success (is_error=false) must NOT trip the failure guard — surfacing the field
     on every result is inert for the success path."""
-    from pathly_orchestrator.supervisor.scheduler import _outcome_is_failure
+    from sky_tower_orchestrator.supervisor.scheduler import _outcome_is_failure
 
     r = parse_result(
         "claude",

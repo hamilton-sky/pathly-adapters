@@ -1,7 +1,7 @@
 # Architecture Risk Assessment
 
 _Exploration: `architecture-risk-assessment` — conducted 2026-05-13_
-_Full trace and conclusions: `pathly/explorations/architecture-risk-assessment/`_
+_Full trace and conclusions: `tower/explorations/architecture-risk-assessment/`_
 
 ---
 
@@ -13,23 +13,23 @@ _Full trace and conclusions: `pathly/explorations/architecture-risk-assessment/`
 
 ### Description
 
-Both hook scripts (`src/pathly_hooks/classify_feedback.py:34-37` and
-`src/pathly_hooks/inject_feedback_ttl.py:54-57`) exit with code **1** when
-`PATHLY_PROJECT_ROOT` is not set. The original design specification
-(`pathly/plans/.archive/orchestrator-hardening/IMPLEMENTATION_PLAN.md:36`)
+Both hook scripts (`src/sky_tower_hooks/classify_feedback.py:34-37` and
+`src/sky_tower_hooks/inject_feedback_ttl.py:54-57`) exit with code **1** when
+`SKY_TOWER_PROJECT_ROOT` is not set. The original design specification
+(`tower/plans/.archive/orchestrator-hardening/IMPLEMENTATION_PLAN.md:36`)
 required a **silent exit 0** (no-op). The README (`line 126`) is ambiguous —
 it says "exits immediately without performing any action" without specifying the
 exit code.
 
 Compounding this: the installer (`src/install_cli/setup_command.py`) never sets
-`PATHLY_PROJECT_ROOT` and provides no guidance on how to set it persistently.
+`SKY_TOWER_PROJECT_ROOT` and provides no guidance on how to set it persistently.
 If the user's shell does not export it, every hook invocation fails silently from
 the user's perspective (the host tool continues, but feedback classification and
 TTL injection never happen).
 
 **Severity: Moderate**
 
-**Status (2026-06):** still open — hook exit-code contract and PATHLY_PROJECT_ROOT guidance not yet resolved.
+**Status (2026-06):** still open — hook exit-code contract and SKY_TOWER_PROJECT_ROOT guidance not yet resolved.
 
 ### Proposed solution
 
@@ -37,21 +37,21 @@ TTL injection never happen).
 
 **Option A — Own exit 1 (failure is intentional):**
 1. Keep hook code as-is (exit 1 on missing env var).
-2. Update README to say explicitly: hooks exit 1 when `PATHLY_PROJECT_ROOT` is not set.
+2. Update README to say explicitly: hooks exit 1 when `SKY_TOWER_PROJECT_ROOT` is not set.
 3. Add a post-install step in `setup_command.py` that emits a shell-profile snippet
-   (`export PATHLY_PROJECT_ROOT=$(pwd)`) and tells the user to add it to `~/.bashrc`
+   (`export SKY_TOWER_PROJECT_ROOT=$(pwd)`) and tells the user to add it to `~/.bashrc`
    or `~/.zshrc`.
-4. Optionally: add a `pathly-check` CLI command that validates the environment and
+4. Optionally: add a `tower-check` CLI command that validates the environment and
    reports whether hooks will fire.
 
 **Option B — Revert to exit 0 (silent no-op, original spec):**
 1. Change `classify_feedback.py:37` and `inject_feedback_ttl.py:57` from `sys.exit(1)`
    to `sys.exit(0)` on the missing-env-var branch.
 2. Update `tests/test_hooks.py:193` assertion from `returncode != 0` to `returncode == 0`.
-3. Write a one-line diagnostic to `~/.pathly/hook.log` on each silent skip, so failures
+3. Write a one-line diagnostic to `~/.sky-tower/hook.log` on each silent skip, so failures
    are observable without being noisy.
 4. Update README to state: hooks are silent no-ops when dependencies are missing;
-   check `~/.pathly/hook.log` to verify they are firing.
+   check `~/.sky-tower/hook.log` to verify they are firing.
 
 ---
 
@@ -102,14 +102,14 @@ has been run. The README Known Limitations section (`line 120`) correctly flags 
 
 ### Description
 
-`pathly-events` and `pathly-state` are registered as public `console_scripts`
-in `pyproject.toml:18-19`. The CLI (`src/pathly_orchestrator/eventlog.py:138`)
+`tower-events` and `tower-state` are registered as public `console_scripts`
+in `pyproject.toml:18-19`. The CLI (`src/sky_tower_orchestrator/eventlog.py:138`)
 reads raw EVENTS.jsonl and hard-codes field names (`type`, `agent`, `tokens_in`,
 etc.). No `schema_version` field exists in any event. If a field is renamed,
 the CLI silently returns wrong or empty output for all existing `.jsonl` files
 on disk — no error, no warning, no recovery path.
 
-`src/pathly_orchestrator/events.py` defines the schema only as comments; nothing
+`src/sky_tower_orchestrator/events.py` defines the schema only as comments; nothing
 prevents a field rename from shipping without a migration step.
 
 **Severity: Moderate (latent — no field renames planned, but no guard exists)**
@@ -127,7 +127,7 @@ prevents a field rename from shipping without a migration step.
 3. **Add a migration note to `events.py` module header**:
    > "CLI consumers depend on field names. Any field rename requires a `schema_version`
    > bump and a migration function here before merging."
-4. **Document `pathly-events` and `pathly-state` as internal tools** in README —
+4. **Document `tower-events` and `tower-state` as internal tools** in README —
    not stable public API. Add a note: "Field names and output format may change
    between minor versions."
 5. **Future (when needed):** add a `migrate_events(feature, from_version, to_version)`

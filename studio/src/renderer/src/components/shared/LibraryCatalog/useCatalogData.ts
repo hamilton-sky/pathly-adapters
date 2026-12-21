@@ -69,11 +69,11 @@ import { apiFetch } from '../../../lib/config'
 
 /**
  * Fetch the full catalog from the FSM server in one round-trip.
- * _pathlyRoot is kept for API compatibility but is no longer used —
- * the server knows where pathly_data lives.
+ * _towerRoot is kept for API compatibility but is no longer used —
+ * the server knows where sky_tower_data lives.
  * refreshKey can be incremented by the caller to trigger a re-fetch.
  */
-export function useCatalogData(_pathlyRoot?: string | null, refreshKey?: number): CatalogGroup[] {
+export function useCatalogData(_towerRoot?: string | null, refreshKey?: number): CatalogGroup[] {
   const projectPath = useStore((st) => st.projectPath)
   const [groups, setGroups] = useState<CatalogGroup[]>([])
 

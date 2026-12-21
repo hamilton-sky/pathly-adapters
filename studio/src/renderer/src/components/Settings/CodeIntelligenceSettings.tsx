@@ -45,7 +45,7 @@ export function CodeIntelligenceSettings(): JSX.Element {
       </div>
 
       <div className={s.subLabel}>Re-index</div>
-      <div className={ss.hint}>How often Pathly refreshes the code graph</div>
+      <div className={ss.hint}>How often Sky Tower refreshes the code graph</div>
       <div className={ss.radioGroup}>
         <RadioCard
           active={reindex === 'off'}

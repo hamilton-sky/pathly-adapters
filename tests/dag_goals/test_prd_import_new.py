@@ -11,16 +11,16 @@ from pathlib import Path
 
 import pytest
 
-import pathly_data
-from pathly_orchestrator import compose
-from pathly_orchestrator.skills.compose import compose_skill
+import sky_tower_data
+from sky_tower_orchestrator import compose
+from sky_tower_orchestrator.skills.compose import compose_skill
 
-pytestmark = pytest.mark.no_pathly_autouse
+pytestmark = pytest.mark.no_tower_autouse
 
 
 def _skill_text() -> str:
     p = (
-        Path(pathly_data.__file__).parent
+        Path(sky_tower_data.__file__).parent
         / "core"
         / "skills"
         / "planning"
@@ -94,7 +94,7 @@ def test_prd_import_dependency_contract_is_message_id_based_at_all_levels():
 
 def test_prd_import_scaffolds_feature_specs_and_materializes_feature_boards():
     body = _skill_text()
-    assert "pathly/features/<feature-slug>/SPEC.md" in body
+    assert "tower/features/<feature-slug>/SPEC.md" in body
     assert "Materialize each feature board/root goal" in body
     assert "matching `planning/project-decompose` behavior" in _one_line(body)
     assert '"executor": "single"' in body

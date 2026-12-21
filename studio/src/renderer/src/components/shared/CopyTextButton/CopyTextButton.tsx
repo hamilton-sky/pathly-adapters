@@ -22,7 +22,7 @@ export function CopyTextButton({ text, label }: Props): JSX.Element {
   async function copy(): Promise<void> {
     const toast = useToastStore.getState().push
     try {
-      await window.pathly.clipboard.write(text)
+      await window.tower.clipboard.write(text)
       setCopied(true)
       toast(`Copied ${label} to clipboard`, 'success', { category: 'db_crud' })
       window.setTimeout(() => setCopied(false), 1500)

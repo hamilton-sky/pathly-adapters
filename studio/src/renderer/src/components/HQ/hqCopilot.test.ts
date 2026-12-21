@@ -40,10 +40,10 @@ describe('fetchHqTurn', () => {
   it('maps the server turn', async () => {
     const manifest = { board: 'board-a', tokens_est: 900, budget: 6000, sections: [], model: 'qwen3-8b', eligible_model: true, unavailable: false }
     mockedFetch.mockResolvedValue(new Response(JSON.stringify({
-      redirect: null, system_prompt: 'SYS', prompt: '<pathly-context>…</pathly-context>\n\nq?', manifest, context_tokens: 16000,
+      redirect: null, system_prompt: 'SYS', prompt: '<tower-context>…</tower-context>\n\nq?', manifest, context_tokens: 16000,
     })))
     const turn = await fetchHqTurn('q?', 'board-a', '/proj', 'qwen3-8b', ['questions', 'goals'])
-    expect(turn).toEqual({ redirect: null, systemPrompt: 'SYS', prompt: '<pathly-context>…</pathly-context>\n\nq?', manifest, contextTokens: 16000, tools: [], actions: [] })
+    expect(turn).toEqual({ redirect: null, systemPrompt: 'SYS', prompt: '<tower-context>…</tower-context>\n\nq?', manifest, contextTokens: 16000, tools: [], actions: [] })
     const [path, init] = mockedFetch.mock.calls[0]
     expect(path).toBe('/hq/prompt')
     expect(JSON.parse(init?.body as string)).toEqual({

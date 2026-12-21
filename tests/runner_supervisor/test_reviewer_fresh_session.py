@@ -10,13 +10,13 @@ from __future__ import annotations
 import time
 from unittest.mock import patch
 
-from pathly_orchestrator.supervisor import _lock, _registry, start_run
-from pathly_orchestrator.supervisor.orchestrator_session import resolve_session
-from pathly_orchestrator.supervisor.state import OpenSession, RunnerState
+from sky_tower_orchestrator.supervisor import _lock, _registry, start_run
+from sky_tower_orchestrator.supervisor.orchestrator_session import resolve_session
+from sky_tower_orchestrator.supervisor.state import OpenSession, RunnerState
 
-_NEXT_ACTION = "pathly_orchestrator.fsm_http_client.next_action"
-_COMPLETE_STAGE = "pathly_orchestrator.fsm_http_client.complete_stage"
-_RUN_STAGE = "pathly_orchestrator.supervisor._run_stage_via_terminal"
+_NEXT_ACTION = "sky_tower_orchestrator.fsm_http_client.next_action"
+_COMPLETE_STAGE = "sky_tower_orchestrator.fsm_http_client.complete_stage"
+_RUN_STAGE = "sky_tower_orchestrator.supervisor._run_stage_via_terminal"
 
 
 def _na(state: str, agent: str, adapter: str = "claude") -> dict:
@@ -126,7 +126,7 @@ def test_consecutive_builder_stages_still_share_a_session(tmp_path):
 
 
 def test_agent_role_of_names_the_same_role_for_every_caller():
-    from pathly_orchestrator.fsm_compose_tables import agent_role_of
+    from sky_tower_orchestrator.fsm_compose_tables import agent_role_of
 
     assert agent_role_of("team/review") == "reviewer"
     assert agent_role_of("quality/reviewer") == "reviewer"

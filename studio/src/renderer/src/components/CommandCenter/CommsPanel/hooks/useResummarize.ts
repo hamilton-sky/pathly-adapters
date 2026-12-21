@@ -6,7 +6,7 @@ import type { AiSelection } from '../../../../services/aiRouter'
 import { runJobWithAbort, isOff, DEFAULT_SUMMARY_SELECTION } from '../../../../services/aiRouter'
 import { buildSummarizePrompt, parseStructuredSummary } from '../../../../services/summaryPrompt'
 import { composeClientSkill } from '../../../../services/skillCompose'
-import { readFile, deleteFile } from '../../../../services/pathlyApi'
+import { readFile, deleteFile } from '../../../../services/towerApi'
 import { useCommsStore } from '../../../../store/commsStore'
 import {
   fetchArtifacts,

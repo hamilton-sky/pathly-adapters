@@ -8,16 +8,16 @@ import { buildBoardTargets } from './boardTargets'
 // matched nothing and silently fell back to the Global board.
 
 describe('boardTargetForFile', () => {
-  it('resolves the feature board for a flat pathly/features/ artifact', () => {
-    expect(boardTargetForFile('C:/proj/pathly/features/my-feature/APPROACH.md')).toEqual({
+  it('resolves the feature board for a flat tower/features/ artifact', () => {
+    expect(boardTargetForFile('C:/proj/tower/features/my-feature/APPROACH.md')).toEqual({
       feature: 'my-feature',
       board: 'feature',
       scope: 'my-feature',
     })
   })
 
-  it('still resolves legacy pathly/plans/ artifacts', () => {
-    expect(boardTargetForFile('C:/proj/pathly/plans/legacy-feat/X.md')).toEqual({
+  it('still resolves legacy tower/plans/ artifacts', () => {
+    expect(boardTargetForFile('C:/proj/tower/plans/legacy-feat/X.md')).toEqual({
       feature: 'legacy-feat',
       board: 'feature',
       scope: 'legacy-feat',
@@ -25,13 +25,13 @@ describe('boardTargetForFile', () => {
   })
 
   it('maps a nested board-run artifact to its feature board (first segment after features/)', () => {
-    const t = boardTargetForFile('C:/proj/pathly/features/my-feature/explorations/slug/TRACE.md')
+    const t = boardTargetForFile('C:/proj/tower/features/my-feature/explorations/slug/TRACE.md')
     expect(t.scope).toBe('my-feature')
     expect(t.board).toBe('feature')
   })
 
   it('normalizes Windows backslashes', () => {
-    expect(boardTargetForFile('C:\\proj\\pathly\\features\\my-feature\\SPEC.md').feature).toBe(
+    expect(boardTargetForFile('C:\\proj\\tower\\features\\my-feature\\SPEC.md').feature).toBe(
       'my-feature',
     )
   })
@@ -48,7 +48,7 @@ describe('boardTargetForFile', () => {
 describe('buildBoardTargets', () => {
   it('hoists the path-derived feature board to the top, marked suggested', () => {
     const opts = buildBoardTargets(
-      'C:/proj/pathly/features/beta/X.md',
+      'C:/proj/tower/features/beta/X.md',
       ['alpha', 'beta'],
       'C:/proj',
     )

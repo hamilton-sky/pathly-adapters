@@ -6,12 +6,12 @@ import pytest
 from _paths import REPO_ROOT as _REPO_ROOT
 
 _PLUGIN_JSON_PATHS = [
-    _REPO_ROOT / "src/pathly_data/adapters/claude/.claude-plugin/plugin.json",
-    _REPO_ROOT / "src/pathly_data/adapters/codex/.codex-plugin/plugin.json",
+    _REPO_ROOT / "src/sky_tower_data/adapters/claude/.claude-plugin/plugin.json",
+    _REPO_ROOT / "src/sky_tower_data/adapters/codex/.codex-plugin/plugin.json",
 ]
 
 _MANIFEST_PATHS = _PLUGIN_JSON_PATHS + [
-    _REPO_ROOT / "src/pathly_data/adapters/claude/.claude-plugin/marketplace.json",
+    _REPO_ROOT / "src/sky_tower_data/adapters/claude/.claude-plugin/marketplace.json",
 ]
 
 _PLUGIN_JSON_STEMS = {p.stem for p in _PLUGIN_JSON_PATHS}

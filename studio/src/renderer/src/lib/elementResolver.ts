@@ -52,5 +52,5 @@ async function resolveElement(label: string): Promise<string | null> {
 }
 
 export function registerElementResolver(): void {
-  ;(window as unknown as Record<string, unknown>)['__pathlyResolveElement'] = resolveElement
+  ;(window as unknown as Record<string, unknown>)['__towerResolveElement'] = resolveElement
 }

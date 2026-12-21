@@ -111,4 +111,4 @@ def test_rollback_exceptions_logged_to_stderr(capsys, monkeypatch):
         orchestrate._run_host("claude", dry_run=False, repair=False, force=False)
 
     captured = capsys.readouterr()
-    assert "[pathly rollback error]" in captured.err
+    assert "[tower rollback error]" in captured.err

@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.supervisor.registry import get_run
-from pathly_orchestrator.supervisor.state import RunnerState
-from pathly_orchestrator.supervisor.terminal import _run_stage_via_terminal
+from sky_tower_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor.terminal import _run_stage_via_terminal
 
 
 def _state(tmp_path: Path, **overrides) -> RunnerState:
-    storage = tmp_path / "pathly" / "features" / "feat-tok"
+    storage = tmp_path / "tower" / "features" / "feat-tok"
     storage.mkdir(parents=True, exist_ok=True)
     kwargs: dict = dict(
         topic="feat-tok",
@@ -31,8 +31,8 @@ def _state(tmp_path: Path, **overrides) -> RunnerState:
 
 def _spawn(state: RunnerState, run_id: str) -> tuple[dict, dict | None]:
     """Run one spawn to completion. Returns (TERMINAL_SPAWN payload, token row seen mid-spawn)."""
-    from pathly_orchestrator.db import get_db
-    from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
+    from sky_tower_orchestrator.db import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
 
     seen: dict = {}
 
@@ -51,8 +51,8 @@ def _spawn(state: RunnerState, run_id: str) -> tuple[dict, dict | None]:
 
 
 def test_fsm_stage_token_resolves_to_run_and_stage_role(tmp_path: Path) -> None:
-    from pathly_orchestrator.db import get_db
-    from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
+    from sky_tower_orchestrator.db import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
 
     payload, row = _spawn(_state(tmp_path), "feat-tok-1-100")
     assert row is not None
@@ -87,10 +87,10 @@ def test_loop_task_token_role_is_builder(tmp_path: Path) -> None:
 def test_token_revoked_when_spawn_setup_raises(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from pathly_orchestrator.db import get_db
+    from sky_tower_orchestrator.db import get_db
 
     minted: list[str] = []
-    from pathly_orchestrator.db.queries import run_tokens
+    from sky_tower_orchestrator.db.queries import run_tokens
 
     real_mint = run_tokens.mint_run_token
 
@@ -115,7 +115,7 @@ def test_token_revoked_when_spawn_setup_raises(
 def test_mint_error_leaves_token_none_and_spawn_still_goes_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from pathly_orchestrator.db.queries import run_tokens
+    from sky_tower_orchestrator.db.queries import run_tokens
 
     def boom(*_a, **_k):
         raise RuntimeError("db is down")

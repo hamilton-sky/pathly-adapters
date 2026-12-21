@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import * as jsYaml from 'js-yaml'
 import { useProjectFiles } from '../../../../hooks/useProjectFiles'
-import { readFile } from '../../../../services/pathlyApi'
-import type { SectionState, PathlyItem } from '../../../../types'
+import { readFile } from '../../../../services/towerApi'
+import type { SectionState, SkyTowerItem } from '../../../../types'
 
-function sectionAllItems(s: SectionState | undefined): PathlyItem[] {
+function sectionAllItems(s: SectionState | undefined): SkyTowerItem[] {
   if (!s) return []
   return [
     ...(s.items ?? []),

@@ -5,7 +5,7 @@ a goal run was "capped at $10", and after a denied `curl` offered `! curl` and a
 permission settings. After ticket 04 a flow a chief starts runs headless, and after ticket 06 a
 task can wait for an answer. Each of those is pinned here by what the text must say, read after
 ``norm`` has flattened it; the examples themselves are held to the gate's tables by
-``test_chief_prompt_text.py``, and the one body that is shown without ``pathly api`` (a flow
+``test_chief_prompt_text.py``, and the one body that is shown without ``tower api`` (a flow
 start, which would really start a run there) is held to the same tables here.
 """
 
@@ -35,7 +35,7 @@ def _operator() -> str:
 
 
 def _bodies_of(route: str) -> list[dict]:
-    """The JSON body of each ``pathly api POST <route>`` example of the Operator text."""
+    """The JSON body of each ``tower api POST <route>`` example of the Operator text."""
     return [
         json.loads(words[4])
         for words in examples(_operator())
@@ -144,7 +144,7 @@ def test_the_flow_start_body_the_text_shows_is_one_the_gate_lets_an_operator_sen
 
     assert shown, "the Operator text shows no flow start body"
     for body in shown:
-        words = ["pathly", "api", "POST", "/runs", body]
+        words = ["tower", "api", "POST", "/runs", body]
         assert problems(words, "operator", app) == []
         parsed = json.loads(re.sub(r"<[^<>\n]*>", "1", body))
         assert parsed["flow"] in ("team", "team-build")
@@ -170,12 +170,12 @@ def test_the_operator_text_says_how_to_find_and_free_a_task_waiting_for_an_answe
     assert reads, "the Operator text shows no read of the tasks"
 
 
-# --- pathly help: the post types, as the gate classes them --------------------------------------
+# --- tower help: the post types, as the gate classes them --------------------------------------
 
 
 def test_the_help_line_of_a_post_names_each_type_the_gate_classes_above_post():
-    from pathly_orchestrator.chief_cli import HELP
-    from pathly_orchestrator.http_server.chief_routes import POST_TYPE_ACTIONS
+    from sky_tower_orchestrator.chief_cli import HELP
+    from sky_tower_orchestrator.http_server.chief_routes import POST_TYPE_ACTIONS
 
     line = next(
         line

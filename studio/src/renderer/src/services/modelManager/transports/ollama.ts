@@ -1,6 +1,6 @@
 // Ollama transport (one-shot).
 //
-// HQ chat streams via `askOllama(...)` → `window.pathly.llm.ollamaChat` (main),
+// HQ chat streams via `askOllama(...)` → `window.tower.llm.ollamaChat` (main),
 // which POSTs http://localhost:11434/api/generate with stream:true. For a
 // one-shot, non-streaming run we POST the same endpoint directly with
 // stream:false — exactly like the Python reference `runner/inference.py`

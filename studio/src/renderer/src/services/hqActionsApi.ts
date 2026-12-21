@@ -1,4 +1,4 @@
-// HQ operator action catalog (pathly/features/local-operator): GET /hq/actions
+// HQ operator action catalog (tower/features/local-operator): GET /hq/actions
 // and PUT /hq/actions/available. Settings chooses which catalog actions HQ may
 // use; the composer's Actions tab ticks from those. Fail-soft: null on error.
 import { apiFetch } from '../lib/config'

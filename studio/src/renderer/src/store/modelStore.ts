@@ -58,7 +58,7 @@ export const useModelStore = create<ModelStore>()(
         set({ ollamaAvailable: available, ollamaModelIds: modelIds }),
     }),
     {
-      name: 'pathly-model-id',
+      name: 'tower-model-id',
       version: 1,
       migrate: (persisted, version) => migrateModelSelection(persisted, version) as ModelStore,
       partialize: (s) => ({ selectedModelId: s.selectedModelId, responseMode: s.responseMode }),

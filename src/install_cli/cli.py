@@ -11,13 +11,13 @@ from .skill_ops import run_list, run_remove, unknown_everywhere
 
 def main() -> None:
     try:
-        _version = importlib.metadata.version("pathly-adapters")
+        _version = importlib.metadata.version("sky-tower")
     except importlib.metadata.PackageNotFoundError:
         _version = "dev"
 
     parser = argparse.ArgumentParser(
-        prog="pathly-setup",
-        description="Stitch and install Pathly agent files into AI host tools.",
+        prog="tower-setup",
+        description="Stitch and install Sky Tower agent files into AI host tools.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {_version}")
     parser.add_argument(
@@ -36,12 +36,12 @@ def main() -> None:
         help="Write agent files to host config locations.",
     )
     parser.add_argument(
-        "--repair", action="store_true", help="Overwrite Pathly-owned files."
+        "--repair", action="store_true", help="Overwrite Sky Tower-owned files."
     )
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Overwrite all files, even those not owned by Pathly.",
+        help="Overwrite all files, even those not owned by Sky Tower.",
     )
     parser.add_argument(
         "--export",
@@ -72,7 +72,7 @@ def main() -> None:
     parser.add_argument(
         "--uninstall",
         action="store_true",
-        help="Remove all Pathly-owned files from host config locations.",
+        help="Remove all Sky Tower-owned files from host config locations.",
     )
     args = parser.parse_args()
 
@@ -111,7 +111,7 @@ def main() -> None:
     if typos:
         print(
             f"Error: unknown skill(s): {', '.join(typos)} "
-            "(see `pathly-setup <host> --list`)",
+            "(see `tower-setup <host> --list`)",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -157,7 +157,7 @@ def _run_skill_query(parser: argparse.ArgumentParser, args, hosts: list[str]) ->
         typos = unknown_everywhere(hosts, set(args.remove))
         if typos:
             parser.error(
-                f"unknown skill(s): {', '.join(typos)} (see `pathly-setup <host> --list`)"
+                f"unknown skill(s): {', '.join(typos)} (see `tower-setup <host> --list`)"
             )
     failed = False
     for host in hosts:
@@ -176,13 +176,13 @@ def _run_skill_query(parser: argparse.ArgumentParser, args, hosts: list[str]) ->
 
 def _interactive_menu(hosts: list[str], *, repair: bool, force: bool) -> None:
     print()
-    print("Pathly Setup")
+    print("Sky Tower Setup")
     print("=" * 40)
     print(f"Detected hosts: {', '.join(hosts)}")
     print()
     print("  1. Preview   — show what would be installed")
     print("  2. Install   — deploy agents to all detected hosts")
-    print("  3. Uninstall — remove all Pathly-owned files")
+    print("  3. Uninstall — remove all Sky Tower-owned files")
     print("  4. Exit")
     print()
 
@@ -222,7 +222,7 @@ def _interactive_menu(hosts: list[str], *, repair: bool, force: bool) -> None:
         if failed:
             sys.exit(1)
         print()
-        print("Done. Run 'pathly-tokens' to view activity.")
+        print("Done. Run 'tower-tokens' to view activity.")
 
     elif choice == "3":
         print()
@@ -234,7 +234,7 @@ def _interactive_menu(hosts: list[str], *, repair: bool, force: bool) -> None:
         print()
         try:
             remove_pkg = (
-                input("Also remove the pathly-adapters package itself? [y/N]: ")
+                input("Also remove the sky-tower package itself? [y/N]: ")
                 .strip()
                 .strip("﻿")
                 .lower()
@@ -259,13 +259,13 @@ def _uninstall_package() -> None:
     use_pipx = "pipx" in str(exe).lower() or "pipx" in str(Path(sys.argv[0])).lower()
 
     if use_pipx:
-        cmd = ["pipx", "uninstall", "pathly-adapters"]
+        cmd = ["pipx", "uninstall", "sky-tower"]
     else:
-        cmd = [sys.executable, "-m", "pip", "uninstall", "pathly-adapters", "-y"]
+        cmd = [sys.executable, "-m", "pip", "uninstall", "sky-tower", "-y"]
 
     print(f"Running: {' '.join(cmd)}")
     result = subprocess.run(cmd, timeout=60)
     if result.returncode == 0:
-        print("pathly-adapters removed. Goodbye!")
+        print("sky-tower removed. Goodbye!")
     else:
         print("Package removal failed — run manually:", " ".join(cmd), file=sys.stderr)

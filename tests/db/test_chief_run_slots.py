@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import threading
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief
 
 
 def _open(conn, run_id="chief-1"):
@@ -43,7 +43,7 @@ def test_a_new_session_has_taken_no_slot():
 
 
 def test_slots_are_taken_up_to_the_limit_and_no_further():
-    from pathly_orchestrator.db.queries.chief_run_slots import take_run_slot
+    from sky_tower_orchestrator.db.queries.chief_run_slots import take_run_slot
 
     conn = get_db()
     _open(conn)
@@ -55,7 +55,7 @@ def test_slots_are_taken_up_to_the_limit_and_no_further():
 
 
 def test_a_limit_of_zero_or_below_takes_nothing():
-    from pathly_orchestrator.db.queries.chief_run_slots import take_run_slot
+    from sky_tower_orchestrator.db.queries.chief_run_slots import take_run_slot
 
     conn = get_db()
     _open(conn)
@@ -65,7 +65,7 @@ def test_a_limit_of_zero_or_below_takes_nothing():
 
 
 def test_a_session_that_does_not_exist_has_no_slot_to_take():
-    from pathly_orchestrator.db.queries.chief_run_slots import (
+    from sky_tower_orchestrator.db.queries.chief_run_slots import (
         give_back_run_slot,
         take_run_slot,
     )
@@ -77,7 +77,7 @@ def test_a_session_that_does_not_exist_has_no_slot_to_take():
 
 
 def test_a_raised_limit_makes_room_for_the_same_session():
-    from pathly_orchestrator.db.queries.chief_run_slots import take_run_slot
+    from sky_tower_orchestrator.db.queries.chief_run_slots import take_run_slot
 
     conn = get_db()
     _open(conn)
@@ -88,7 +88,7 @@ def test_a_raised_limit_makes_room_for_the_same_session():
 
 
 def test_a_lowered_limit_takes_nothing_from_a_session_already_over_it():
-    from pathly_orchestrator.db.queries.chief_run_slots import take_run_slot
+    from sky_tower_orchestrator.db.queries.chief_run_slots import take_run_slot
 
     conn = get_db()
     _open(conn)
@@ -100,7 +100,7 @@ def test_a_lowered_limit_takes_nothing_from_a_session_already_over_it():
 
 
 def test_giving_a_slot_back_stops_at_zero():
-    from pathly_orchestrator.db.queries.chief_run_slots import (
+    from sky_tower_orchestrator.db.queries.chief_run_slots import (
         give_back_run_slot,
         take_run_slot,
     )
@@ -117,7 +117,7 @@ def test_giving_a_slot_back_stops_at_zero():
 
 
 def test_one_session_does_not_touch_another():
-    from pathly_orchestrator.db.queries.chief_run_slots import (
+    from sky_tower_orchestrator.db.queries.chief_run_slots import (
         give_back_run_slot,
         take_run_slot,
     )
@@ -135,7 +135,7 @@ def test_one_session_does_not_touch_another():
 
 
 def test_a_closed_session_keeps_the_count_it_had():
-    from pathly_orchestrator.db.queries.chief_run_slots import take_run_slot
+    from sky_tower_orchestrator.db.queries.chief_run_slots import take_run_slot
 
     conn = get_db()
     _open(conn)
@@ -147,7 +147,7 @@ def test_a_closed_session_keeps_the_count_it_had():
 
 
 def test_threads_cannot_take_more_slots_than_the_limit():
-    from pathly_orchestrator.db.queries.chief_run_slots import take_run_slot
+    from sky_tower_orchestrator.db.queries.chief_run_slots import take_run_slot
 
     _open(get_db())
     gate = threading.Barrier(16)

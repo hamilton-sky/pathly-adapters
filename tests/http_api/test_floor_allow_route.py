@@ -11,13 +11,16 @@ import json
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import (
     post_message,
     update_message_text,
 )
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token, revoke_run_tokens
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.run_tokens import (
+    mint_run_token,
+    revoke_run_tokens,
+)
 
 # Isolation is handled by the _isolate_db autouse fixture in conftest.py.
 ROUTE = "/comms/tasks/floor-allow"
@@ -27,7 +30,7 @@ SECOND = 'Add the widget.\n\n```check\n$ python -c "print(1)"\n```\n'
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -75,7 +78,7 @@ def test_a_live_run_token_is_refused_and_nothing_is_stored(client) -> None:
     tid = _task()
     r = client.post(
         ROUTE,
-        headers={"X-Pathly-Run-Token": _token()},
+        headers={"X-Tower-Run-Token": _token()},
         json={"message_id": tid, "allow": ["skip"]},
     )
     assert r.status_code == 403
@@ -90,7 +93,7 @@ def test_a_revoked_token_is_refused_not_treated_like_no_token(client) -> None:
     revoke_run_tokens(get_db(), "run-gone")
     r = client.post(
         ROUTE,
-        headers={"X-Pathly-Run-Token": token},
+        headers={"X-Tower-Run-Token": token},
         json={"message_id": tid, "allow": ["config"]},
     )
     assert r.status_code == 401

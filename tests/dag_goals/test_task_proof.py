@@ -49,7 +49,7 @@ def _code_intel_off(_isolate_db):
 
 
 def test_a_failing_check_is_retried_with_its_real_output_then_fails(tmp_path):
-    from pathly_orchestrator.fsm.gates._proof_record import task_proven
+    from sky_tower_orchestrator.fsm.gates._proof_record import task_proven
 
     repo = make_repo(tmp_path)
     state = State(repo)
@@ -73,7 +73,7 @@ def test_a_failing_check_is_retried_with_its_real_output_then_fails(tmp_path):
 
 
 def test_a_clean_task_is_done_and_proven_with_or_without_a_check_block(tmp_path):
-    from pathly_orchestrator.fsm.gates._proof_record import task_proven
+    from sky_tower_orchestrator.fsm.gates._proof_record import task_proven
 
     repo = make_repo(tmp_path)
     state = State(repo)
@@ -172,8 +172,8 @@ def test_a_task_that_adds_a_skip_is_retried_with_the_finding(tmp_path):
 
 
 def test_what_a_human_allowed_for_the_task_passes(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.task_proof import set_floor_allow
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.task_proof import set_floor_allow
 
     repo = make_repo(tmp_path)
     state = State(repo)
@@ -216,7 +216,7 @@ def test_a_task_that_edits_a_plan_file_is_retried_with_plan_edit(tmp_path):
 
     def first_attempt(repo: Path) -> None:
         write(PLAN, "# Plan\n\n- build something else\n")(repo)
-        feedback = "pathly/features/proof-feat/goals/g1/feedback/NOTE.md"
+        feedback = "tower/features/proof-feat/goals/g1/feedback/NOTE.md"
         write(feedback, "a note for the planner\n")(repo)
 
     def second_attempt(repo: Path) -> None:

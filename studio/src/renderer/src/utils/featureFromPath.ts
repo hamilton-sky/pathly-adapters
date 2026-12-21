@@ -1,5 +1,5 @@
 /**
- * Extract the feature slug from a path under `pathly/features/<slug>/…` (any OS separators), or
+ * Extract the feature slug from a path under `tower/features/<slug>/…` (any OS separators), or
  * undefined when the path isn't inside a feature dir. Used to attribute renderer one-shots (editor
  * Split/Analyze/Diagram/Comment + artifact summaries) to the board they act on — so they key to
  * that feature in the Pipeline (GET /runs) instead of the generic `(project)`. A non-feature file
@@ -7,6 +7,6 @@
  */
 export function featureFromPath(path: string | undefined | null): string | undefined {
   if (!path) return undefined
-  const m = /[/\\]pathly[/\\]features[/\\]([^/\\]+)/.exec(path)
+  const m = /[/\\]tower[/\\]features[/\\]([^/\\]+)/.exec(path)
   return m ? m[1] : undefined
 }

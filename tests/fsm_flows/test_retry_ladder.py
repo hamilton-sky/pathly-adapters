@@ -16,8 +16,8 @@ what an earlier attempt on this stage reported. This covers the fix:
 
 from __future__ import annotations
 
-from pathly_orchestrator.fsm.engine_transitions import route_feedback
-from pathly_orchestrator.fsm_compose import build_prompt_for_agent
+from sky_tower_orchestrator.fsm.engine_transitions import route_feedback
+from sky_tower_orchestrator.fsm_compose import build_prompt_for_agent
 
 FLOW = {
     "feedback_routing": {"REVIEW_FAILURES": "builder"},
@@ -146,10 +146,10 @@ def test_retry_block_surfaces_prior_pipeline_history(tmp_path, monkeypatch):
     """The prior attempt's own AGENT_DONE summary is the one thing a repeat needs and
     never had — surfaced via the SAME build_pipeline_history_block build_prompt's
     normal (non-retry) path already uses, so no new history mechanism is invented."""
-    # build_pipeline_history_block is imported lazily FROM pathly_orchestrator.runner
+    # build_pipeline_history_block is imported lazily FROM sky_tower_orchestrator.runner
     # inside _retry_ladder_block (a fresh `from ... import` on every call) — patch it at
     # that source so the lazy import picks up the fake.
-    import pathly_orchestrator.runner as runner_pkg
+    import sky_tower_orchestrator.runner as runner_pkg
 
     monkeypatch.setattr(
         runner_pkg,
@@ -166,7 +166,7 @@ def test_retry_block_surfaces_prior_pipeline_history(tmp_path, monkeypatch):
 
 
 def test_retry_block_survives_a_history_lookup_failure(tmp_path, monkeypatch):
-    import pathly_orchestrator.runner as runner_pkg
+    import sky_tower_orchestrator.runner as runner_pkg
 
     def _boom(path):
         raise RuntimeError("db unavailable")

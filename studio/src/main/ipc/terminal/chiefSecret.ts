@@ -22,8 +22,8 @@ export async function claimChiefHookSecret(runId: string): Promise<string | null
   try {
     const res = await fetch(`${getApiBase()}/chief/hook-secret`, {
       method: 'POST',
-      // No X-Pathly-Run-Token: the route refuses any caller that sends one.
-      headers: { 'Content-Type': 'application/json', 'X-Pathly-Secret': getApiSecret() },
+      // No X-Tower-Run-Token: the route refuses any caller that sends one.
+      headers: { 'Content-Type': 'application/json', 'X-Tower-Secret': getApiSecret() },
       body: JSON.stringify({ run_id: runId }),
     })
     if (res.status !== 200) return null

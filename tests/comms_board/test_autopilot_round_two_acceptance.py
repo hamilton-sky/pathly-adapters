@@ -83,7 +83,7 @@ def _consults_end(agent_host):
 def _loop_goal(client, chief, project, text: str) -> tuple[str, str]:
     """A ``loop`` goal of one task in a git project (the loop's proof gates and the consult's
     read-only window read its diff)."""
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     root = str(project)
     src = project / "src"

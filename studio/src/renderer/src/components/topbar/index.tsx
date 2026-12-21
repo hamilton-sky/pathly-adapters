@@ -5,7 +5,7 @@ import { useUiStore } from '../../store/uiStore'
 import { useTerminalStore } from '../../store/terminalStore'
 import { isLightPalette } from '../../theme'
 import { IconButton } from '../ui'
-import { PathlyLogo } from './PathlyLogo'
+import { SkyTowerLogo } from './SkyTowerLogo'
 import { ProjectSelector } from './ProjectSelector'
 import { EditorLauncher } from './EditorLauncher'
 import { TerminalLauncher } from './TerminalLauncher'
@@ -40,7 +40,7 @@ export function TopBar(): JSX.Element {
   return (
     <>
       <div data-testid="topbar" className={styles.bar}>
-        <PathlyLogo onHome={() => setProjectPath('')} />
+        <SkyTowerLogo onHome={() => setProjectPath('')} />
 
         <div className={styles.center}>
           <ProjectSelector compact={compact} />

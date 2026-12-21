@@ -12,11 +12,11 @@ import re
 
 import pytest
 
-from pathly_orchestrator.compose import _read_fragment, compose_skill
-from pathly_orchestrator.proof.checks import Check, checks_in
-from pathly_orchestrator.skills.compose import build_adapter_caps
+from sky_tower_orchestrator.compose import _read_fragment, compose_skill
+from sky_tower_orchestrator.proof.checks import Check, checks_in
+from sky_tower_orchestrator.skills.compose import build_adapter_caps
 
-pytestmark = pytest.mark.no_pathly_autouse
+pytestmark = pytest.mark.no_tower_autouse
 
 # The rules the planner is told for a command; its own examples must follow them.
 _SHELL_FEATURES = ("&&", "||", "|", ";", ">", "<")

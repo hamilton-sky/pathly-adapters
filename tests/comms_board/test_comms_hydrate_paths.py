@@ -1,18 +1,18 @@
 """Regression tests for CT5 — the authoritative-channel 'section not found' bug.
 
 context_refs store artifact paths as full repo-relative strings
-(``pathly/features/<f>/PROPOSAL.md``), and the storage-restructure moved feature homes
-out of ``pathly/plans/``. Two defects made the Referenced (authoritative) channel emit
+(``tower/features/<f>/PROPOSAL.md``), and the storage-restructure moved feature homes
+out of ``tower/plans/``. Two defects made the Referenced (authoritative) channel emit
 "section not found":
   1. ``safe_plan_path`` rejected any artifact containing '/' and only looked under
-     ``pathly/plans/<scope>/`` → ``safe_artifact_path`` supersedes it.
+     ``tower/plans/<scope>/`` → ``safe_artifact_path`` supersedes it.
   2. ``find_or_create_artifact_by_path`` created sentinel rows only for plans/goals paths
      → features/ (and project/) added to the allowlist.
 """
 
 from __future__ import annotations
 
-from pathly_orchestrator.runner.hydrate_helpers import safe_artifact_path
+from sky_tower_orchestrator.runner.hydrate_helpers import safe_artifact_path
 
 
 def _mk(tmp_path, *parts, text="# Doc\n\nbody\n"):
@@ -23,20 +23,20 @@ def _mk(tmp_path, *parts, text="# Doc\n\nbody\n"):
 
 
 def test_full_repo_relative_ref_resolves(tmp_path):
-    _mk(tmp_path, "pathly", "features", "feat", "PROPOSAL.md")
-    got = safe_artifact_path("feat", "pathly/features/feat/PROPOSAL.md", str(tmp_path))
+    _mk(tmp_path, "tower", "features", "feat", "PROPOSAL.md")
+    got = safe_artifact_path("feat", "tower/features/feat/PROPOSAL.md", str(tmp_path))
     assert got is not None
-    assert got.replace("\\", "/").endswith("pathly/features/feat/PROPOSAL.md")
+    assert got.replace("\\", "/").endswith("tower/features/feat/PROPOSAL.md")
 
 
 def test_basename_prefers_features_home(tmp_path):
-    _mk(tmp_path, "pathly", "features", "feat", "DOC.md")
+    _mk(tmp_path, "tower", "features", "feat", "DOC.md")
     got = safe_artifact_path("feat", "DOC.md", str(tmp_path))
     assert got is not None and "features" in got.replace("\\", "/")
 
 
 def test_basename_falls_back_to_legacy_plans(tmp_path):
-    _mk(tmp_path, "pathly", "plans", "feat", "OLD.md")
+    _mk(tmp_path, "tower", "plans", "feat", "OLD.md")
     got = safe_artifact_path("feat", "OLD.md", str(tmp_path))
     assert got is not None and "plans" in got.replace("\\", "/")
 
@@ -44,19 +44,19 @@ def test_basename_falls_back_to_legacy_plans(tmp_path):
 def test_rejects_traversal_and_absolute(tmp_path):
     root = str(tmp_path)
     assert safe_artifact_path("feat", "../../../etc/passwd", root) is None
-    assert safe_artifact_path("feat", "pathly/../../secrets.md", root) is None
+    assert safe_artifact_path("feat", "tower/../../secrets.md", root) is None
     assert safe_artifact_path("feat", "/etc/passwd", root) is None
     assert safe_artifact_path("feat", "C:/Windows/system.ini", root) is None
 
 
 def test_hydrate_whole_file_for_features_ref(tmp_path):
     """End-to-end: a bare (no-anchor) features/ ref hydrates whole-file at 200."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.runner.hydrate import hydrate_section
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.runner.hydrate import hydrate_section
 
     _mk(
         tmp_path,
-        "pathly",
+        "tower",
         "features",
         "feat",
         "SPEC.md",
@@ -65,7 +65,7 @@ def test_hydrate_whole_file_for_features_ref(tmp_path):
     res = hydrate_section(
         get_db(),
         scope="feat",
-        artifact="pathly/features/feat/SPEC.md",
+        artifact="tower/features/feat/SPEC.md",
         anchor=None,
         project_root=str(tmp_path),
     )
@@ -74,10 +74,10 @@ def test_hydrate_whole_file_for_features_ref(tmp_path):
 
 
 def test_find_or_create_accepts_features_path(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import find_or_create_artifact_by_path
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import find_or_create_artifact_by_path
 
-    p = _mk(tmp_path, "pathly", "features", "feat", "A.md")
+    p = _mk(tmp_path, "tower", "features", "feat", "A.md")
     row = find_or_create_artifact_by_path(get_db(), "feat", str(p))
     assert row is not None and row["type"] == "md"
 
@@ -88,16 +88,16 @@ def test_find_or_create_canonicalizes_absolute_to_existing_relative(tmp_path):
     per-hydrate duplicate was the "same SPEC listed 3x in the catalog" bug: hydrate_section
     passes the resolved absolute path, and the old exact-string match never found the relative
     row so it created a new sentinel on every board_context_for call."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import (
         find_or_create_artifact_by_path,
         post_message,
     )
-    from pathly_orchestrator.db.queries.comms_artifacts import insert_artifact
+    from sky_tower_orchestrator.db.queries.comms_artifacts import insert_artifact
 
     conn = get_db()
-    p = _mk(tmp_path, "pathly", "features", "feat", "SPEC.md")
-    rel = "pathly/features/feat/SPEC.md"
+    p = _mk(tmp_path, "tower", "features", "feat", "SPEC.md")
+    rel = "tower/features/feat/SPEC.md"
     mid = post_message(
         conn,
         board="feature",
@@ -127,13 +127,13 @@ def test_catalog_channel_dedups_same_file(tmp_path):
     """The catalog channel lists ONE entry per file even when several comms_artifacts rows point
     at the same path (goal-attached + note-attached, or a legacy absolute-path dup) — otherwise the
     agent's context shows the same SPEC two/three times."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.db.queries.comms_artifacts import insert_artifact
-    from pathly_orchestrator.runner.comms_catalog import build_catalog_channel
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms_artifacts import insert_artifact
+    from sky_tower_orchestrator.runner.comms_catalog import build_catalog_channel
 
     conn = get_db()
-    rel = "pathly/features/feat/SPEC.md"
+    rel = "tower/features/feat/SPEC.md"
     for i in range(2):
         mid = post_message(
             conn,

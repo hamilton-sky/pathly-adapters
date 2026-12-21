@@ -1,4 +1,4 @@
-"""Tests for the headless spawn host (``pathly-pty-host``).
+"""Tests for the headless spawn host (``tower-pty-host``).
 
 The host exists to remove Studio from the critical path of a run, so the tests spawn REAL
 subprocesses and — for the end-to-end case — talk to a REAL Flask server over a REAL
@@ -14,10 +14,10 @@ import time
 
 import pytest
 
-from pathly_orchestrator.pty_host import SpawnHost
-from pathly_orchestrator.pty_host import client as host_client
-from pathly_orchestrator.pty_host import host as host_mod
-from pathly_orchestrator.pty_host.process import OutputTail, SpawnedProcess
+from sky_tower_orchestrator.pty_host import SpawnHost
+from sky_tower_orchestrator.pty_host import client as host_client
+from sky_tower_orchestrator.pty_host import host as host_mod
+from sky_tower_orchestrator.pty_host.process import OutputTail, SpawnedProcess
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -239,7 +239,7 @@ def test_host_reports_an_unspawnable_command(monkeypatch, tmp_path):
 
     _drive(
         host,
-        _spawn_event("pass", argv=["pathly-no-such-binary-xyz"], cwd=str(tmp_path)),
+        _spawn_event("pass", argv=["tower-no-such-binary-xyz"], cwd=str(tmp_path)),
     )
     result = rec.wait(timeout=10)
 
@@ -286,7 +286,7 @@ def test_terminal_signal_term_also_kills(monkeypatch, tmp_path):
 
 
 def test_host_marks_the_child_env(monkeypatch, tmp_path):
-    """PATHLY_GATE_BILLED keeps the interactive stop hook from double-billing this run."""
+    """SKY_TOWER_GATE_BILLED keeps the interactive stop hook from double-billing this run."""
     rec = _Recorder()
     rec.install(monkeypatch)
     host = SpawnHost()
@@ -294,7 +294,7 @@ def test_host_marks_the_child_env(monkeypatch, tmp_path):
     _drive(
         host,
         _spawn_event(
-            "import os; print(os.environ['PATHLY_GATE_BILLED'], os.environ['PATHLY_PROJECT_ROOT'])",
+            "import os; print(os.environ['SKY_TOWER_GATE_BILLED'], os.environ['SKY_TOWER_PROJECT_ROOT'])",
             cwd=str(tmp_path),
         ),
     )
@@ -305,8 +305,8 @@ def test_host_marks_the_child_env(monkeypatch, tmp_path):
 
 
 def test_host_exports_the_run_token_to_the_child(monkeypatch, tmp_path):
-    """A TERMINAL_SPAWN carrying run_token gives the child PATHLY_RUN_TOKEN, exactly as sent."""
-    monkeypatch.delenv("PATHLY_RUN_TOKEN", raising=False)
+    """A TERMINAL_SPAWN carrying run_token gives the child SKY_TOWER_RUN_TOKEN, exactly as sent."""
+    monkeypatch.delenv("SKY_TOWER_RUN_TOKEN", raising=False)
     rec = _Recorder()
     rec.install(monkeypatch)
     host = SpawnHost()
@@ -314,7 +314,7 @@ def test_host_exports_the_run_token_to_the_child(monkeypatch, tmp_path):
     _drive(
         host,
         _spawn_event(
-            "import os; print('TOK=' + os.environ['PATHLY_RUN_TOKEN'])",
+            "import os; print('TOK=' + os.environ['SKY_TOWER_RUN_TOKEN'])",
             cwd=str(tmp_path),
             run_token="tok-abc_123",
         ),
@@ -325,8 +325,8 @@ def test_host_exports_the_run_token_to_the_child(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("payload", [{}, {"run_token": None}, {"run_token": ""}])
 def test_host_sets_no_run_token_without_one(monkeypatch, tmp_path, payload):
-    """No token in the payload (mint is best-effort) means no PATHLY_RUN_TOKEN key at all."""
-    monkeypatch.delenv("PATHLY_RUN_TOKEN", raising=False)
+    """No token in the payload (mint is best-effort) means no SKY_TOWER_RUN_TOKEN key at all."""
+    monkeypatch.delenv("SKY_TOWER_RUN_TOKEN", raising=False)
     rec = _Recorder()
     rec.install(monkeypatch)
     host = SpawnHost()
@@ -334,7 +334,7 @@ def test_host_sets_no_run_token_without_one(monkeypatch, tmp_path, payload):
     _drive(
         host,
         _spawn_event(
-            "import os; print('HAS=' + str('PATHLY_RUN_TOKEN' in os.environ))",
+            "import os; print('HAS=' + str('SKY_TOWER_RUN_TOKEN' in os.environ))",
             cwd=str(tmp_path),
             **payload,
         ),

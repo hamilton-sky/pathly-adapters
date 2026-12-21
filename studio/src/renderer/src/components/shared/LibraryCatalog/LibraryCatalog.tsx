@@ -9,7 +9,7 @@ import styles from './LibraryCatalog.module.css'
 
 interface Props {
   context: 'markdown-editor' | 'canvas'
-  pathlyRoot?: string | null
+  towerRoot?: string | null
   onOpenSkill?: (path: string) => void
   onOpenFlow?: (pathOrName: string) => void
   onInsertCell?: (item: CatalogItemData) => void
@@ -32,12 +32,12 @@ const CAT_TYPES: { value: CatalogGroup['type']; label: string }[] = [
 ]
 
 export default function LibraryCatalog({
-  context, pathlyRoot, onOpenSkill, onOpenFlow, onInsertCell, onAddCells,
+  context, towerRoot, onOpenSkill, onOpenFlow, onInsertCell, onAddCells,
   onNewItem, onDeleteItem, onDeleteCategory, onNewCategory, onMoveItem, onRenameItem, onRenameCategory,
   onDuplicateItem,
 }: Props) {
   const [refreshKey, setRefreshKey]         = useState(0)
-  const allGroups                           = useCatalogData(pathlyRoot, refreshKey)
+  const allGroups                           = useCatalogData(towerRoot, refreshKey)
   const [query, setQuery]                   = useState('')
   const [collapseKey, setCollapseKey]       = useState(0)
   const [operationError, setOperationError] = useState<string | null>(null)

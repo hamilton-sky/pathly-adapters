@@ -144,7 +144,7 @@ interface BrightskyAuthError {
   error: string
 }
 
-contextBridge.exposeInMainWorld('pathly', {
+contextBridge.exposeInMainWorld('tower', {
   window: {
     setTitleBarOverlay: (color: string, symbolColor: string): Promise<void> =>
       ipcRenderer.invoke('window:setTitleBarOverlay', { color, symbolColor }),
@@ -195,7 +195,7 @@ contextBridge.exposeInMainWorld('pathly', {
     dsPort: (): Promise<number> => ipcRenderer.invoke('shell:dsPort'),
     apiConfig: (): Promise<{ base: string; secret: string }> => ipcRenderer.invoke('shell:apiConfig'),
     // Sync, unlike apiConfig: the renderer builds EventSource URLs from it at module load.
-    apiBase: `http://127.0.0.1:${process.env['PATHLY_FSM_HTTP_PORT'] || '8765'}`,
+    apiBase: `http://127.0.0.1:${process.env['SKY_TOWER_FSM_HTTP_PORT'] || '8765'}`,
   },
   fsm: {
     ping: (): Promise<boolean> => ipcRenderer.invoke('fsm:ping'),

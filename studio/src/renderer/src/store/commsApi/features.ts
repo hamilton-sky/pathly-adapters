@@ -2,7 +2,7 @@
 // /db/features rows are the authority, the on-disk tree is only a discovery fallback.
 
 import type { Feature, FeatureStatus, Stage, AgentId } from '../../components/CommandCenter/types'
-import { listDir, listDirs } from '../../services/pathlyApi'
+import { listDir, listDirs } from '../../services/towerApi'
 import { apiFetch } from '../../lib/config'
 
 
@@ -62,7 +62,7 @@ export function fetchDbFeatureMap(
   ) {
     return dbFeatureMapCache.map
   }
-  const map = window.pathly.db
+  const map = window.tower.db
     .features(projectRoot)
     .then((rows) => new Map((rows ?? []).map((r) => [r.feature, r])))
     .catch(() => new Map<string, DbFeature>())
@@ -71,16 +71,16 @@ export function fetchDbFeatureMap(
 }
 
 /** Resolve the storage path for a feature. Mirrors _resolve_storage_path in fsm_ops.py:
- *  the feature-centric home pathly/features/<id>/ wins, then new-style pathly/<id>/.
+ *  the feature-centric home tower/features/<id>/ wins, then new-style tower/<id>/.
  *  Existence is probed via container listings — never a STATE.json mirror read
  *  (state-one-authority: runtime state lives in the DB). */
 export async function resolveFeaturePath(projectPath: string, featureId: string): Promise<string> {
-  const featureDir = `${projectPath}/pathly/features/${featureId}`
-  const featureNames = await listDirs(`${projectPath}/pathly/features`).catch(() => [] as string[])
+  const featureDir = `${projectPath}/tower/features/${featureId}`
+  const featureNames = await listDirs(`${projectPath}/tower/features`).catch(() => [] as string[])
   if (featureNames.includes(featureId)) return featureDir
-  const topLevelNames = await listDirs(`${projectPath}/pathly`).catch(() => [] as string[])
-  if (topLevelNames.includes(featureId)) return `${projectPath}/pathly/${featureId}`
-  // Default to the feature-centric home (legacy pathly/plans/<id>/ fallback removed post-migration).
+  const topLevelNames = await listDirs(`${projectPath}/tower`).catch(() => [] as string[])
+  if (topLevelNames.includes(featureId)) return `${projectPath}/tower/${featureId}`
+  // Default to the feature-centric home (legacy tower/plans/<id>/ fallback removed post-migration).
   return featureDir
 }
 

@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.runner import code_context as cc
-from pathly_orchestrator.runner import code_context_codeintel as ci
+from sky_tower_orchestrator.runner import code_context as cc
+from sky_tower_orchestrator.runner import code_context_codeintel as ci
 
 _ENVELOPE = {
     "ok": True,
@@ -104,7 +104,7 @@ def test_explicit_codeintel_setting_is_honoured(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import _rate_counters, app
+    from sky_tower_orchestrator.http_server import _rate_counters, app
 
     _rate_counters.clear()
     app.config["TESTING"] = True

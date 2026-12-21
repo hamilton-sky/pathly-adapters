@@ -7,13 +7,13 @@ Verifies:
 """
 
 from _paths import SRC
-from pathly_orchestrator.compose import compose_skill, validate_composition
+from sky_tower_orchestrator.compose import compose_skill, validate_composition
 
 # Marker from fragments/comms-post.md — proves the fragment was composed in.
 _COMMS_POST_MARKER = "Posting to the Comms Board"
 
 # Root of the core data package
-_CORE_ROOT = SRC / "pathly_data" / "core"
+_CORE_ROOT = SRC / "sky_tower_data" / "core"
 
 
 # ── Composition ──────────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-"""Adopt skill files Pathly wrote but the manifest lost.
+"""Adopt skill files Sky Tower wrote but the manifest lost.
 
 Repair, prune and ``--uninstall`` only touch manifest-owned files. A skill dir that is on
 disk but absent from the manifest (a manifest rewritten by a partial run, an older
@@ -7,11 +7,11 @@ never removes it. Adoption records it in the manifest so it is reconciled like t
 
 The ownership test is deliberately narrow, because a tracked file can later be deleted:
 
-* the file sits at the exact path Pathly writes for a known skill, and
+* the file sits at the exact path Sky Tower writes for a known skill, and
 * its frontmatter ``name:`` equals that skill's ``skill:`` key — the signature the stitcher
-  writes — so it is provably Pathly-generated rather than a same-named hand-written skill.
+  writes — so it is provably Sky Tower-generated rather than a same-named hand-written skill.
 
-Anything else at a Pathly path (a foreign frontmatter, a symlinked dir the user manages) is
+Anything else at a Sky Tower path (a foreign frontmatter, a symlinked dir the user manages) is
 left untouched with a warning; ``--force`` still takes such a file over explicitly.
 """
 
@@ -44,7 +44,7 @@ def frontmatter_name(path: Path) -> str | None:
 def find_untracked(
     catalog: dict[str, SkillInfo], skills_dest: Path, owned: set[str]
 ) -> tuple[list[str], dict[str, str]]:
-    """Untracked skill files at Pathly's paths: ``(adoptable, {foreign file: why not})``."""
+    """Untracked skill files at Sky Tower's paths: ``(adoptable, {foreign file: why not})``."""
     adoptable: list[str] = []
     foreign: dict[str, str] = {}
     for info in catalog.values():
@@ -59,7 +59,7 @@ def find_untracked(
         else:
             foreign[info.filename] = (
                 f"its frontmatter name is {found!r}, not {info.key!r}, "
-                "so it does not look Pathly-generated"
+                "so it does not look Sky Tower-generated"
             )
     return adoptable, foreign
 
@@ -71,7 +71,7 @@ def adopt_untracked(
     *,
     dry_run: bool = False,
 ) -> list[str]:
-    """Adopt (or, in a dry run, report) untracked Pathly skill files. Returns their names."""
+    """Adopt (or, in a dry run, report) untracked Sky Tower skill files. Returns their names."""
     if not skills_dest.is_dir():
         return []
     adoptable, foreign = find_untracked(catalog, skills_dest, owned_names(skills_dest))
@@ -85,13 +85,13 @@ def adopt_untracked(
         return []
     if dry_run:
         print(
-            f"\n[{host}] Would adopt {len(adoptable)} untracked Pathly skill file(s) "
+            f"\n[{host}] Would adopt {len(adoptable)} untracked Sky Tower skill file(s) "
             f"into the manifest in {skills_dest}:"
         )
     else:
         adoptable = adopt(skills_dest, adoptable)
         print(
-            f"[{host}] Adopted {len(adoptable)} untracked Pathly skill file(s) "
+            f"[{host}] Adopted {len(adoptable)} untracked Sky Tower skill file(s) "
             f"into the manifest in {skills_dest}:"
         )
     for name in adoptable:

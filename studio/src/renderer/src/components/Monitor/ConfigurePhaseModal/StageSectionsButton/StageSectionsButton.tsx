@@ -19,7 +19,7 @@ interface Props {
   onChange: (headings: string[]) => void
 }
 
-// Per-stage section trim (#5): compose the stage's skill (+ its Pathly fragments + selected
+// Per-stage section trim (#5): compose the stage's skill (+ its Sky Tower fragments + selected
 // abilities), let the human UNCHECK ## sections to exclude, and persist the excluded HEADINGS
 // (not trimmed text) so build_prompt drops them fresh at spawn. Fragments are locked in the
 // split modal, so a stage trim can never drop platform glue (board CRUD / progress / completion).
@@ -76,7 +76,7 @@ export function StageSectionsButton({
         <SkillSplitModal
           rawContent={composed.prompt}
           title="Exclude sections for this stage"
-          subtitle="Uncheck sections to drop them from this stage's prompt on every run. Pathly fragments are locked. Saved as the selection — the prompt composes fresh at spawn, so an upstream edit never stale-seeds."
+          subtitle="Uncheck sections to drop them from this stage's prompt on every run. Sky Tower fragments are locked. Saved as the selection — the prompt composes fresh at spawn, so an upstream edit never stale-seeds."
           confirmLabel="Save sections"
           hideInsertOne
           headingLayers={layers}

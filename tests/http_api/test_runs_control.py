@@ -13,7 +13,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -21,7 +21,7 @@ def client():
 
 
 def test_find_by_holder_reverse_lookup():
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     board_lock.acquire("feature", "sc1", "run-1")
     try:
@@ -39,7 +39,7 @@ def test_stop_unknown_run_is_not_active(client):
 
 
 def test_stop_board_run_releases_the_lock(client):
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     assert board_lock.acquire("feature", "sc2", "run-board")
     body = client.post("/runs/run-board/stop").get_json()
@@ -48,8 +48,8 @@ def test_stop_board_run_releases_the_lock(client):
 
 
 def test_stop_fsm_run_aborts_via_registry(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-stop",
@@ -83,7 +83,7 @@ def test_action_unknown_run_is_not_active(client):
 
 
 def test_action_board_lock_run_rejects_flow_only_action(client):
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     assert board_lock.acquire("feature", "sc3", "run-board-2")
     try:
@@ -95,7 +95,7 @@ def test_action_board_lock_run_rejects_flow_only_action(client):
 
 
 def test_action_board_lock_run_supports_abort(client):
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     assert board_lock.acquire("feature", "sc4", "run-board-3")
     body = client.post("/runs/run-board-3/abort").get_json()
@@ -104,8 +104,8 @@ def test_action_board_lock_run_supports_abort(client):
 
 
 def test_action_pause_flow_run_via_registry(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-pause",
@@ -128,8 +128,8 @@ def test_action_pause_flow_run_via_registry(client):
 
 
 def test_action_resume_flow_run_clears_pause_flag(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-resume",
@@ -153,8 +153,8 @@ def test_action_resume_flow_run_clears_pause_flag(client):
 
 
 def test_action_advance_flow_run_clears_pause_flag(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-advance",
@@ -178,8 +178,8 @@ def test_action_advance_flow_run_clears_pause_flag(client):
 
 
 def test_action_reroute_requires_adapter_then_applies_it(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-reroute",
@@ -208,8 +208,8 @@ def test_action_reroute_requires_adapter_then_applies_it(client):
 
 
 def test_action_retry_rejects_active_run(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-retry-active",
@@ -231,8 +231,8 @@ def test_action_retry_rejects_active_run(client):
 
 
 def test_action_retry_missing_fields_is_400(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-retry",
@@ -271,7 +271,7 @@ def test_create_run_bad_kind_is_400(client):
 def test_create_run_flow_routes_to_start_run(client, monkeypatch):
     import types
 
-    import pathly_orchestrator.supervisor.api as _api
+    import sky_tower_orchestrator.supervisor.api as _api
 
     captured = {}
 
@@ -304,7 +304,7 @@ def test_create_run_flow_missing_project_root_is_400(client):
 
 
 def test_create_run_flow_already_active_is_409(client, monkeypatch):
-    import pathly_orchestrator.supervisor.api as _api
+    import sky_tower_orchestrator.supervisor.api as _api
 
     def fake_start_run(**kw):
         raise ValueError("already active")
@@ -319,7 +319,7 @@ def test_create_run_flow_already_active_is_409(client, monkeypatch):
 
 
 def test_create_run_single_routes_to_start_board_run(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     captured = {}
 
@@ -351,7 +351,7 @@ def test_create_run_single_routes_to_start_board_run(client, monkeypatch):
 
 
 def test_create_run_evaluator_maps_to_evaluator_mode(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     captured = {}
 
@@ -375,7 +375,7 @@ def test_create_run_evaluator_maps_to_evaluator_mode(client, monkeypatch):
 
 
 def test_create_run_board_busy_is_409(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     monkeypatch.setattr(
         _br,
@@ -394,7 +394,7 @@ def test_create_run_missing_scope_is_400(client):
 
 
 def test_create_run_goal_routes_to_start_goal_run(client, monkeypatch):
-    import pathly_orchestrator.supervisor.goal_executor as _ge
+    import sky_tower_orchestrator.supervisor.goal_executor as _ge
 
     captured = {}
 
@@ -417,7 +417,7 @@ def test_create_run_goal_missing_goal_id_is_400(client):
 
 
 def test_create_run_goal_not_found_propagates_404(client, monkeypatch):
-    import pathly_orchestrator.supervisor.goal_executor as _ge
+    import sky_tower_orchestrator.supervisor.goal_executor as _ge
 
     monkeypatch.setattr(
         _ge,

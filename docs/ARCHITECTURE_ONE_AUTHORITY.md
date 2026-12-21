@@ -1,4 +1,4 @@
-# One Authority — Collapsing Pathly's Parallel Mechanisms
+# One Authority — Collapsing Sky Tower's Parallel Mechanisms
 
 > **Status: design north-star / proposal.** This describes a direction, not the current
 > state. Where it names current code, that code is the *starting* point to collapse, not a
@@ -7,7 +7,7 @@
 
 ## The through-line
 
-Four subsystems in Pathly each grew a second (or third) parallel mechanism answering the
+Four subsystems in Sky Tower each grew a second (or third) parallel mechanism answering the
 same question. Every place two mechanisms answer one question is a place they can **drift** —
 and every compensating "net" we've added exists only because there were two. The
 highest-leverage architectural work is not new features; it is collapsing each of these to
@@ -30,11 +30,11 @@ drift.
 
 ### The issue
 A prompt sent to a CLI is assembled from several sources — the agent persona, the skill body,
-the un-editable Pathly **fragments** (board CRUD, progress logging, completion-report /
+the un-editable Sky Tower **fragments** (board CRUD, progress logging, completion-report /
 `AGENT_DONE`), and the new layer-3 **abilities**. Historically the assembly logic and the
 "library" of reusable prompt text lived in more than one place (host built-ins vs. DB rows;
 skill markdown vs. ad-hoc overrides), so "what exactly did this agent receive" was assembled
-differently depending on the entry point (interactive `/pathly` vs. Studio runner vs. editor
+differently depending on the entry point (interactive `/tower` vs. Studio runner vs. editor
 one-shot).
 
 ### The destination
@@ -49,7 +49,7 @@ built:
 - `db/queries/prompt_library.py` is the **one store** behind every prompt dropdown
   (`kind='preset'` single-select) — host built-ins **merge** with the user's rows
   (`useMergedPresets`), so there is no "built-ins vs. library" duality at the point of use.
-- **Abilities are FILES** (`pathly/abilities/<cat>/<name>.md`, `~/.pathly/abilities/…`),
+- **Abilities are FILES** (`tower/abilities/<cat>/<name>.md`, `~/.sky-tower/abilities/…`),
   read at compose time exactly like fragments — one authority, no DB/file duality.
 - The pre-spawn **gate** shows the composed prompt and its layers (`headingLayers`), and a
   Sections trim now sends the **complete** composed prompt as a `prompt_override` (the server
@@ -126,7 +126,7 @@ a separate subsystem with its own storage/endpoints/logic:
   reflection pass via `/comms/consolidate`.
 
 A blackboard has **one** store and the control shell decides what each knowledge source reads.
-Pathly has the store plus two more layers on top — and each layer is a place where "what the
+Sky Tower has the store plus two more layers on top — and each layer is a place where "what the
 agent saw" can diverge from "what's on the board." Same drift-risk family as the telemetry
 saga, and it makes "what exactly did this agent see" hard to answer because it's assembled
 from three sources.
@@ -162,7 +162,7 @@ operation, one store.
 ## Issue #4 — State: DB is truth; disk is seed-in xor export-out
 
 ### The issue
-The duality — `STATE.json` + `BOARD.json` + `EVENTS.jsonl` on disk + SQLite + `~/.pathly` —
+The duality — `STATE.json` + `BOARD.json` + `EVENTS.jsonl` on disk + SQLite + `~/.sky-tower` —
 isn't wrong, but the rule ("DB authoritative, disk mirror") is stated **loosely**, and the
 stale-seed bugs live in the loose seams (e.g. the flow-YAML "append-not-replace" upsert that
 made a team run dead-end at a human gate because YAML edits never reached runtime).
@@ -185,7 +185,7 @@ round-tripped for truth.
      git-tracking / audit / human-diff. **Never read back to decide anything.** One-directional
      projection — the same shape as the invocation projection we already trust.
 3. **Global vs. project = a scope filter, not a second truth.** One DB, `project_root`-normalized
-   scope (the direction G2 already set). `~/.pathly` global is a `WHERE`, not another authority.
+   scope (the direction G2 already set). `~/.sky-tower` global is a `WHERE`, not another authority.
 
 ### Make it enforceable, not just documented
 A CI check that greps for **runtime reads of mirror files** (any `BOARD.json` read outside the
@@ -209,5 +209,5 @@ chokepoint** with the others as **explicit derived views**:
 - **State** — DB is truth; disk is seed-in or export-out.
 
 That single discipline — **one authority, everything else a labeled projection** — is what
-turns Pathly from "many seams that drift" into "boring to operate." It is the
+turns Sky Tower from "many seams that drift" into "boring to operate." It is the
 highest-leverage work on the board right now.

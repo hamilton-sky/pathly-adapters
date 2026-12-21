@@ -1,4 +1,4 @@
-"""Tests for pathly-observability Conv 1: /record_phase endpoint and exempt_prefixes."""
+"""Tests for tower-observability Conv 1: /record_phase endpoint and exempt_prefixes."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ import pytest
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("PATHLY_PROJECT_ROOT", str(tmp_path))
-    from pathly_orchestrator.http_server import app, _rate_counters
+    monkeypatch.setenv("SKY_TOWER_PROJECT_ROOT", str(tmp_path))
+    from sky_tower_orchestrator.http_server import app, _rate_counters
 
     _rate_counters.clear()
     app.config["TESTING"] = True
@@ -23,8 +23,8 @@ def client(tmp_path, monkeypatch):
 
 def _feature_dir(tmp_path: Path, feature: str = "my-feature") -> Path:
     # Canonical flat feature home (storage consolidation): /record_phase resolves the feature
-    # dir via _resolve_storage_path, which locates pathly/features/<name>/, not legacy plans/.
-    d = tmp_path / "pathly" / "features" / feature
+    # dir via _resolve_storage_path, which locates tower/features/<name>/, not legacy plans/.
+    d = tmp_path / "tower" / "features" / feature
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -50,7 +50,7 @@ def test_record_phase_start_valid(client):
     data = json.loads(r.data)
     assert data == {"status": "recorded"}
 
-    from pathly_orchestrator import eventlog as _eventlog
+    from sky_tower_orchestrator import eventlog as _eventlog
 
     events = _eventlog.read_events(str(feature_dir))
     assert len(events) == 1
@@ -89,7 +89,7 @@ def test_record_phase_done_all_optional_fields(client):
     )
     assert r.status_code == 200
 
-    from pathly_orchestrator import eventlog as _eventlog
+    from sky_tower_orchestrator import eventlog as _eventlog
 
     events = _eventlog.read_events(str(feature_dir))
     assert len(events) == 1
@@ -177,10 +177,10 @@ def test_record_phase_invalid_phase(client):
 
 def test_scope_clean_extra_prefix_recognized(tmp_path, monkeypatch):
     """A path matching a YAML-defined exempt_prefix is not flagged as a violation."""
-    import pathly_orchestrator.fsm as fsm_mod
-    from pathly_orchestrator.fsm import _scope_clean
+    import sky_tower_orchestrator.fsm as fsm_mod
+    from sky_tower_orchestrator.fsm import _scope_clean
 
-    storage = tmp_path / "pathly" / "plans" / "feat"
+    storage = tmp_path / "tower" / "plans" / "feat"
     storage.mkdir(parents=True, exist_ok=True)
 
     scope_md = storage / "SCOPE.md"
@@ -193,13 +193,13 @@ def test_scope_clean_extra_prefix_recognized(tmp_path, monkeypatch):
 
     def fake_run(args, **_):
         if "diff" in args:
-            # src/app.py is declared; pathly/pipeline-walkthrough/ is exempt via YAML
+            # src/app.py is declared; tower/pipeline-walkthrough/ is exempt via YAML
             return type(
                 "R",
                 (),
                 {
                     "returncode": 0,
-                    "stdout": "src/app.py\npathly/pipeline-walkthrough/feat/artifacts/x.md\n",
+                    "stdout": "src/app.py\ntower/pipeline-walkthrough/feat/artifacts/x.md\n",
                     "stderr": "",
                 },
             )()
@@ -208,7 +208,7 @@ def test_scope_clean_extra_prefix_recognized(tmp_path, monkeypatch):
     monkeypatch.setattr(fsm_mod.subprocess, "run", fake_run)
 
     flow_with_extra = {
-        "scope_gate": {"exempt_prefixes": ["pathly/pipeline-walkthrough/"]}
+        "scope_gate": {"exempt_prefixes": ["tower/pipeline-walkthrough/"]}
     }
     result = _scope_clean(storage, "SCOPE.md", set(), flow=flow_with_extra)
     assert result is True
@@ -216,10 +216,10 @@ def test_scope_clean_extra_prefix_recognized(tmp_path, monkeypatch):
 
 def test_scope_clean_exempt_prefixes_absent_unchanged(tmp_path, monkeypatch):
     """When scope_gate.exempt_prefixes is absent, behavior is identical to today."""
-    import pathly_orchestrator.fsm as fsm_mod
-    from pathly_orchestrator.fsm import _scope_clean
+    import sky_tower_orchestrator.fsm as fsm_mod
+    from sky_tower_orchestrator.fsm import _scope_clean
 
-    storage = tmp_path / "pathly" / "plans" / "feat"
+    storage = tmp_path / "tower" / "plans" / "feat"
     storage.mkdir(parents=True, exist_ok=True)
 
     scope_md = storage / "SCOPE.md"
@@ -246,18 +246,18 @@ def test_scope_clean_exempt_prefixes_absent_unchanged(tmp_path, monkeypatch):
 
 
 def test_scope_clean_hardcoded_defaults_still_exempt(tmp_path, monkeypatch):
-    """With exempt_prefixes empty, the server's exports under pathly/ and .tsbuildinfo stay
-    exempt; a plan file under pathly/plans/ does not (build-proof 08)."""
-    import pathly_orchestrator.fsm as fsm_mod
-    from pathly_orchestrator.fsm import _scope_clean
+    """With exempt_prefixes empty, the server's exports under tower/ and .tsbuildinfo stay
+    exempt; a plan file under tower/plans/ does not (build-proof 08)."""
+    import sky_tower_orchestrator.fsm as fsm_mod
+    from sky_tower_orchestrator.fsm import _scope_clean
 
-    storage = tmp_path / "pathly" / "plans" / "feat"
+    storage = tmp_path / "tower" / "plans" / "feat"
     storage.mkdir(parents=True, exist_ok=True)
 
     scope_md = storage / "SCOPE.md"
     scope_md.write_text("Files:\n- `src/app.py`\n", encoding="utf-8")
 
-    diff = ["src/app.py", "pathly/plans/feat/EVENTS.jsonl", "studio/build.tsbuildinfo"]
+    diff = ["src/app.py", "tower/plans/feat/EVENTS.jsonl", "studio/build.tsbuildinfo"]
 
     def fake_run(args, **_):
         if "diff" in args:
@@ -278,6 +278,6 @@ def test_scope_clean_hardcoded_defaults_still_exempt(tmp_path, monkeypatch):
     result = _scope_clean(storage, "SCOPE.md", set(), flow=flow_with_empty)
     assert result is True
 
-    diff.append("pathly/plans/feat/PROGRESS.md")
+    diff.append("tower/plans/feat/PROGRESS.md")
     result = _scope_clean(storage, "SCOPE.md", set(), flow=flow_with_empty)
     assert result is False

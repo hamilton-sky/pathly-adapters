@@ -1,8 +1,8 @@
 """Every board call in the core skills, fragments and agents sends the run token.
 
-The server resolves who is calling from the `X-Pathly-Run-Token` header
+The server resolves who is calling from the `X-Tower-Run-Token` header
 (read-policy SPEC C4), so a board call that omits it posts as `anonymous`.
-Agents reach the board in two written shapes under `src/pathly_data/core/`:
+Agents reach the board in two written shapes under `src/sky_tower_data/core/`:
 
 * a `curl` to `8765/comms`: the command (its line, plus following lines joined by
   a trailing backslash or an open quote) must carry the header itself;
@@ -25,8 +25,8 @@ import pytest
 
 from tests._paths import SRC
 
-_CORE = SRC / "pathly_data" / "core"
-_HEADER = '-H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"'
+_CORE = SRC / "sky_tower_data" / "core"
+_HEADER = '-H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"'
 _TARGET = "8765/comms"
 _PSEUDO = re.compile(
     r"\b(?:GET|POST|PUT|PATCH|DELETE) (?:http://127\.0\.0\.1:8765)?/comms"

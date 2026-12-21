@@ -19,13 +19,13 @@ FLOW_CONFIG = {
 
 
 def _storage(tmp_path: Path, feature: str = "test-feature") -> Path:
-    p = tmp_path / "pathly" / "features" / feature
+    p = tmp_path / "tower" / "features" / feature
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
 def test_build_prompt_substitutes_goal_id(tmp_path, monkeypatch):
-    import pathly_orchestrator.fsm_compose as fsm_compose
+    import sky_tower_orchestrator.fsm_compose as fsm_compose
 
     monkeypatch.setattr(
         fsm_compose, "_load_agent_text", lambda *_: "query: goal_id=<goal_id>"
@@ -43,7 +43,7 @@ def test_build_prompt_substitutes_goal_id(tmp_path, monkeypatch):
 def test_build_prompt_goal_id_empty_for_non_goal_run(tmp_path, monkeypatch):
     """A plain feature/project run (no goal_id) renders an empty value, not the
     literal placeholder — /comms/tasks treats `goal_id=` the same as omitted."""
-    import pathly_orchestrator.fsm_compose as fsm_compose
+    import sky_tower_orchestrator.fsm_compose as fsm_compose
 
     monkeypatch.setattr(
         fsm_compose, "_load_agent_text", lambda *_: "query: goal_id=<goal_id>"
@@ -60,10 +60,10 @@ def test_team_build_skill_board_query_is_goal_scoped():
     """Regression guard on the actual skill file: the board-task poll must carry
     goal_id, matching the goal-scoped gates (on_board_count, require_tasks_done)
     that already surround BUILDING in team-build.flow.yaml."""
-    import pathly_data
+    import sky_tower_data
 
     skill_path = (
-        Path(pathly_data.__file__).parent / "core" / "skills" / "team" / "build.md"
+        Path(sky_tower_data.__file__).parent / "core" / "skills" / "team" / "build.md"
     )
     text = skill_path.read_text(encoding="utf-8")
     assert "ready=true" in text

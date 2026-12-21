@@ -9,7 +9,7 @@ byte-identical to its raw body.
 import pytest
 
 from _paths import SNAPSHOT_DIR
-from pathly_orchestrator.compose import (
+from sky_tower_orchestrator.compose import (
     adapter_caps_for,
     compose_skill,
     compose_skill_segments,
@@ -47,7 +47,7 @@ def test_unconverted_skill_composes_raw_body(skill):
     resolver must return their raw body unchanged — the inert-seam guarantee.
     (design/debug/explore were moved into the manifest for Gap 1 board write-back.)
     """
-    from pathly_orchestrator.compose import _read_skill_body
+    from sky_tower_orchestrator.compose import _read_skill_body
 
     raw = _read_skill_body(skill)
     assert compose_skill(skill, "claude") == raw
@@ -96,7 +96,7 @@ def test_defaults_only_when_fragments_empty():
         "skills": {"team/build": {"fragments": []}},
     }
     out = compose_skill("team/build", {}, manifest=manifest)
-    from pathly_orchestrator.compose import _read_fragment
+    from sky_tower_orchestrator.compose import _read_fragment
 
     assert _read_fragment("fragments", "completion-report").strip() in out
 
@@ -204,7 +204,7 @@ def test_absent_skill_raw_without_board_default():
 
     This is the build-time install / editor-preview contract; it must not change.
     """
-    from pathly_orchestrator.compose import _read_skill_body
+    from sky_tower_orchestrator.compose import _read_skill_body
 
     out = compose_skill(_ABSENT_SKILL, "claude")
     assert out == _read_skill_body(_ABSENT_SKILL)
@@ -402,7 +402,7 @@ def test_task_executors_do_not_compose_task_progress(skill):
 
 
 # Every skill whose agent reads / edits / reviews / traces CODE STRUCTURE composes the
-# code-query fragment, so the agent asks Pathly's code graph (POST /code/query) for
+# code-query fragment, so the agent asks Sky Tower's code graph (POST /code/query) for
 # structure before Grep — safe-nulling back to Grep when the backend is off. Design /
 # research / planning / summarize skills are intentionally excluded (no code structure).
 _CODE_TOUCHING_SKILLS = [
@@ -425,12 +425,13 @@ _CODE_TOUCHING_SKILLS = [
 
 @pytest.mark.parametrize("skill", _CODE_TOUCHING_SKILLS)
 def test_code_touching_skills_include_code_query_fragment(skill):
-    """Any code-structure skill must compose the code-query fragment, so its agent asks Pathly's
+    """Any code-structure skill must compose the code-query fragment, so its agent asks Sky Tower's
     code graph (POST /code/query) for structure before Grep — safe-nulling back to Grep when the
-    backend is off. Without this, that agent never uses Pathly's code-intelligence."""
+    backend is off. Without this, that agent never uses Sky Tower's code-intelligence.
+    """
     out = compose_skill(skill, "claude")
     assert (
-        "Code intelligence (ask Pathly's code graph before Grep)" in out
+        "Code intelligence (ask Sky Tower's code graph before Grep)" in out
     ), f"{skill} missing code-query"
     assert "/code/query" in out, f"{skill} missing the /code/query endpoint"
     # completion-report, where present, owns the "final act" slot — code-query composes before it.
@@ -559,7 +560,7 @@ def test_user_block_overrides_core_block():
 
 
 def test_build_adapter_caps_merges_goal_context():
-    from pathly_orchestrator.skills.compose import build_adapter_caps
+    from sky_tower_orchestrator.skills.compose import build_adapter_caps
 
     caps = build_adapter_caps("claude", goal_id="g1", executor="loop", kind="dag")
     assert caps["goal_id"] == "g1"
@@ -571,7 +572,7 @@ def test_build_adapter_caps_merges_goal_context():
 
 def test_goal_id_gate_known_capability():
     """goal_id is a known capability and gates fragments correctly."""
-    from pathly_orchestrator.skills.compose import (
+    from sky_tower_orchestrator.skills.compose import (
         _KNOWN_CAPABILITIES,
         build_adapter_caps,
     )
@@ -588,7 +589,7 @@ def test_goal_id_gate_known_capability():
 
 
 def test_dag_sketch_composes_task_post_and_completion():
-    from pathly_orchestrator.skills.compose import compose_skill, build_adapter_caps
+    from sky_tower_orchestrator.skills.compose import compose_skill, build_adapter_caps
 
     # With goal_id — both gated fragments included
     out = compose_skill(
@@ -607,7 +608,7 @@ def test_dag_sketch_composes_task_post_and_completion():
 
 def test_plan_composes_task_dag_post_before_completion():
     """planning/plan includes task-dag-post before completion-report when goal_id set."""
-    from pathly_orchestrator.skills.compose import compose_skill, build_adapter_caps
+    from sky_tower_orchestrator.skills.compose import compose_skill, build_adapter_caps
 
     # With goal_id — task-dag-post fragment included
     out = compose_skill("planning/plan", build_adapter_caps("claude", goal_id="g1"))
@@ -623,7 +624,7 @@ def test_plan_composes_task_dag_post_before_completion():
 
 
 def test_artifact_manifest_loads():
-    from pathly_orchestrator.skills.compose import load_artifact_manifest
+    from sky_tower_orchestrator.skills.compose import load_artifact_manifest
 
     m = load_artifact_manifest()
     assert m["version"] == 1
@@ -632,7 +633,7 @@ def test_artifact_manifest_loads():
 
 
 def test_manifest_role_file_override():
-    from pathly_orchestrator.skills.compose import manifest_role_file
+    from sky_tower_orchestrator.skills.compose import manifest_role_file
 
     assert manifest_role_file("planner", "planning/dag-sketch") == (
         "DAG_PLAN.md",
@@ -703,7 +704,7 @@ def test_segments_join_equals_compose_skill(skill):
 
 def test_segments_equivalence_with_goal_gated_fragments():
     """Fragments gated on goal_id still round-trip for both goal / no-goal caps."""
-    from pathly_orchestrator.skills.compose import build_adapter_caps
+    from sky_tower_orchestrator.skills.compose import build_adapter_caps
 
     for caps in (
         build_adapter_caps("claude", goal_id="g1"),

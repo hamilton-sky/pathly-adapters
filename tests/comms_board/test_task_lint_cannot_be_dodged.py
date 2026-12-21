@@ -19,14 +19,14 @@ CHECK_BLOCK = (
 @pytest.fixture(autouse=True)
 def _no_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -34,20 +34,20 @@ def client():
 
 
 def _mint(run_id, role, root="/proj"):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     return mint_run_token(get_db(), run_id, role, "feat-a", root, "feature", "feat-a")
 
 
 def _count(sql, *args):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db().execute(sql, args).fetchone()[0]
 
 
 def _text_of(message_id):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -58,21 +58,21 @@ def _text_of(message_id):
 
 
 def _post(client, text, token=None, root="/proj", msg_type="task", **extra):
-    headers = {"X-Pathly-Run-Token": token} if token else {}
+    headers = {"X-Tower-Run-Token": token} if token else {}
     body = {
         "feature": "feat-a",
         "from": "planner",
         "type": msg_type,
         "text": text,
         "project_root": root,
-        "context_refs": [{"artifact": "pathly/features/feat-a/DAG_PLAN.md"}],
+        "context_refs": [{"artifact": "tower/features/feat-a/DAG_PLAN.md"}],
     }
     body.update(extra)
     return client.post("/comms/post", json=body, headers=headers)
 
 
 def _edit(client, message_id, text, token=None):
-    headers = {"X-Pathly-Run-Token": token} if token else {}
+    headers = {"X-Tower-Run-Token": token} if token else {}
     return client.post(
         "/comms/edit", json={"message_id": message_id, "text": text}, headers=headers
     )
@@ -80,7 +80,7 @@ def _edit(client, message_id, text, token=None):
 
 def _anchor_root(tmp_path):
     """A project whose ``NOTES.md`` exists but has no ``nowhere`` heading."""
-    feature_dir = tmp_path / "pathly" / "features" / "feat-a"
+    feature_dir = tmp_path / "tower" / "features" / "feat-a"
     feature_dir.mkdir(parents=True)
     (feature_dir / "NOTES.md").write_text("# Notes\n\n## Intro\n\nSome text.\n")
     return str(tmp_path)
@@ -143,7 +143,7 @@ def test_check_none_with_its_reason_on_the_same_line_passes(client):
 
 
 def test_the_lint_function_wants_the_reason_on_the_check_none_line():
-    from pathly_orchestrator.http_server.blueprints.comms._task_post_lint import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._task_post_lint import (
         NO_CHECK,
         task_check_refusal,
     )

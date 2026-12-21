@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import { FileText, Upload } from 'lucide-react'
 import type { Message } from '../../types'
-import { PATHLY_DRAG_MIME } from '../../../../types'
+import { SKY_TOWER_DRAG_MIME } from '../../../../types'
 import { MsgCard } from '../cards/MsgCard/MsgCard'
 import s from './ArtifactsView.module.css'
 
@@ -15,9 +15,9 @@ interface Props {
   onDropPaths?: (items: { path: string; name: string }[]) => void
 }
 
-const WORKSPACE_TREE_DRAG_MIME = 'application/x-pathly-ws-move'
+const WORKSPACE_TREE_DRAG_MIME = 'application/x-tower-ws-move'
 
-function droppedPathFromPathlyPayload(raw: string): { path: string; name: string } | null {
+function droppedPathFromSkyTowerPayload(raw: string): { path: string; name: string } | null {
   try {
     const p = JSON.parse(raw) as {
       dragType?: string
@@ -44,7 +44,7 @@ function droppedPathFromPathlyPayload(raw: string): { path: string; name: string
 // reusing the existing artifact card. Dropping content posts it as an artifact
 // card — board content the evaluator can then read. Two drag sources:
 //   • OS files (from Explorer/Finder) → copied into the feature's artifacts/.
-//   • Workspace-tree files (internal drag, PATHLY_DRAG_MIME) → referenced in place.
+//   • Workspace-tree files (internal drag, SKY_TOWER_DRAG_MIME) → referenced in place.
 // The AI target + depth that summarize each dropped artifact are configured via the
 // SummaryConfig popover in the board's view-toggle row (top right), not here.
 export function ArtifactsView({
@@ -59,11 +59,11 @@ export function ArtifactsView({
     e.preventDefault()
     setDragOver(false)
     // Internal drags carry a path, not a File object. The current sidebar has
-    // two sources: LibraryCatalog uses PATHLY_DRAG_MIME, while WorkspaceTree
+    // two sources: LibraryCatalog uses SKY_TOWER_DRAG_MIME, while WorkspaceTree
     // uses its move MIME for tree reordering.
-    const internal = e.dataTransfer.getData(PATHLY_DRAG_MIME) || e.dataTransfer.getData(WORKSPACE_TREE_DRAG_MIME)
+    const internal = e.dataTransfer.getData(SKY_TOWER_DRAG_MIME) || e.dataTransfer.getData(WORKSPACE_TREE_DRAG_MIME)
     if (internal && onDropPaths) {
-      const item = droppedPathFromPathlyPayload(internal)
+      const item = droppedPathFromSkyTowerPayload(internal)
       if (item) {
         onDropPaths([item])
         return

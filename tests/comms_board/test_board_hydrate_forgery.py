@@ -25,21 +25,21 @@ from binding_guard_support import (
 from chief_human_support import project
 from directives_support import TEXT, _recency_path
 
-from pathly_orchestrator.board_mirror import (
+from sky_tower_orchestrator.board_mirror import (
     hydrate_board,
     hydrate_project,
     write_board_mirror,
 )
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms import (
     answer_question,
     complete_task,
     post_message,
     supersede_message,
 )
-from pathly_orchestrator.db.queries.comms_directives import post_directive
-from pathly_orchestrator.db.queries.comms_messages import get_all_messages
-from pathly_orchestrator.runner.provenance import system_stamp
+from sky_tower_orchestrator.db.queries.comms_directives import post_directive
+from sky_tower_orchestrator.db.queries.comms_messages import get_all_messages
+from sky_tower_orchestrator.runner.provenance import system_stamp
 
 LEGACY_OF = {"token": "legacy", "system": "legacy", "legacy": "legacy", "none": "none"}
 
@@ -309,13 +309,15 @@ def test_an_artifact_of_a_row_that_was_left_out_is_left_out_too(tmp_path):
 def _calls(name):
     """Files under ``src`` that call ``name`` (a bare function or an attribute)."""
     found = set()
-    for path in (SRC / "pathly_orchestrator").rglob("*.py"):
+    for path in (SRC / "sky_tower_orchestrator").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Call):
                 func = node.func
                 called = getattr(func, "id", None) or getattr(func, "attr", None)
                 if called == name:
-                    found.add(path.relative_to(SRC / "pathly_orchestrator").as_posix())
+                    found.add(
+                        path.relative_to(SRC / "sky_tower_orchestrator").as_posix()
+                    )
     return found
 
 

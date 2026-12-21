@@ -19,7 +19,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -31,7 +31,7 @@ def _no_async_embed(monkeypatch):
 
 def _make_task(conn, scope: str, text: str, depends_on: list[str] | None = None) -> str:
     """Insert a pending task and return its ID."""
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -66,8 +66,8 @@ def test_claim_task_race_exactly_one_winner():
     SQLite serializes the atomic WHERE task_status='pending' UPDATE at the storage
     layer; the loser sees rowcount==0 because the row no longer matches.
     """
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
 
     conn = get_db()
     mid = _make_task(conn, scope="race1", text="contested task")
@@ -100,8 +100,8 @@ def test_claim_task_race_exactly_one_winner():
 
 def test_claim_task_returns_false_when_already_claimed():
     """claim_task on an already in_progress task returns False."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
 
     conn = get_db()
     mid = _make_task(conn, scope="race2", text="solo task")
@@ -117,8 +117,8 @@ def test_claim_task_returns_false_when_already_claimed():
 
 def test_fail_task_cascade_marks_dependents_blocked():
     """A<-B<-C chain: fail A → B and C become blocked; get_ready_tasks excludes them."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import fail_task, get_ready_tasks
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import fail_task, get_ready_tasks
 
     conn = get_db()
     scope = "cascade1"
@@ -144,8 +144,8 @@ def test_fail_task_cascade_marks_dependents_blocked():
 
 def test_fail_task_idempotent():
     """fail_task on an already-failed task returns [] with no error."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import fail_task
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import fail_task
 
     conn = get_db()
     mid = _make_task(conn, scope="cascade2", text="lone task")
@@ -165,8 +165,8 @@ def test_fail_task_idempotent():
 
 def test_reclaim_stale_claims_reverts_in_progress():
     """reclaim_stale_claims reverts in_progress tasks to pending."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import claim_task, reclaim_stale_claims
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task, reclaim_stale_claims
 
     conn = get_db()
     scope = "reclaim1"
@@ -182,8 +182,8 @@ def test_reclaim_stale_claims_reverts_in_progress():
 
 def test_reclaim_stale_claims_empty_when_none_in_progress():
     """reclaim_stale_claims returns [] when no in_progress tasks exist."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import reclaim_stale_claims
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import reclaim_stale_claims
 
     conn = get_db()
     scope = "reclaim2"
@@ -200,8 +200,8 @@ def test_reclaim_stale_claims_empty_when_none_in_progress():
 
 def test_get_ready_tasks_excludes_in_progress():
     """get_ready_tasks never returns an in_progress task."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import claim_task, get_ready_tasks
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task, get_ready_tasks
 
     conn = get_db()
     scope = "exclude1"
@@ -220,8 +220,8 @@ def test_get_ready_tasks_excludes_in_progress():
 
 def test_get_ready_tasks_excludes_failed():
     """get_ready_tasks never returns a failed task."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import fail_task, get_ready_tasks
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import fail_task, get_ready_tasks
 
     conn = get_db()
     scope = "exclude2"
@@ -235,8 +235,8 @@ def test_get_ready_tasks_excludes_failed():
 
 def test_get_ready_tasks_excludes_blocked():
     """get_ready_tasks never returns a blocked task."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import fail_task, get_ready_tasks
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import fail_task, get_ready_tasks
 
     conn = get_db()
     scope = "exclude3"

@@ -11,21 +11,21 @@ from __future__ import annotations
 
 import pytest
 
-RUN_TOKEN_HEADER = "X-Pathly-Run-Token"
+RUN_TOKEN_HEADER = "X-Tower-Run-Token"
 FEATURE = "feat-edit"
 
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -33,8 +33,8 @@ def client():
 
 
 def _mint(run_id: str, role: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     return mint_run_token(get_db(), run_id, role, FEATURE, "/proj", "feature", FEATURE)
 
@@ -64,7 +64,7 @@ def _edit(client, message_id: str, token: str | None, text: str, **extra):
 
 
 def _row(message_id: str) -> dict:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -129,8 +129,8 @@ def test_the_body_cannot_name_the_editor(client):
 
 
 def test_a_revoked_token_cannot_edit(client):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import revoke_run_tokens
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import revoke_run_tokens
 
     builder = _mint("run-builder", "builder")
     message_id = _post(client, builder)
@@ -155,8 +155,8 @@ def test_an_unknown_id_is_still_404(client, with_token):
 
 
 def test_an_unknown_author_source_is_refused_and_writes_nothing(client):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import update_message_text
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import update_message_text
 
     reviewer = _mint("run-reviewer", "reviewer")
     message_id = _post(client, reviewer)

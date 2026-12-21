@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { navigationDecision, windowOpenDecision } from './navigationPolicy'
 
 const DEV = 'http://localhost:5173/?PROJECT_PATH=%2Fp'
-const PACKAGED = 'file:///Applications/Pathly.app/Contents/Resources/app.asar/out/renderer/index.html'
+const PACKAGED = 'file:///Applications/Sky Tower.app/Contents/Resources/app.asar/out/renderer/index.html'
 
 describe('navigationDecision', () => {
   it('keeps the app on its own origin', () => {

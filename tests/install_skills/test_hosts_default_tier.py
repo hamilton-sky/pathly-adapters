@@ -2,7 +2,7 @@
 defines (copilot has no `fsm-call`). A default it lacks must simply not be installed there.
 
 Regression: `requires_closure` indexed every default key in the catalog, so
-`pathly-setup copilot --apply` failed with `Error: 'fsm-call'` — and nothing caught it because no
+`tower-setup copilot --apply` failed with `Error: 'fsm-call'` — and nothing caught it because no
 test exercised a non-claude host's install.
 """
 

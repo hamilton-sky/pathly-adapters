@@ -1,6 +1,6 @@
 import sqlite3
 import pytest
-from pathly_orchestrator.db.migrations import _run_migrations
+from sky_tower_orchestrator.db.migrations import _run_migrations
 
 
 @pytest.fixture

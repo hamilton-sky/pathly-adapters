@@ -14,7 +14,7 @@ SCOPE = "hqguard"
 
 
 def _stub_build(monkeypatch, calls: list):
-    from pathly_orchestrator import hq_prompt
+    from sky_tower_orchestrator import hq_prompt
 
     def _counting(
         user_message, board_id, project_root=None, budget_tokens=None, sections=None
@@ -26,7 +26,7 @@ def _stub_build(monkeypatch, calls: list):
 
 
 def test_hq_tools_assertion_fails_loudly(monkeypatch):
-    from pathly_orchestrator import hq_prompt
+    from sky_tower_orchestrator import hq_prompt
 
     monkeypatch.setattr(hq_prompt, "HQ_TOOL_SCHEMAS", ({"name": "evil"},))
     with pytest.raises(AssertionError):
@@ -52,7 +52,7 @@ def test_hq_tools_assertion_fails_loudly(monkeypatch):
     ],
 )
 def test_action_patterns_redirect_without_model(msg, monkeypatch):
-    from pathly_orchestrator import hq_prompt
+    from sky_tower_orchestrator import hq_prompt
 
     calls: list = []
     _stub_build(monkeypatch, calls)
@@ -80,7 +80,7 @@ def test_action_patterns_redirect_without_model(msg, monkeypatch):
     ],
 )
 def test_non_action_messages_reach_model(msg, monkeypatch):
-    from pathly_orchestrator import hq_prompt
+    from sky_tower_orchestrator import hq_prompt
 
     calls: list = []
     _stub_build(monkeypatch, calls)
@@ -93,7 +93,7 @@ def test_non_action_messages_reach_model(msg, monkeypatch):
 def test_advisory_reaches_model_not_redirect(monkeypatch):
     # The ticket's explicit carve-out: advisory phrasing goes to the model,
     # which may discuss but not act.
-    from pathly_orchestrator import hq_prompt
+    from sky_tower_orchestrator import hq_prompt
 
     calls: list = []
     _stub_build(monkeypatch, calls)

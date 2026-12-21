@@ -13,7 +13,7 @@ SCOPE = "hqwiring"
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -21,7 +21,7 @@ def client():
 
 
 def _seed(conn):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     gid = post_message(
         conn,
@@ -45,23 +45,23 @@ def _seed(conn):
 
 
 def test_build_hq_prompt_order():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     _seed(get_db())
-    from pathly_orchestrator.hq_prompt import build_hq_prompt, HQ_SYSTEM_PROMPT
+    from sky_tower_orchestrator.hq_prompt import build_hq_prompt, HQ_SYSTEM_PROMPT
 
     out = build_hq_prompt("what needs my attention?", SCOPE)
     i_prompt = out.index(HQ_SYSTEM_PROMPT)
-    i_ctx_open = out.index("<pathly-context>")
-    i_ctx_close = out.index("</pathly-context>")
+    i_ctx_open = out.index("<tower-context>")
+    i_ctx_close = out.index("</tower-context>")
     i_msg = out.index("what needs my attention?")
     assert i_prompt < i_ctx_open < i_ctx_close < i_msg
     assert "Ship now?" in out
 
 
 def test_build_hq_prompt_marks_unavailable(monkeypatch):
-    from pathly_orchestrator import hq_context
-    from pathly_orchestrator.hq_prompt import build_hq_prompt, HQ_SYSTEM_PROMPT
+    from sky_tower_orchestrator import hq_context
+    from sky_tower_orchestrator.hq_prompt import build_hq_prompt, HQ_SYSTEM_PROMPT
 
     def _boom(*a, **k):
         raise hq_context.HQContextUnavailable("down")
@@ -71,18 +71,18 @@ def test_build_hq_prompt_marks_unavailable(monkeypatch):
     assert "[board context unavailable]" in out
     assert HQ_SYSTEM_PROMPT in out
     assert "hello?" in out
-    assert "<pathly-context>" not in out
+    assert "<tower-context>" not in out
 
 
 def test_hq_context_endpoint_shape(client):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     _seed(get_db())
     r = client.get(f"/hq/context?board={SCOPE}")
     assert r.status_code == 200
     data = r.get_json()
-    assert "<pathly-context>" in data["packet"]
-    assert "</pathly-context>" in data["packet"]
+    assert "<tower-context>" in data["packet"]
+    assert "</tower-context>" in data["packet"]
     assert isinstance(data["tokens_est"], int)
     assert data["budget"] == 6000
     sections = {s["name"]: s for s in data["sections"]}
@@ -118,8 +118,8 @@ def test_hq_context_requires_board(client):
 
 
 def test_hq_prompt_endpoint_turn(client):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.hq_prompt import HQ_SYSTEM_PROMPT
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.hq_prompt import HQ_SYSTEM_PROMPT
 
     _seed(get_db())
     r = client.post("/hq/prompt", json={"message": "what's stuck?", "board": SCOPE})
@@ -128,7 +128,7 @@ def test_hq_prompt_endpoint_turn(client):
     assert data["redirect"] is None
     assert data["system_prompt"] == HQ_SYSTEM_PROMPT
     # The packet leads the user turn; the question sits closest to the answer.
-    assert data["prompt"].index("<pathly-context>") < data["prompt"].index(
+    assert data["prompt"].index("<tower-context>") < data["prompt"].index(
         "what's stuck?"
     )
     assert "Ship now?" in data["prompt"]
@@ -152,7 +152,7 @@ def test_hq_prompt_empty_board_is_not_an_error(client):
 
 
 def test_hq_prompt_unavailable_context(client, monkeypatch):
-    from pathly_orchestrator import hq_context
+    from sky_tower_orchestrator import hq_context
 
     def _boom(*a, **k):
         raise hq_context.HQContextUnavailable("down")
@@ -167,8 +167,8 @@ def test_hq_prompt_unavailable_context(client, monkeypatch):
 
 
 def test_hq_prompt_honors_budget_setting(client):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     conn = get_db()
     _seed(conn)
@@ -181,8 +181,8 @@ def test_hq_prompt_honors_budget_setting(client):
 def test_questions_render_option_objects_and_goal(client):
     """Agents post options as {id, label, description} objects; rendering
     them must not fail the packet (it used to raise and drop ALL context)."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     gid = _seed(conn)
@@ -204,7 +204,7 @@ def test_questions_render_option_objects_and_goal(client):
 
 def test_hq_prompt_sections_choice(client):
     """The checkboxes' choice reaches the packet; [] means no board context."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     _seed(get_db())
     body = {"message": "q?", "board": SCOPE, "sections": ["goals"]}

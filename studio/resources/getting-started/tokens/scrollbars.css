@@ -1,5 +1,5 @@
 /* ════════════════════════════════════════════════════════════════
-   Pathly Design System — scrollbars.
+   Sky Tower Design System — scrollbars.
    One themed, thin scrollbar for every scroll area in the app and in
    every UI kit. Resting state is a quiet surface thumb on a
    transparent track; hover lifts it toward the accent. Component-local
@@ -24,7 +24,7 @@
 ::-webkit-scrollbar-thumb {
   background: var(--bg-surface1);
   border-radius: 999px;
-  /* inset the thumb so the visible bar reads ~5px — the Pathly "thin" rail */
+  /* inset the thumb so the visible bar reads ~5px — the Sky Tower "thin" rail */
   border: 2px solid transparent;
   background-clip: padding-box;
   transition: background-color var(--transition-fast);

@@ -79,7 +79,7 @@ export function killAllPtys(): void {
   try {
     const dir = os.tmpdir()
     for (const f of fs.readdirSync(dir)) {
-      if (f.startsWith('pathly-runner-') && f.endsWith('.ps1')) {
+      if (f.startsWith('tower-runner-') && f.endsWith('.ps1')) {
         try { fs.unlinkSync(path.join(dir, f)) } catch { /* ignore */ }
       }
     }

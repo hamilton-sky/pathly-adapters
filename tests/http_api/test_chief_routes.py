@@ -28,11 +28,14 @@ import pytest
 from _paths import SRC
 from chief_session_guard import _no_watcher_outlives_its_test
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief as chief_queries
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token, resolve_run_token
-from pathly_orchestrator.http_server import sse
-from pathly_orchestrator.supervisor import chief_session
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief as chief_queries
+from sky_tower_orchestrator.db.queries.run_tokens import (
+    mint_run_token,
+    resolve_run_token,
+)
+from sky_tower_orchestrator.http_server import sse
+from sky_tower_orchestrator.supervisor import chief_session
 
 PROMPT = "---\ntier: operator\n---\nYou are the chief of this project."
 RUN_ID = re.compile(r"chief-[0-9a-f]{12}")
@@ -61,13 +64,13 @@ class Host:
 def host(monkeypatch: pytest.MonkeyPatch) -> Host:
     fake = Host()
     monkeypatch.setattr(sse, "_broadcast_runner", fake)
-    monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", "8123")
+    monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", "8123")
     return fake
 
 
 @pytest.fixture()
 def client(host: Host):
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -191,7 +194,7 @@ def test_open_with_a_live_builder_token_is_403_and_opens_nothing(
     response = client.post(
         "/chief/open",
         json=_body(project),
-        headers={"X-Pathly-Run-Token": _builder_token()},
+        headers={"X-Tower-Run-Token": _builder_token()},
     )
     assert response.status_code == 403
     assert response.get_json()["error"]
@@ -205,7 +208,7 @@ def test_open_with_an_unknown_token_is_401_and_opens_nothing(
     response = client.post(
         "/chief/open",
         json=_body(project),
-        headers={"X-Pathly-Run-Token": "not-a-token"},
+        headers={"X-Tower-Run-Token": "not-a-token"},
     )
     assert response.status_code == 401
     assert response.get_json() == {"error": "unknown run token"}
@@ -412,7 +415,7 @@ def test_close_with_a_live_run_token_is_403_and_closes_nothing(
     response = client.post(
         "/chief/close",
         json={"project_root": project},
-        headers={"X-Pathly-Run-Token": _builder_token()},
+        headers={"X-Tower-Run-Token": _builder_token()},
     )
     assert response.status_code == 403
     assert response.get_json()["error"]
@@ -509,12 +512,12 @@ def test_startup_cleanup_never_removes_a_folder_outside_the_sessions_root():
 # replaced by a recorder, and the script reports what is left.
 MAIN_SCRIPT = """
 import importlib, json, sys
-app_module = importlib.import_module("pathly_orchestrator.http_server.app")
-import pathly_orchestrator.runner.embeddings as embeddings
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief as queries
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token, resolve_run_token
-from pathly_orchestrator.supervisor import chief_session
+app_module = importlib.import_module("sky_tower_orchestrator.http_server.app")
+import sky_tower_orchestrator.runner.embeddings as embeddings
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief as queries
+from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token, resolve_run_token
+from sky_tower_orchestrator.supervisor import chief_session
 
 embeddings.warm = lambda: None
 served = []
@@ -557,7 +560,7 @@ def _run_main(tmp_path: Path, mode: str) -> tuple[dict, str]:
         "HOME": str(home),
         "USERPROFILE": str(home),
         "PYTHONPATH": str(SRC),
-        "PATHLY_FSM_HTTP_PORT": str(_free_port()),
+        "SKY_TOWER_FSM_HTTP_PORT": str(_free_port()),
     }
     done = subprocess.run(
         [sys.executable, "-c", MAIN_SCRIPT, mode],

@@ -13,7 +13,7 @@ export const SPLIT_PRESETS: PromptPreset[] = [
     label: 'Split into fine cells',
     hint: 'finer per-topic cells',
     prompt: [
-      `You are splitting a Pathly skill file into fine-grained, per-topic cells.`,
+      `You are splitting a Sky Tower skill file into fine-grained, per-topic cells.`,
       ``,
       `Read the file at: {{FILE}}`,
       ``,
@@ -40,7 +40,7 @@ export const SPLIT_PRESETS: PromptPreset[] = [
     label: 'Condense prose',
     hint: 'tighten without losing meaning',
     prompt: [
-      `You are condensing a Pathly skill file to reduce verbosity without losing any meaning.`,
+      `You are condensing a Sky Tower skill file to reduce verbosity without losing any meaning.`,
       ``,
       `Read the file at: {{FILE}}`,
       ``,
@@ -67,7 +67,7 @@ export const SPLIT_PRESETS: PromptPreset[] = [
     label: 'Normalize headings',
     hint: 'normalize heading hierarchy',
     prompt: [
-      `You are normalizing the heading hierarchy of a Pathly skill file.`,
+      `You are normalizing the heading hierarchy of a Sky Tower skill file.`,
       ``,
       `Read the file at: {{FILE}}`,
       ``,
@@ -143,7 +143,7 @@ export const ANALYZE_LENSES: PromptPreset[] = [
     prompt: buildLensPrompt(
       'full',
       'Full quality review',
-      'You are reviewing a Pathly skill file for overall quality.',
+      'You are reviewing a Sky Tower skill file for overall quality.',
       [
         `## Summary`,
         `1–2 sentence overview of what this skill does.`,
@@ -173,7 +173,7 @@ export const ANALYZE_LENSES: PromptPreset[] = [
     prompt: buildLensPrompt(
       'clarity',
       'Clarity audit',
-      'You are auditing a Pathly skill file for clarity and misread risks.',
+      'You are auditing a Sky Tower skill file for clarity and misread risks.',
       [
         `## Summary`,
         `1–2 sentence overview of what this skill does.`,
@@ -196,7 +196,7 @@ export const ANALYZE_LENSES: PromptPreset[] = [
     prompt: buildLensPrompt(
       'gaps',
       'Completeness check',
-      'You are checking a Pathly skill file for completeness and missing edge cases.',
+      'You are checking a Sky Tower skill file for completeness and missing edge cases.',
       [
         `## Summary`,
         `1–2 sentence overview of what this skill does.`,
@@ -220,7 +220,7 @@ export const ANALYZE_LENSES: PromptPreset[] = [
     prompt: buildLensPrompt(
       'redundancy',
       'Redundancy scan',
-      'You are scanning a Pathly skill file for redundancy and token waste.',
+      'You are scanning a Sky Tower skill file for redundancy and token waste.',
       [
         `## Summary`,
         `1–2 sentence overview of what this skill does.`,

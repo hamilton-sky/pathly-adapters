@@ -29,12 +29,12 @@ from task_checks_support import (
     repo,
 )
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms_tasks import complete_task
-from pathly_orchestrator.fsm.gates import task_checks
-from pathly_orchestrator.proof import checks, command
-from pathly_orchestrator.proof.checks import ParseError, checks_in
-from pathly_orchestrator.supervisor import task_proof
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms_tasks import complete_task
+from sky_tower_orchestrator.fsm.gates import task_checks
+from sky_tower_orchestrator.proof import checks, command
+from sky_tower_orchestrator.proof.checks import ParseError, checks_in
+from sky_tower_orchestrator.supervisor import task_proof
 
 MALFORMED = "Make x two.\n\n```check\nprints something\n```\n"
 

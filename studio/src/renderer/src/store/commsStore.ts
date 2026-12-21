@@ -37,7 +37,7 @@ import {
   type RunGoalOpts,
   type DecomposeMode,
 } from './commsApi'
-import { listDirs } from '../services/pathlyApi'
+import { listDirs } from '../services/towerApi'
 import { useRunnerStore } from './runnerStore'
 import { useProjectStore } from './projectStore'
 import { useToastStore } from './toastStore'
@@ -225,23 +225,23 @@ export const useCommsStore = create<CommsState>()((set, get) => ({
 
   loadFeatures: async (projectPath: string) => {
     try {
-      // New-style features live directly under pathly/<id>/. Exclude the structural
+      // New-style features live directly under tower/<id>/. Exclude the structural
       // container dirs (RESERVED_TOPICS mirrors _RESERVED_TOPICS in storage_paths.py) so we
       // never surface "plans"/"features"/"goals"/… as a bogus feature card.
-      const pathlyDir = `${projectPath}/pathly`
-      const topLevelNames = await listDirs(pathlyDir).catch(() => [] as string[])
+      const towerDir = `${projectPath}/tower`
+      const topLevelNames = await listDirs(towerDir).catch(() => [] as string[])
       const newStyleIds = topLevelNames.filter((n) => !RESERVED_TOPICS.has(n))
 
       // Feature-centric layout (storage-restructure Phase 1+): features live under
-      // pathly/features/<id>/. This is what makes Phase-1 features show in the sidebar.
-      const featureNames = await listDirs(`${pathlyDir}/features`).catch(() => [] as string[])
+      // tower/features/<id>/. This is what makes Phase-1 features show in the sidebar.
+      const featureNames = await listDirs(`${towerDir}/features`).catch(() => [] as string[])
       // Exclude structural/reserved dir names (RESERVED_TOPICS already covers '.archive')
       // so a stray reserved-named dir under features/ — e.g. a 'project' left by a bad
       // board write + its BOARD.json mirror — is never surfaced as a feature (its section
       // id would collide with the literal project/global board section → duplicate React key).
       const featureIds = featureNames.filter((n) => !RESERVED_TOPICS.has(n))
 
-      // Feature-centric pathly/features/<id>/ + any new-style top-level pathly/<id>/.
+      // Feature-centric tower/features/<id>/ + any new-style top-level tower/<id>/.
       const allIds = [...new Set([...featureIds, ...newStyleIds])]
 
       // Enrich each feature from its STATE.json (stage + conv) and feedback/ (blocked).

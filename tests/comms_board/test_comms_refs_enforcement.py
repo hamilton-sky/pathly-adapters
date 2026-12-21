@@ -16,7 +16,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -44,7 +44,7 @@ def test_t3a_ref_warning_on_refless_task(client):
             "from": "planner",
             "type": "task",
             "text": "has refs",
-            "context_refs": [{"artifact": "pathly/features/demo/X.md"}],
+            "context_refs": [{"artifact": "tower/features/demo/X.md"}],
         },
     )
     assert "ref_warning" not in with_refs
@@ -77,7 +77,7 @@ def test_t3c_goal_refs_coverage(client):
                 "type": "task",
                 "text": f"task {name}",
                 "goal_id": goal,
-                "context_refs": [{"artifact": f"pathly/features/demo/{name}.md"}],
+                "context_refs": [{"artifact": f"tower/features/demo/{name}.md"}],
             },
         )
     _post(
@@ -99,8 +99,8 @@ def test_t3c_requires_goal_id(client):
 
 # ── T3b ────────────────────────────────────────────────────────────────────
 def _stub_semantic(monkeypatch):
-    import pathly_orchestrator.db.queries.comms as cq
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.db.queries.comms as cq
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(cq, "get_pending_decisions", lambda *a, **k: [])
     monkeypatch.setattr(cq, "get_active_escalations", lambda *a, **k: [])
@@ -125,7 +125,7 @@ def test_t3b_unverified_header_when_task_has_no_refs(client, monkeypatch):
         "message_id"
     ]
     _stub_semantic(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     block = cc.retrieve_board_context(
         "demo",
@@ -142,7 +142,7 @@ def test_t3b_unverified_header_when_task_has_no_refs(client, monkeypatch):
 
 def test_t3b_normal_header_when_no_task_id(monkeypatch):
     _stub_semantic(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     block = cc.retrieve_board_context(
         "demo",

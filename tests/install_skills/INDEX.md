@@ -12,9 +12,9 @@ Adapter install/setup, stitch & compose, skill composition / round-trip / export
 | `test_adapter_model_guard.py` | A model must match its engine. A Claude model on the Codex engine (or vice versa) is | 10 |
 | `test_adapter_staleness.py` | Anti-drift guard for the installer's per-adapter skill stitch path | 3 |
 | `test_adapters.py` | Tests for multi-adapter runner Conv 1 — adapters.yaml, resolve_command, TS staleness | 16 |
-| `test_adopt.py` | Adopting untracked pathly-* skill dirs into the manifest | 16 |
+| `test_adopt.py` | Adopting untracked tower-* skill dirs into the manifest | 16 |
 | `test_board_search_fragment.py` | The board-search fragment — an agent's own query back to the board | 9 |
-| `test_cli_discovery.py` | Dual-root feature discovery for the pathly-* CLI shortcuts (storage-restructure) | 6 |
+| `test_cli_discovery.py` | Dual-root feature discovery for the tower-* CLI shortcuts (storage-restructure) | 6 |
 | `test_codex_plugin_config.py` | covers install codex plugin writes real marketplace and config; install codex plugin is idempotent; install codex plugin refreshes marketplace with codex cli; … | 8 |
 | `test_compose.py` | Tests for the skill-fragment composition resolver + validator | 62 |
 | `test_e2e_install.py` | End-to-end tests for the install_cli install/uninstall flow via subprocess | 9 |
@@ -28,7 +28,7 @@ Adapter install/setup, stitch & compose, skill composition / round-trip / export
 | `test_prune_report.py` | --dry-run (and the real run) must say what a --repair removes, not only what it writes | 10 |
 | `test_setup.py` | covers detect hosts returns list; host markers cover all supported hosts; host markers cover antigravity; … | 35 |
 | `test_skill_composition.py` | Tests for DB-backed composition overrides (skill_composition + load_effective_manifest) | 6 |
-| `test_skill_ops.py` | `pathly-setup <host> --list` / `--remove` — CLI parity with the Studio export picker | 18 |
+| `test_skill_ops.py` | `tower-setup <host> --list` / `--remove` — CLI parity with the Studio export picker | 18 |
 | `test_skill_requires.py` | Per-skill ``requires:`` — install pulls requirements in, remove refuses to orphan them | 17 |
 | `test_skill_round_trip.py` | Round-trip tests for the notebook skill parser/serializer (Phase 0) | 10 |
 | `test_skills_composition_endpoint.py` | Tests for GET/DELETE /skills/composition — backs the Studio Skill Composition panel | 6 |

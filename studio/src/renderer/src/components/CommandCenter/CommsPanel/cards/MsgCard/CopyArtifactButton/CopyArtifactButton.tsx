@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Copy, Link2, Check } from 'lucide-react'
 import { useProjectStore } from '../../../../../../store/projectStore'
 import { useToastStore } from '../../../../../../store/toastStore'
-import { readFile } from '../../../../../../services/pathlyApi'
+import { readFile } from '../../../../../../services/towerApi'
 import { resolveArtifactPath } from '../../../artifactPath'
 import s from './CopyArtifactButton.module.css'
 
@@ -27,7 +27,7 @@ export function CopyArtifactButton({ path, name, kind = 'content' }: Props): JSX
     const abs = resolveArtifactPath(path, projectPath)
     try {
       if (kind === 'path') {
-        await window.pathly.clipboard.write(abs)
+        await window.tower.clipboard.write(abs)
         setCopied(true)
         toast(`Copied path: ${name}`, 'success', { category: 'db_crud' })
       } else {
@@ -36,7 +36,7 @@ export function CopyArtifactButton({ path, name, kind = 'content' }: Props): JSX
           toast(`Could not read ${name}`, 'error', { category: 'db_crud' })
           return
         }
-        await window.pathly.clipboard.write(text)
+        await window.tower.clipboard.write(text)
         setCopied(true)
         toast(`Copied ${name} to clipboard`, 'success', { category: 'db_crud' })
       }

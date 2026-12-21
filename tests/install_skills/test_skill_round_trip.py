@@ -7,7 +7,7 @@ Guards the invariants that make the Cells view safe to save Git-tracked files:
   4. Heading level is preserved (no forced `## `).
 """
 
-from pathly_orchestrator.skills.parser import (
+from sky_tower_orchestrator.skills.parser import (
     parse_skill_document,
     serialize_skill_document,
     split_frontmatter,

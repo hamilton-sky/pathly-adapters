@@ -37,8 +37,8 @@ HELD_BY_THE_VIEW = {
 
 
 def _joined_plain_keys(app) -> dict[tuple[str, str, str], set[str]]:
-    from pathly_orchestrator.http_server.chief_field_types import FILE_KINDS
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_field_types import FILE_KINDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     found: dict[tuple[str, str, str], set[str]] = {}
     for (rule, method), fields in sorted(ROUTE_FIELDS.items()):
@@ -85,7 +85,7 @@ def view():
     data = read_json_body({})
     name = data.get("name")
     folder = str(name).strip()
-    target = os.path.join(root, "pathly", folder)
+    target = os.path.join(root, "tower", folder)
     return target
 """
     assert _joined(source) == {"name"}

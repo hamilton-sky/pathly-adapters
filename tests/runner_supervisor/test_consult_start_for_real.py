@@ -13,7 +13,7 @@ Found by the acceptance ticket (12), driving the real routes end to end:
    the project board has ``scope_tier == "project"`` (its ``sched-`` task tokens are minted with
    it).
 3. A project-board run's own ``AGENT_DONE`` is found (the project root is derived by the
-   ``pathly/`` anchor), so a consult on the project board whose agent wrote its ``AGENT_DONE``
+   ``tower/`` anchor), so a consult on the project board whose agent wrote its ``AGENT_DONE``
    leaves exactly one ``agent_invocations`` row.
 """
 
@@ -30,19 +30,19 @@ from pathlib import Path
 import pytest
 from _paths import SRC
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token
-from pathly_orchestrator.db.queries.task_waits import park_task
-from pathly_orchestrator.supervisor import consult_run
-from pathly_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
+from sky_tower_orchestrator.db.queries.task_waits import park_task
+from sky_tower_orchestrator.supervisor import consult_run
+from sky_tower_orchestrator.supervisor.registry import get_run
 
-TOKEN_HEADER = "X-Pathly-Run-Token"
+TOKEN_HEADER = "X-Tower-Run-Token"
 FEATURE = "demo"
 QUESTION = "Should the parser stream the rows or read the whole file?"
-FRAGMENT = SRC / "pathly_data" / "core" / "skills" / "fragments" / "consult.md"
+FRAGMENT = SRC / "sky_tower_data" / "core" / "skills" / "fragments" / "consult.md"
 CONSULT_PREFIX = "consult-"
 WAIT = 30.0
 
@@ -68,7 +68,7 @@ def _consult_threads() -> list[threading.Thread]:
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
     monkeypatch.setattr(_emb, "embed", lambda *a, **k: None)
@@ -83,7 +83,7 @@ def _consults_end():
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -93,8 +93,8 @@ def client():
 @pytest.fixture()
 def project(tmp_path: Path) -> Path:
     root = tmp_path / "proj"
-    (root / "pathly" / "features" / FEATURE).mkdir(parents=True)
-    (root / "pathly" / "project").mkdir(parents=True)
+    (root / "tower" / "features" / FEATURE).mkdir(parents=True)
+    (root / "tower" / "project").mkdir(parents=True)
     return root
 
 
@@ -111,7 +111,7 @@ class Host:
         self._thread = threading.Thread(target=self._loop, name="fake-host-19")
 
     def __enter__(self) -> "Host":
-        from pathly_orchestrator.http_server import sse
+        from sky_tower_orchestrator.http_server import sse
 
         with sse._spawn_lock:
             sse._spawn_clients.append(self.inbox)
@@ -119,7 +119,7 @@ class Host:
         return self
 
     def __exit__(self, *exc) -> None:
-        from pathly_orchestrator.http_server import sse
+        from sky_tower_orchestrator.http_server import sse
 
         _wait_for(lambda: not _consult_threads(), "the consult threads to end")
         with sse._spawn_lock:
@@ -140,7 +140,7 @@ class Host:
                 self.errors.append(exc)
 
     def _handle(self, payload: dict) -> None:
-        from pathly_orchestrator.eventlog import append_event
+        from sky_tower_orchestrator.eventlog import append_event
 
         if payload.get("type") != "TERMINAL_SPAWN":
             return
@@ -222,7 +222,7 @@ def test_a_routed_question_reaches_a_terminal_spawn_for_a_consult_run(client, pr
     )
     body = _fragment_post("feature", FEATURE)
 
-    with Host(project / "pathly" / "features" / FEATURE) as host:
+    with Host(project / "tower" / "features" / FEATURE) as host:
         resp = client.post("/comms/post", json=body, headers={TOKEN_HEADER: token})
         assert resp.status_code == 200, resp.get_data(as_text=True)
         question = resp.get_json()["message_id"]
@@ -246,15 +246,15 @@ def test_the_consult_fragment_posts_on_the_runs_board():
 
 @pytest.mark.parametrize("skill", ["team/build", "team/review", "team/test"])
 def test_the_composed_team_prompts_post_the_consult_on_the_stage_board(skill):
-    from pathly_orchestrator.fsm_compose import _inject_prompt_vars
-    from pathly_orchestrator.skills.compose import compose_skill
+    from sky_tower_orchestrator.fsm_compose import _inject_prompt_vars
+    from sky_tower_orchestrator.skills.compose import compose_skill
 
     body = _inject_prompt_vars(
         compose_skill(skill, "claude"),
         feature=FEATURE,
         project_root="/x",
         agent_role="builder",
-        storage_path=Path("/x/pathly/features") / FEATURE,
+        storage_path=Path("/x/tower/features") / FEATURE,
         skill=skill,
         board_tier="project",
         run_category="flow",
@@ -267,8 +267,8 @@ def test_the_composed_team_prompts_post_the_consult_on_the_stage_board(skill):
 def test_a_single_runs_question_posted_as_the_fragment_says_is_routed(
     client, project, monkeypatch
 ):
-    from pathly_orchestrator.http_server import sse
-    from pathly_orchestrator.supervisor import consult_router
+    from sky_tower_orchestrator.http_server import sse
+    from sky_tower_orchestrator.supervisor import consult_router
 
     started: list[str] = []
 
@@ -307,8 +307,8 @@ def goal_runs(project, monkeypatch):
     """Start goal flow runs for real (``goal_executor`` -> ``api.start_run``) with the FSM loop
     stubbed (``park`` set: the loop parks the run, as a human checkpoint does), and take every
     run the test started out of the runner registry afterwards."""
-    from pathly_orchestrator.supervisor import base_smoke, orchestrator, registry
-    from pathly_orchestrator.supervisor.goal_executor import start_goal_run
+    from sky_tower_orchestrator.supervisor import base_smoke, orchestrator, registry
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
 
     park: list[bool] = []
 
@@ -354,8 +354,8 @@ def test_a_goal_loop_run_on_the_project_board_has_the_project_scope_tier(goal_ru
 
 
 def test_a_resumed_goal_loop_run_keeps_the_project_scope_tier(goal_runs):
-    from pathly_orchestrator.supervisor import registry
-    from pathly_orchestrator.supervisor.api import resume_parked_run
+    from sky_tower_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor.api import resume_parked_run
 
     goal_runs.park.append(True)
     _, parked = goal_runs.start("loop")
@@ -378,11 +378,11 @@ def test_a_team_build_stage_question_on_the_project_board_is_routed(
     ``fsm_compose.build_prompt`` and the token ``_mint_spawn_token`` mints for its spawn. The
     consult post the prompt gives, sent with that token, is routed (not handed to the person):
     the prompt's board and the token's board come from one place."""
-    from pathly_orchestrator.fsm_compose import build_prompt
-    from pathly_orchestrator.fsm_ops import _load_flow, _resolve_storage_path
-    from pathly_orchestrator.http_server import sse
-    from pathly_orchestrator.supervisor import consult_router
-    from pathly_orchestrator.supervisor.terminal_identity import (
+    from sky_tower_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.fsm_ops import _load_flow, _resolve_storage_path
+    from sky_tower_orchestrator.http_server import sse
+    from sky_tower_orchestrator.supervisor import consult_router
+    from sky_tower_orchestrator.supervisor.terminal_identity import (
         _mint_spawn_token,
         _run_board_scope,
     )
@@ -440,7 +440,7 @@ def test_a_team_build_stage_question_on_the_project_board_is_routed(
 def test_a_project_board_consult_with_its_own_agent_done_leaves_one_invocation(
     project, monkeypatch
 ):
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "0")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "0")
     root = str(project)
     conn = get_db()
     tid = post_message(conn, "project", root, "planner", type="task", text="Parse.")
@@ -462,7 +462,7 @@ def test_a_project_board_consult_with_its_own_agent_done_leaves_one_invocation(
     assert decision.kind == "route", decision
     assert cr.record_route(conn, decision, question)
     assert park_task(conn, tid, [question])
-    storage = project / "pathly" / "project"
+    storage = project / "tower" / "project"
     host = Host(storage)
 
     def spawn(**kwargs) -> dict:

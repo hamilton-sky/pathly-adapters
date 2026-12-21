@@ -18,7 +18,7 @@ def _no_async_embed(monkeypatch):
     module-global one-time-migration guard in db.connection), which otherwise
     causes intermittent 'no such table: comms_messages' flakes when these tests
     run alongside one another or other comms suites."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -26,7 +26,7 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -60,8 +60,8 @@ def _post(
 
 def test_comms_context_channels_get_active_escalations_empty():
     """get_active_escalations returns [] for an empty board."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_active_escalations
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_active_escalations
 
     conn = get_db()
     result = get_active_escalations(conn, boards=["feature"], scopes=["demo"])
@@ -70,8 +70,8 @@ def test_comms_context_channels_get_active_escalations_empty():
 
 def test_comms_context_channels_get_active_escalations_returns_escalation():
     """get_active_escalations returns pending escalation messages."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import (
         get_active_escalations,
         post_message,
     )
@@ -91,8 +91,8 @@ def test_comms_context_channels_get_active_escalations_returns_escalation():
 
 def test_comms_context_channels_escalation_excluded_after_supersede():
     """A superseded escalation is NOT returned by get_active_escalations."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import (
         get_active_escalations,
         post_message,
         supersede_message,
@@ -125,8 +125,8 @@ def test_comms_context_channels_escalation_excluded_after_supersede():
 
 def test_comms_context_channels_get_active_escalations_no_boards():
     """get_active_escalations returns [] when boards or scopes is empty."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_active_escalations
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_active_escalations
 
     conn = get_db()
     assert get_active_escalations(conn, boards=[], scopes=["demo"]) == []
@@ -142,7 +142,7 @@ def test_comms_context_channels_decision_in_governance(client):
     """A pending decision appears under the Governance section."""
     _post(client, "decision", "Use SQLite for all persistence")
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",
@@ -160,7 +160,7 @@ def test_comms_context_channels_escalation_in_governance(client):
     """An active escalation appears under the Governance section."""
     _post(client, "escalation", "Need human sign-off before proceeding")
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",
@@ -178,7 +178,7 @@ def test_comms_context_channels_governance_label_not_in_context(client):
     """Governance section label reads 'always applies — do not override'."""
     _post(client, "decision", "No external API calls")
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",
@@ -197,11 +197,11 @@ def test_comms_context_channels_context_section_advisory_label(client, monkeypat
 
     # Monkeypatch embed to return None so we fall through to recency path —
     # avoids needing a real model in tests
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",
@@ -217,7 +217,7 @@ def test_comms_context_channels_context_section_advisory_label(client, monkeypat
 
 def test_comms_context_channels_empty_board_returns_empty_string():
     """With no messages on any board, retrieve_board_context returns ''."""
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="empty-feature",
@@ -236,7 +236,7 @@ def test_comms_context_channels_superseded_decision_absent_from_governance(clien
     r = client.post("/comms/supersede", json={"old_id": old_id, "new_id": new_id})
     assert r.status_code == 200
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",
@@ -256,11 +256,11 @@ def test_comms_context_channels_governance_and_context_both_present(
     _post(client, "decision", "No external API calls")
     _post(client, "discovery", "Auth bug discovered in session tokens")
 
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",
@@ -296,11 +296,11 @@ def test_comms_context_channels_governance_does_not_starve_context(client, monke
         client, "decision", "Use Redis for caching", board="global", scope="global"
     )  # newer
 
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed", lambda text: None)  # recency path
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="demo",

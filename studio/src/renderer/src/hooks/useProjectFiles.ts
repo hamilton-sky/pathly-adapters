@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../store'
-import { listDir, listDirs } from '../services/pathlyApi'
-import type { PathlyItem, SectionState, TemplateSubdir } from '../types'
+import { listDir, listDirs } from '../services/towerApi'
+import type { SkyTowerItem, SectionState, TemplateSubdir } from '../types'
 import type { Section } from '../components/sidebar/types'
 
-const PATHLY_SECTIONS = [
-  { label: 'Flows',     type: 'flow'     as const, dir: 'src/pathly_data/core/flows'     },
-  { label: 'Skills',    type: 'skill'    as const, dir: 'src/pathly_data/core/skills'    },
-  { label: 'Agents',    type: 'agent'    as const, dir: 'src/pathly_data/core/agents'    },
-  { label: 'Templates', type: 'template' as const, dir: 'src/pathly_data/core/templates' },
+const SKY_TOWER_SECTIONS = [
+  { label: 'Flows',     type: 'flow'     as const, dir: 'src/sky_tower_data/core/flows'     },
+  { label: 'Skills',    type: 'skill'    as const, dir: 'src/sky_tower_data/core/skills'    },
+  { label: 'Agents',    type: 'agent'    as const, dir: 'src/sky_tower_data/core/agents'    },
+  { label: 'Templates', type: 'template' as const, dir: 'src/sky_tower_data/core/templates' },
 ]
 
-// board-scoped-storage P3: the shared buckets (pathly/debugs, pathly/explorations,
-// pathly/fixes) are retired — runs nest under their board (features/<f>/<kind>/<slug>
+// board-scoped-storage P3: the shared buckets (tower/debugs, tower/explorations,
+// tower/fixes) are retired — runs nest under their board (features/<f>/<kind>/<slug>
 // or project/<kind>/<slug>), so the Project section replaces the bucket sections.
 const WORKSPACE_SECTIONS = [
-  { label: 'Project',              type: 'explore' as const, dir: 'pathly/project'              },
-  { label: 'Lessons',              type: 'explore' as const, dir: 'pathly/lessons'              },
-  { label: 'Pipeline-walkthrough', type: 'explore' as const, dir: 'pathly/pipeline-walkthrough' },
+  { label: 'Project',              type: 'explore' as const, dir: 'tower/project'              },
+  { label: 'Lessons',              type: 'explore' as const, dir: 'tower/lessons'              },
+  { label: 'Pipeline-walkthrough', type: 'explore' as const, dir: 'tower/pipeline-walkthrough' },
 ]
 
 const USER_LIBRARY_SECTIONS = [
@@ -28,10 +28,10 @@ const USER_LIBRARY_SECTIONS = [
 ]
 
 const WORKSPACE_USER_SECTIONS = [
-  { label: 'My Agents',    type: 'agent'    as const, dir: 'pathly/agents'    },
-  { label: 'My Skills',    type: 'skill'    as const, dir: 'pathly/skills'    },
-  { label: 'My Templates', type: 'template' as const, dir: 'pathly/templates' },
-  { label: 'My Flows',     type: 'flow'     as const, dir: 'pathly/flows'     },
+  { label: 'My Agents',    type: 'agent'    as const, dir: 'tower/agents'    },
+  { label: 'My Skills',    type: 'skill'    as const, dir: 'tower/skills'    },
+  { label: 'My Templates', type: 'template' as const, dir: 'tower/templates' },
+  { label: 'My Flows',     type: 'flow'     as const, dir: 'tower/flows'     },
 ]
 
 const INITIAL_SECTIONS: Record<string, SectionState> = {
@@ -55,14 +55,14 @@ const INITIAL_SECTIONS: Record<string, SectionState> = {
 async function loadSubdirAwareSection(
   dir: string,
   type: 'flow' | 'skill' | 'agent' | 'template' | 'debug' | 'explore',
-): Promise<{ items: PathlyItem[]; subdirs: TemplateSubdir[] | null }> {
+): Promise<{ items: SkyTowerItem[]; subdirs: TemplateSubdir[] | null }> {
   if (type === 'template') {
     try {
       const subdirNames = await listDirs(dir)
       const subdirs: TemplateSubdir[] = []
       for (const subdirName of subdirNames) {
         const subdirPath = `${dir}/${subdirName}`
-        let files: PathlyItem[] = []
+        let files: SkyTowerItem[] = []
         try {
           const fileNames = await listDir(subdirPath)
           files = fileNames
@@ -83,13 +83,13 @@ async function loadSubdirAwareSection(
       const subdirNames = await listDirs(dir)
       const subdirSet = new Set(subdirNames)
       const fileNames = names.filter((n) => !subdirSet.has(n))
-      const items: PathlyItem[] = fileNames.map((name) => ({
+      const items: SkyTowerItem[] = fileNames.map((name) => ({
         name, path: `${dir}/${name}`, type,
       }))
       const subdirs: TemplateSubdir[] = []
       for (const subdirName of subdirNames) {
         const subdirPath = `${dir}/${subdirName}`
-        let files: PathlyItem[] = []
+        let files: SkyTowerItem[] = []
         try {
           const subFiles = await listDir(subdirPath)
           files = subFiles
@@ -100,7 +100,7 @@ async function loadSubdirAwareSection(
       }
       return { items, subdirs }
     } catch {
-      const items: PathlyItem[] = names.map((name) => ({
+      const items: SkyTowerItem[] = names.map((name) => ({
         name, path: `${dir}/${name}`, type,
       }))
       return { items, subdirs: [] }
@@ -113,7 +113,7 @@ async function loadSubdirAwareSection(
 // board-scoped-storage P3: 'project' is a known dir (its own section above); the retired
 // buckets ('debugs'/'explorations') are dropped so a stray reappearance surfaces visibly
 // as a custom section instead of silently loading into a dead bucket view.
-const KNOWN_PATHLY_DIRS = new Set(['features', 'project', 'plans', 'agents', 'skills', 'templates', 'flows', 'lessons', 'pipeline-walkthrough'])
+const KNOWN_SKY_TOWER_DIRS = new Set(['features', 'project', 'plans', 'agents', 'skills', 'templates', 'flows', 'lessons', 'pipeline-walkthrough'])
 
 export function useProjectFiles(): {
   sections: Record<string, SectionState>
@@ -121,16 +121,16 @@ export function useProjectFiles(): {
   loadItems: () => Promise<void>
   customWorkspaceSections: Section[]
 } {
-  const { projectPath, pathlyRoot, pathlyUserHome } = useStore()
+  const { projectPath, towerRoot, towerUserHome } = useStore()
   const [sections, setSections] = useState<Record<string, SectionState>>(INITIAL_SECTIONS)
   const [customWorkspaceSections, setCustomWorkspaceSections] = useState<Section[]>([])
 
-  // Section A (Flows/Skills/Agents/Templates) loads from the pathly installation,
+  // Section A (Flows/Skills/Agents/Templates) loads from the tower installation,
   // not the open workspace project.
-  const coreRoot = pathlyRoot
+  const coreRoot = towerRoot
 
   const loadItems = useCallback(async (): Promise<void> => {
-    for (const section of PATHLY_SECTIONS) {
+    for (const section of SKY_TOWER_SECTIONS) {
       if (!coreRoot) {
         if (section.type === 'template') {
           setSections((prev) => ({ ...prev, [section.label]: { ...prev[section.label], items: [], subdirs: [] } }))
@@ -146,7 +146,7 @@ export function useProjectFiles(): {
           const subdirs: TemplateSubdir[] = []
           for (const subdirName of subdirNames) {
             const subdirPath = `${dir}/${subdirName}`
-            let files: PathlyItem[] = []
+            let files: SkyTowerItem[] = []
             try {
               const fileNames = await listDir(subdirPath)
               files = fileNames
@@ -163,12 +163,12 @@ export function useProjectFiles(): {
             const subdirNames = await listDirs(dir)
             const subdirSet = new Set(subdirNames)
             const fileNames = names.filter((n) => !subdirSet.has(n))
-            const items: PathlyItem[] = fileNames.map((name) => ({
+            const items: SkyTowerItem[] = fileNames.map((name) => ({
               name, path: `${dir}/${name}`, type: section.type,
             }))
             for (const subdirName of subdirNames) {
               const subdirPath = `${dir}/${subdirName}`
-              let files: PathlyItem[] = []
+              let files: SkyTowerItem[] = []
               try {
                 const subFiles = await listDir(subdirPath)
                 files = subFiles
@@ -179,7 +179,7 @@ export function useProjectFiles(): {
             }
             setSections((prev) => ({ ...prev, [section.label]: { ...prev[section.label], items, subdirs } }))
           } catch {
-            const items: PathlyItem[] = names.map((name) => ({
+            const items: SkyTowerItem[] = names.map((name) => ({
               name, path: `${dir}/${name}`, type: section.type,
             }))
             setSections((prev) => ({ ...prev, [section.label]: { ...prev[section.label], items, subdirs } }))
@@ -194,10 +194,10 @@ export function useProjectFiles(): {
       }
     }
 
-    // User library — global ~/.pathly sections
-    if (pathlyUserHome) {
+    // User library — global ~/.sky-tower sections
+    if (towerUserHome) {
       for (const section of USER_LIBRARY_SECTIONS) {
-        const dir = `${pathlyUserHome}/${section.dir}`
+        const dir = `${towerUserHome}/${section.dir}`
         const result = await loadSubdirAwareSection(dir, section.type)
         setSections((prev) => ({
           ...prev,
@@ -217,14 +217,14 @@ export function useProjectFiles(): {
       }))
     }
 
-    // Discover any custom folders at pathly/ root (not in known dirs)
+    // Discover any custom folders at tower/ root (not in known dirs)
     try {
-      const pathlyRootDirs = await listDirs(`${projectPath}/pathly`).catch(() => [] as string[])
-      const customDirs = pathlyRootDirs.filter((d) => !KNOWN_PATHLY_DIRS.has(d))
+      const towerRootDirs = await listDirs(`${projectPath}/tower`).catch(() => [] as string[])
+      const customDirs = towerRootDirs.filter((d) => !KNOWN_SKY_TOWER_DIRS.has(d))
       const discovered: Section[] = []
       for (const dirName of customDirs) {
         const label = dirName.charAt(0).toUpperCase() + dirName.slice(1)
-        const dir = `pathly/${dirName}`
+        const dir = `tower/${dirName}`
         discovered.push({ label, type: 'explore', dir })
         const result = await loadSubdirAwareSection(`${projectPath}/${dir}`, 'explore')
         setSections((prev) => ({
@@ -233,7 +233,7 @@ export function useProjectFiles(): {
         }))
       }
       setCustomWorkspaceSections(discovered)
-    } catch { /* pathly/ root not found */ }
+    } catch { /* tower/ root not found */ }
 
     // Workspace user sections — project-local authoring dirs
     for (const section of WORKSPACE_USER_SECTIONS) {
@@ -244,18 +244,18 @@ export function useProjectFiles(): {
         [section.label]: { ...prev[section.label], items: result.items, subdirs: result.subdirs ?? undefined },
       }))
     }
-  }, [coreRoot, projectPath, pathlyUserHome])
+  }, [coreRoot, projectPath, towerUserHome])
 
   useEffect(() => {
     void loadItems()
     if (!projectPath) return
-    const watchApi = window.pathly?.watch
+    const watchApi = window.tower?.watch
     if (!watchApi) return
     const { watchWorkspace, onWorkspaceChanged } = watchApi
     if (!watchWorkspace || !onWorkspaceChanged) return
     void watchWorkspace(projectPath)
     return onWorkspaceChanged(() => { void loadItems() })
-  }, [coreRoot, projectPath, pathlyUserHome, loadItems])
+  }, [coreRoot, projectPath, towerUserHome, loadItems])
 
   return { sections, setSections, loadItems, customWorkspaceSections }
 }

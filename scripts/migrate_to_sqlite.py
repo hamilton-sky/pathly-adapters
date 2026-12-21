@@ -1,10 +1,10 @@
 """
-Migrate existing pathly/plans/ feature directories from STATE.json to SQLite.
+Migrate existing tower/plans/ feature directories from STATE.json to SQLite.
 
 CLI:
     python scripts/migrate_to_sqlite.py [--plans-dir PATH] [--limit N] [--dry-run]
 
-Default --plans-dir: pathly/plans
+Default --plans-dir: tower/plans
 --limit N: only process the N most recently modified features (default: all)
 
 For each feature subdirectory (skips .archive and non-directories):
@@ -59,7 +59,7 @@ def migrate_feature(
         print(f"[dry-run] [{feature}]: events={event_count} state={state_status}")
         return
 
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     conn = _db.get_db()
 
@@ -95,12 +95,12 @@ def migrate_feature(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Migrate pathly/plans/ feature dirs from .json/.jsonl to SQLite"
+        description="Migrate tower/plans/ feature dirs from .json/.jsonl to SQLite"
     )
     parser.add_argument(
         "--plans-dir",
-        default="pathly/plans",
-        help="Root directory containing feature subdirs (default: pathly/plans)",
+        default="tower/plans",
+        help="Root directory containing feature subdirs (default: tower/plans)",
     )
     parser.add_argument(
         "--limit",
@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: plans-dir not found: {plans_dir}", file=sys.stderr)
         return 1
 
-    # project_root is two levels up from pathly/plans/
+    # project_root is two levels up from tower/plans/
     project_root = str(plans_dir.parent.parent)
 
     entries = sorted(

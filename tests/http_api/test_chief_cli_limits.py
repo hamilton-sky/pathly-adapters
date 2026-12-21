@@ -1,5 +1,5 @@
-"""chief-agent 20, B3 to B5: `pathly api` never ends in a traceback, reads and prints a bounded
-amount, and `pathly help` lists the acknowledge route.
+"""chief-agent 20, B3 to B5: `tower api` never ends in a traceback, reads and prints a bounded
+amount, and `tower help` lists the acknowledge route.
 
 * B3: a token or server secret `http.client` refuses as a header value (a newline, a character
   outside latin-1), and a body nested deep enough to overflow the JSON parser, were tracebacks and
@@ -32,13 +32,13 @@ from chief_cite_support import (
 from chief_cli_support import (
     NO_TOKEN,
     _no_watcher_outlives_its_test,
-    pathly,
+    tower,
     server,
     stub,
 )
 from chief_gate_support import project
 
-from pathly_orchestrator import chief_cli
+from sky_tower_orchestrator import chief_cli
 
 MAX_BODY = 1_048_576
 MAX_ANSWER = 262_144
@@ -62,13 +62,13 @@ def _sent_nothing(ran, stub) -> None:
     ids=["newline", "crlf", "euro-sign", "cjk"],
 )
 def test_a_token_a_header_cannot_carry_is_a_usage_error_that_never_shows_it(
-    stub, pathly, token
+    stub, tower, token
 ):
-    ran = pathly("api", "POST", "/comms/post", OBJECT, token=token + "x")
+    ran = tower("api", "POST", "/comms/post", OBJECT, token=token + "x")
 
     _sent_nothing(ran, stub)
     assert ran.err.strip().splitlines() == [
-        "pathly: PATHLY_RUN_TOKEN holds a character an HTTP header cannot carry"
+        "tower: SKY_TOWER_RUN_TOKEN holds a character an HTTP header cannot carry"
     ]
     assert "SECRET" not in ran.err and "Evil" not in ran.err
 
@@ -79,69 +79,69 @@ def test_a_token_a_header_cannot_carry_is_a_usage_error_that_never_shows_it(
     ids=["newline", "carriage-return", "euro-sign", "cjk"],
 )
 def test_a_server_secret_a_header_cannot_carry_is_a_usage_error_that_never_shows_it(
-    stub, pathly, monkeypatch, secret
+    stub, tower, monkeypatch, secret
 ):
-    monkeypatch.setenv("PATHLY_API_SECRET", secret)
+    monkeypatch.setenv("SKY_TOWER_API_SECRET", secret)
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     _sent_nothing(ran, stub)
     assert ran.err.strip().splitlines() == [
-        "pathly: the server secret holds a character an HTTP header cannot carry"
+        "tower: the server secret holds a character an HTTP header cannot carry"
     ]
     assert "hide-me" not in ran.err
 
 
-def test_a_secret_file_that_is_not_text_is_a_usage_error_not_a_traceback(stub, pathly):
-    secret_file = Path.home() / ".pathly" / "server_secret.txt"
+def test_a_secret_file_that_is_not_text_is_a_usage_error_not_a_traceback(stub, tower):
+    secret_file = Path.home() / ".sky-tower" / "server_secret.txt"
     secret_file.parent.mkdir(parents=True, exist_ok=True)
     secret_file.write_bytes(b"\xff\xfe\x80 not utf-8")
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     _sent_nothing(ran, stub)
     assert ran.err.strip().splitlines() == [
-        "pathly: the server secret cannot be read as text"
+        "tower: the server secret cannot be read as text"
     ]
 
 
 def test_an_ordinary_token_and_secret_and_a_latin_1_letter_are_sent_as_before(
-    stub, pathly, monkeypatch
+    stub, tower, monkeypatch
 ):
-    monkeypatch.setenv("PATHLY_API_SECRET", "s3cr3t-é-value")
+    monkeypatch.setenv("SKY_TOWER_API_SECRET", "s3cr3t-é-value")
 
-    ran = pathly("api", "POST", "/comms/post", OBJECT, token="tok-abc_DEF-123")
+    ran = tower("api", "POST", "/comms/post", OBJECT, token="tok-abc_DEF-123")
 
     assert ran.code == 0, ran
     headers = stub.got[0]["headers"]
-    assert headers["x-pathly-run-token"] == "tok-abc_DEF-123"
-    assert headers["x-pathly-secret"] == "s3cr3t-é-value"
+    assert headers["x-tower-run-token"] == "tok-abc_DEF-123"
+    assert headers["x-tower-secret"] == "s3cr3t-é-value"
     assert stub.got[0]["body"] == OBJECT.encode()
 
 
 DEEP = '{"a": ' + "[" * 20_000 + "]" * 20_000 + "}"
 
 
-def test_a_body_nested_too_deeply_is_a_usage_error_given_as_an_argument(stub, pathly):
-    ran = pathly("api", "POST", "/comms/post", DEEP, token=TOKEN)
+def test_a_body_nested_too_deeply_is_a_usage_error_given_as_an_argument(stub, tower):
+    ran = tower("api", "POST", "/comms/post", DEEP, token=TOKEN)
 
     _sent_nothing(ran, stub)
-    assert ran.err.strip().splitlines() == ["pathly: the body is nested too deeply"]
+    assert ran.err.strip().splitlines() == ["tower: the body is nested too deeply"]
 
 
 def test_a_body_nested_too_deeply_is_a_usage_error_read_from_standard_input(
-    stub, pathly
+    stub, tower
 ):
-    ran = pathly("api", "POST", "/comms/post", "-", token=TOKEN, stdin=DEEP)
+    ran = tower("api", "POST", "/comms/post", "-", token=TOKEN, stdin=DEEP)
 
     _sent_nothing(ran, stub)
-    assert ran.err.strip().splitlines() == ["pathly: the body is nested too deeply"]
+    assert ran.err.strip().splitlines() == ["tower: the body is nested too deeply"]
 
 
-def test_a_body_nested_a_few_levels_is_still_sent(stub, pathly):
+def test_a_body_nested_a_few_levels_is_still_sent(stub, tower):
     body = '{"a": ' + "[" * 50 + "]" * 50 + "}"
 
-    ran = pathly("api", "POST", "/comms/post", body, token=TOKEN)
+    ran = tower("api", "POST", "/comms/post", body, token=TOKEN)
 
     assert ran.code == 0, ran
     assert stub.got[0]["body"] == body.encode()
@@ -162,9 +162,9 @@ def test_the_limits_are_named_constants_with_the_documented_values():
 
 
 def test_a_body_from_standard_input_over_1_mib_is_a_usage_error_and_sends_nothing(
-    stub, pathly
+    stub, tower
 ):
-    ran = pathly(
+    ran = tower(
         "api", "POST", "/comms/post", "-", token=TOKEN, stdin=_object_of(MAX_BODY + 1)
     )
 
@@ -172,21 +172,21 @@ def test_a_body_from_standard_input_over_1_mib_is_a_usage_error_and_sends_nothin
     assert str(MAX_BODY) in ran.err and "standard input" in ran.err
 
 
-def test_a_body_from_standard_input_of_exactly_1_mib_is_sent(stub, pathly):
+def test_a_body_from_standard_input_of_exactly_1_mib_is_sent(stub, tower):
     body = _object_of(MAX_BODY)
     assert len(body.encode()) == MAX_BODY
 
-    ran = pathly("api", "POST", "/comms/post", "-", token=TOKEN, stdin=body)
+    ran = tower("api", "POST", "/comms/post", "-", token=TOKEN, stdin=body)
 
     assert ran.code == 0, ran
     assert stub.got[0]["body"] == body.encode()
 
 
-def test_the_limit_counts_bytes_not_characters(stub, pathly):
+def test_the_limit_counts_bytes_not_characters(stub, tower):
     text = _object_of(MAX_BODY // 2 + 100, filler="é")
     assert len(text) <= MAX_BODY < len(text.encode())
 
-    ran = pathly("api", "POST", "/comms/post", "-", token=TOKEN, stdin=text)
+    ran = tower("api", "POST", "/comms/post", "-", token=TOKEN, stdin=text)
 
     _sent_nothing(ran, stub)
 
@@ -207,7 +207,7 @@ def test_standard_input_is_read_up_to_the_limit_and_not_whole(
     stub, monkeypatch, capsys
 ):
     stream = _Counting(_object_of(3 * MAX_BODY))
-    monkeypatch.setenv("PATHLY_RUN_TOKEN", TOKEN)
+    monkeypatch.setenv("SKY_TOWER_RUN_TOKEN", TOKEN)
     monkeypatch.setattr(sys, "stdin", stream)
 
     code = chief_cli.main(["api", "POST", "/comms/post", "-"])
@@ -228,11 +228,11 @@ def _shown(ran) -> bytes:
 
 
 def test_an_answer_over_256_kib_is_printed_up_to_256_kib_and_the_cut_is_said(
-    stub, pathly
+    stub, tower
 ):
     _answered(stub, MAX_ANSWER + 5_000)
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     assert ran.code == 0, ran
     assert _shown(ran) == b"y" * MAX_ANSWER
@@ -241,39 +241,37 @@ def test_an_answer_over_256_kib_is_printed_up_to_256_kib_and_the_cut_is_said(
     assert "cut" in lines[0] and str(MAX_ANSWER) in lines[0]
 
 
-def test_an_answer_of_exactly_256_kib_is_printed_whole_and_not_called_cut(stub, pathly):
+def test_an_answer_of_exactly_256_kib_is_printed_whole_and_not_called_cut(stub, tower):
     _answered(stub, MAX_ANSWER)
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     assert ran.code == 0, ran
     assert _shown(ran) == b"y" * MAX_ANSWER
     assert ran.err == ""
 
 
-def test_an_answer_one_byte_over_the_limit_loses_that_byte(stub, pathly):
+def test_an_answer_one_byte_over_the_limit_loses_that_byte(stub, tower):
     _answered(stub, MAX_ANSWER + 1)
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     assert _shown(ran) == b"y" * MAX_ANSWER
     assert "cut" in ran.err
 
 
 @pytest.mark.parametrize("status, code", [(200, 0), (404, 1), (500, 1)])
-def test_a_cut_answer_still_exits_by_its_status(stub, pathly, status, code):
+def test_a_cut_answer_still_exits_by_its_status(stub, tower, status, code):
     _answered(stub, 2 * MAX_ANSWER, status=status)
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     assert ran.code == code, ran
     assert "cut" in ran.err
     assert (f"HTTP {status}" in ran.err) == (code == 1)
 
 
-def test_the_answer_is_read_in_bounded_pieces_and_never_whole(
-    stub, pathly, monkeypatch
-):
+def test_the_answer_is_read_in_bounded_pieces_and_never_whole(stub, tower, monkeypatch):
     asked: list[int | None] = []
     got: list[int] = []
     original = http.client.HTTPResponse.read
@@ -287,17 +285,17 @@ def test_the_answer_is_read_in_bounded_pieces_and_never_whole(
     monkeypatch.setattr(http.client.HTTPResponse, "read", read)
     _answered(stub, 3 * MAX_ANSWER)
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     assert ran.code == 0, ran
     assert asked and all(a is not None and 0 < a <= MAX_ANSWER + 1 for a in asked)
     assert sum(got) <= MAX_ANSWER + 1
 
 
-def test_a_multibyte_answer_is_cut_by_bytes_and_says_how_many_were_shown(stub, pathly):
+def test_a_multibyte_answer_is_cut_by_bytes_and_says_how_many_were_shown(stub, tower):
     _answered(stub, MAX_ANSWER, filler="日".encode())
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     shown = _shown(ran)
     assert ran.code == 0, ran
@@ -306,20 +304,20 @@ def test_a_multibyte_answer_is_cut_by_bytes_and_says_how_many_were_shown(stub, p
     assert f"{len(shown)} bytes" in ran.err
 
 
-def test_a_token_cut_in_half_by_the_limit_is_not_printed_in_part(stub, pathly):
+def test_a_token_cut_in_half_by_the_limit_is_not_printed_in_part(stub, tower):
     stub.body = b"y" * (MAX_ANSWER - 6) + TOKEN.encode() + b"z" * 1_000
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     assert "cut" in ran.err
     assert TOKEN[:3] not in _shown(ran).decode()[-12:]
     assert _shown(ran).startswith(b"y" * 100)
 
 
-def test_a_whole_token_inside_a_cut_answer_is_redacted(stub, pathly):
+def test_a_whole_token_inside_a_cut_answer_is_redacted(stub, tower):
     stub.body = b"head " + TOKEN.encode() + b" " + b"y" * (2 * MAX_ANSWER)
 
-    ran = pathly("api", "GET", "/runs?project_root=/p", token=TOKEN)
+    ran = tower("api", "GET", "/runs?project_root=/p", token=TOKEN)
 
     assert TOKEN not in ran.out and "[redacted]" in ran.out
 
@@ -329,11 +327,11 @@ def test_a_whole_token_inside_a_cut_answer_is_redacted(stub, pathly):
 ACKNOWLEDGE = "/comms/acknowledge"
 
 
-def _help_line(pathly, route: str) -> str:
-    for line in pathly("help", token=NO_TOKEN).out.splitlines():
+def _help_line(tower, route: str) -> str:
+    for line in tower("help", token=NO_TOKEN).out.splitlines():
         if line.strip().startswith(route):
             return line
-    raise AssertionError(f"`pathly help` has no line for {route}")
+    raise AssertionError(f"`tower help` has no line for {route}")
 
 
 def _body_of(line: str, **given) -> dict:
@@ -345,25 +343,25 @@ def _body_of(line: str, **given) -> dict:
     return body
 
 
-def test_the_help_has_a_line_for_the_acknowledge_route_with_its_three_keys(pathly):
-    line = _help_line(pathly, "POST " + ACKNOWLEDGE)
+def test_the_help_has_a_line_for_the_acknowledge_route_with_its_three_keys(tower):
+    line = _help_line(tower, "POST " + ACKNOWLEDGE)
 
     assert set(_body_of(line, message_id=1, cite=1)) == {"message_id", "agent", "cite"}
     assert '"agent": "chief"' in line
 
 
 def test_the_body_the_help_line_shows_closes_an_escalation_as_an_operator_chief(
-    server, pathly, project
+    server, tower, project
 ):
     chief = Session("operator", project)
     escalation = post_row("escalation", to_agent="human")
     later()
     typed = chief.type("go ahead with the migration")
     body = _body_of(
-        _help_line(pathly, "POST " + ACKNOWLEDGE), message_id=escalation, cite=typed
+        _help_line(tower, "POST " + ACKNOWLEDGE), message_id=escalation, cite=typed
     )
 
-    ran = pathly("api", "POST", ACKNOWLEDGE, json.dumps(body), token=chief.chief.token)
+    ran = tower("api", "POST", ACKNOWLEDGE, json.dumps(body), token=chief.chief.token)
 
     assert ran.code == 0, ran
     assert acknowledged_by(escalation) == ["chief"]

@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.fsm.gates import _proof
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.fsm.gates import _proof
+from sky_tower_orchestrator.proof import tree
 
-PLAN = "pathly/features/demo/IMPLEMENTATION_PLAN.md"
+PLAN = "tower/features/demo/IMPLEMENTATION_PLAN.md"
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -43,14 +43,14 @@ def repo(tmp_path: Path) -> Path:
     _git(root, "config", "user.name", "test")
     _write(root, "src/app.py", "x = 1\n")
     _write(root, PLAN, "# Plan\n")
-    _write(root, "pathly/features/demo/USER_STORIES.md", "# Stories\n")
+    _write(root, "tower/features/demo/USER_STORIES.md", "# Stories\n")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "initial")
     return root
 
 
 def _storage(root: Path) -> Path:
-    return root / "pathly" / "features" / "demo"
+    return root / "tower" / "features" / "demo"
 
 
 # ── board_home ───────────────────────────────────────────────────────────────
@@ -59,11 +59,11 @@ def _storage(root: Path) -> Path:
 @pytest.mark.parametrize(
     "storage, home",
     [
-        ("pathly/features/demo", "pathly/features/demo/"),
-        ("pathly/features/demo/goals/add-export", "pathly/features/demo/"),
-        ("pathly/project/goals/add-export", "pathly/project/goals/add-export/"),
-        ("pathly/project", "pathly/project/"),
-        ("pathly/plans/legacy", "pathly/plans/legacy/"),
+        ("tower/features/demo", "tower/features/demo/"),
+        ("tower/features/demo/goals/add-export", "tower/features/demo/"),
+        ("tower/project/goals/add-export", "tower/project/goals/add-export/"),
+        ("tower/project", "tower/project/"),
+        ("tower/plans/legacy", "tower/plans/legacy/"),
     ],
 )
 def test_board_home(tmp_path, storage, home):
@@ -86,10 +86,10 @@ def test_stage_writes_for_the_storage_files(
     tmp_path, role, verify, review, plan, feedback
 ):
     may = _proof.stage_writes(_storage(tmp_path / "repo"), role)
-    assert may("pathly/features/demo/VERIFY.md") is verify
-    assert may("pathly/features/demo/REVIEW.md") is review
+    assert may("tower/features/demo/VERIFY.md") is verify
+    assert may("tower/features/demo/REVIEW.md") is review
     assert may(PLAN) is plan
-    assert may("pathly/features/demo/feedback/X.md") is feedback
+    assert may("tower/features/demo/feedback/X.md") is feedback
 
 
 @pytest.mark.parametrize(
@@ -98,9 +98,9 @@ def test_stage_writes_for_the_storage_files(
 def test_upstream_roles_may_write_the_plan_documents_only(tmp_path, role):
     may = _proof.stage_writes(_storage(tmp_path / "repo"), role)
     assert may(PLAN) is True
-    assert may("pathly/features/demo/ARCHITECTURE_PROPOSAL.md") is True
-    assert may("pathly/features/demo/notes/deep.md") is False
-    assert may("pathly/features/other/IMPLEMENTATION_PLAN.md") is False
+    assert may("tower/features/demo/ARCHITECTURE_PROPOSAL.md") is True
+    assert may("tower/features/demo/notes/deep.md") is False
+    assert may("tower/features/other/IMPLEMENTATION_PLAN.md") is False
     assert may("src/app.py") is False
 
 
@@ -108,38 +108,38 @@ def test_upstream_roles_may_write_the_plan_documents_only(tmp_path, role):
 def test_other_roles_may_not_write_the_plan(tmp_path, role):
     may = _proof.stage_writes(_storage(tmp_path / "repo"), role)
     assert may(PLAN) is False
-    assert may("pathly/features/demo/USER_STORIES.md") is False
+    assert may("tower/features/demo/USER_STORIES.md") is False
     assert may("src/app.py") is False
     # A file named like the feedback dir is not inside it.
-    assert may("pathly/features/demo/feedback") is False
+    assert may("tower/features/demo/feedback") is False
 
 
 @pytest.mark.parametrize("role", ["builder", "reviewer", "tester", "planner", "", None])
 def test_every_role_may_write_feedback_exports_and_tsbuildinfo(tmp_path, role):
     may = _proof.stage_writes(_storage(tmp_path / "repo"), role)
-    assert may("pathly/features/demo/feedback/REVIEW_FAILURES.md") is True
-    assert may("pathly/features/demo/feedback/nested/X.md") is True
-    assert may("pathly/features/demo/STATE.json") is True
-    assert may("pathly/features/other/EVENTS.jsonl") is True
-    assert may("pathly/project/BOARD.json") is True
+    assert may("tower/features/demo/feedback/REVIEW_FAILURES.md") is True
+    assert may("tower/features/demo/feedback/nested/X.md") is True
+    assert may("tower/features/demo/STATE.json") is True
+    assert may("tower/features/other/EVENTS.jsonl") is True
+    assert may("tower/project/BOARD.json") is True
     assert may("studio/tsconfig.node.tsbuildinfo") is True
     assert may("src/STATE.json") is False
-    assert may("pathly/features/other/feedback/X.md") is False
+    assert may("tower/features/other/feedback/X.md") is False
 
 
 def test_a_goal_run_writes_its_own_dir_and_the_board_home(tmp_path):
-    storage = tmp_path / "repo" / "pathly" / "features" / "demo" / "goals" / "g1"
+    storage = tmp_path / "repo" / "tower" / "features" / "demo" / "goals" / "g1"
     planner = _proof.stage_writes(storage, "planner")
     builder = _proof.stage_writes(storage, "builder")
 
     assert planner(PLAN) is True
-    assert planner("pathly/features/demo/goals/g1/IMPLEMENTATION_PLAN.md") is True
-    assert planner("pathly/features/demo/goals/other/PLAN.md") is False
+    assert planner("tower/features/demo/goals/g1/IMPLEMENTATION_PLAN.md") is True
+    assert planner("tower/features/demo/goals/other/PLAN.md") is False
     assert builder(PLAN) is False
-    assert builder("pathly/features/demo/goals/g1/VERIFY.md") is True
-    assert builder("pathly/features/demo/VERIFY.md") is False
-    assert builder("pathly/features/demo/goals/g1/feedback/X.md") is True
-    assert builder("pathly/features/demo/feedback/X.md") is False
+    assert builder("tower/features/demo/goals/g1/VERIFY.md") is True
+    assert builder("tower/features/demo/VERIFY.md") is False
+    assert builder("tower/features/demo/goals/g1/feedback/X.md") is True
+    assert builder("tower/features/demo/feedback/X.md") is False
 
 
 # ── explained ────────────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@ def test_a_planner_window_that_left_the_file_alone_does_not_excuse_an_earlier_ed
     storage = _storage(repo)
     _write(repo, PLAN, "# Plan\n\nEdited by the builder first.\n")
     before = tree.snapshot(repo)
-    _write(repo, "pathly/features/demo/ARCHITECTURE_PROPOSAL.md", "# Arch\n")
+    _write(repo, "tower/features/demo/ARCHITECTURE_PROPOSAL.md", "# Arch\n")
     after = tree.snapshot(repo)
 
     now = tree.snapshot(repo)
@@ -192,7 +192,7 @@ def test_a_planner_window_that_left_the_file_alone_does_not_excuse_an_earlier_ed
     assert _proof.explained(repo, PLAN, now, windows, storage) is False
     assert (
         _proof.explained(
-            repo, "pathly/features/demo/ARCHITECTURE_PROPOSAL.md", now, windows, storage
+            repo, "tower/features/demo/ARCHITECTURE_PROPOSAL.md", now, windows, storage
         )
         is True
     )
@@ -200,7 +200,7 @@ def test_a_planner_window_that_left_the_file_alone_does_not_excuse_an_earlier_ed
 
 def test_a_deletion_matches_a_deletion(repo):
     storage = _storage(repo)
-    stories = "pathly/features/demo/USER_STORIES.md"
+    stories = "tower/features/demo/USER_STORIES.md"
     before = tree.snapshot(repo)
     (repo / stories).unlink()
     after = tree.snapshot(repo)
@@ -317,8 +317,8 @@ def test_windows_since_rejects_a_since_that_is_not_a_time(tmp_path):
 
 
 def _set(value: str) -> None:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), "floor.enabled", value)
 

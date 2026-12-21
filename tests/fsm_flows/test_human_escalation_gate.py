@@ -15,15 +15,15 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms import post_message
-from pathly_orchestrator.fsm_ops import complete_stage
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms import post_message
+from sky_tower_orchestrator.fsm_ops import complete_stage
 
 FLOW = {
     "flow": "test",
     "version": 1,
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["BUILDING", "REVIEWING", "DONE"],
     "transitions": {"BUILDING": ["REVIEWING"], "REVIEWING": ["DONE"], "DONE": []},
     "agent_map": {
@@ -48,7 +48,7 @@ def harness(tmp_path, monkeypatch):
         "build_prompt",
         lambda fc, state, sp, goal_id="": f"instructions {state}",
     )
-    storage = tmp_path / "pathly" / "plans" / feature
+    storage = tmp_path / "tower" / "plans" / feature
     storage.mkdir(parents=True)
 
     def reset():
@@ -125,7 +125,7 @@ def test_agent_addressed_escalation_does_not_gate(harness):
 def test_server_written_escalation_does_not_gate(harness):
     """A park notice is the server announcing a checkpoint the feedback file already
     enforces; gating on it too would re-park every resumed run (test_park_resume)."""
-    from pathly_orchestrator.runner.provenance import system_stamp
+    from sky_tower_orchestrator.runner.provenance import system_stamp
 
     post_message(
         harness["conn"],
@@ -153,7 +153,7 @@ def test_broadcast_escalation_does_not_gate(harness):
 
 def test_acknowledged_escalation_stops_gating(harness):
     """The normal way a human clears a gate."""
-    from pathly_orchestrator.db.queries.comms import acknowledge_message
+    from sky_tower_orchestrator.db.queries.comms import acknowledge_message
 
     mid = _escalate(harness["conn"], harness["feature"], "answer me", "human")
     assert "human_gate" in harness["advance"]()
@@ -167,7 +167,7 @@ def test_acknowledged_escalation_stops_gating(harness):
 
 def test_force_past_gate_advances_and_records_the_override(harness):
     """Forcing is allowed — silently forgetting that you forced is not."""
-    from pathly_orchestrator.db.queries.comms import get_messages
+    from sky_tower_orchestrator.db.queries.comms import get_messages
 
     _escalate(
         harness["conn"], harness["feature"], "Option B is not recommended", "human"
@@ -186,7 +186,7 @@ def test_force_past_gate_advances_and_records_the_override(harness):
     assert len(overrides) == 1, "a forced gate must leave a trace on the board"
     assert "Option B is not recommended" in overrides[0]["text"]
     # One force is enough: the forced-past escalation no longer re-blocks every later step.
-    from pathly_orchestrator.fsm_human_gate import open_human_gates
+    from sky_tower_orchestrator.fsm_human_gate import open_human_gates
 
     assert open_human_gates("feature", harness["feature"]) == []
 
@@ -200,9 +200,9 @@ def test_a_truthy_string_does_not_force(harness):
 
 def test_force_past_gate_is_refused_for_an_agent_run():
     """An agent that can force past a human gate is the failure the gate exists to stop."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.http_server import app
 
     token = mint_run_token(
         get_db(), "run-force", "builder", "f", "/tmp/p", "feature", "f"
@@ -210,7 +210,7 @@ def test_force_past_gate_is_refused_for_an_agent_run():
     with app.test_client() as client:
         r = client.post(
             "/complete_stage",
-            headers={"X-Pathly-Run-Token": token},
+            headers={"X-Tower-Run-Token": token},
             json={
                 "flow": "test",
                 "topic": "f",
@@ -224,7 +224,7 @@ def test_force_past_gate_is_refused_for_an_agent_run():
 def test_goal_runs_check_the_parent_board_scope(harness):
     """A goal run's topic is its own slug while its agents post on the parent feature board;
     checking only the topic scope made the gate a silent no-op for every goal run."""
-    from pathly_orchestrator.fsm_human_gate import gate_scopes
+    from sky_tower_orchestrator.fsm_human_gate import gate_scopes
 
     goal = post_message(
         harness["conn"], "feature", harness["feature"], "planner", type="goal", text="g"
@@ -236,8 +236,8 @@ def test_goal_runs_check_the_parent_board_scope(harness):
 
 def test_gate_read_failure_fails_open(monkeypatch):
     """A DB hiccup must not wedge every transition in the product."""
-    import pathly_orchestrator.db.connection as conn_mod
-    from pathly_orchestrator.fsm_human_gate import open_human_gates
+    import sky_tower_orchestrator.db.connection as conn_mod
+    from sky_tower_orchestrator.fsm_human_gate import open_human_gates
 
     def boom():
         raise RuntimeError("db down")
@@ -247,6 +247,6 @@ def test_gate_read_failure_fails_open(monkeypatch):
 
 
 def test_record_override_with_no_gates_is_a_noop():
-    from pathly_orchestrator.fsm_human_gate import record_gate_override
+    from sky_tower_orchestrator.fsm_human_gate import record_gate_override
 
     record_gate_override("feature", "nowhere", [], "human")  # must not raise

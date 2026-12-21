@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.supervisor import file_claims
+from sky_tower_orchestrator.supervisor import file_claims
 
 
 @pytest.fixture(autouse=True)

@@ -27,7 +27,7 @@ VALID = {
 
 @pytest.fixture()
 def client(monkeypatch):
-    from pathly_orchestrator.http_server import app, _rate_counters
+    from sky_tower_orchestrator.http_server import app, _rate_counters
 
     _rate_counters.clear()
     app.config["TESTING"] = True
@@ -39,8 +39,8 @@ def client(monkeypatch):
 @pytest.fixture()
 def ended_run():
     """A headless goal run on the project board that ended in error."""
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic=TOPIC,
@@ -72,8 +72,8 @@ def _runner(client, body):
 
 
 ROUTES = {
-    "retry-verb": (_verb, "pathly_orchestrator.supervisor.api.start_run"),
-    "runner-retry": (_runner, "pathly_orchestrator.supervisor.start_run"),
+    "retry-verb": (_verb, "sky_tower_orchestrator.supervisor.api.start_run"),
+    "runner-retry": (_runner, "sky_tower_orchestrator.supervisor.start_run"),
 }
 
 
@@ -85,7 +85,7 @@ def _started(target: str):
 
 
 def _in_registry() -> bool:
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
 
     with _lock:
         return TOPIC in _registry
@@ -130,12 +130,12 @@ def test_a_retry_with_a_bad_body_keeps_the_ended_run_for_a_valid_retry(
 
 
 def test_runner_retry_with_no_prior_state_keeps_the_defaults(client):
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
 
     with _lock:
         _registry.pop(TOPIC, None)
 
-    with _started("pathly_orchestrator.supervisor.start_run") as start:
+    with _started("sky_tower_orchestrator.supervisor.start_run") as start:
         answer = _runner(client, VALID)
 
     assert answer.status_code == 200, answer.get_data(as_text=True)

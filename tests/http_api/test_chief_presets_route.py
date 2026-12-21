@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.skills import prompt_files
-from pathly_orchestrator.supervisor.chief_presets import BUILT_IN
+from sky_tower_orchestrator.skills import prompt_files
+from sky_tower_orchestrator.supervisor.chief_presets import BUILT_IN
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -69,11 +69,11 @@ def test_a_user_file_reports_the_tier_its_front_matter_names(
     client, global_prompts, project
 ):
     _write(
-        project / "pathly" / "prompts",
+        project / "tower" / "prompts",
         "reviewer",
         "---\ntier: planner\n---\n# Reviewer\nWatch.",
     )
-    _write(project / "pathly" / "prompts", "quiet", "# Quiet\nNo front matter.")
+    _write(project / "tower" / "prompts", "quiet", "# Quiet\nNo front matter.")
     presets = _by_name(
         client.get("/chief/presets", query_string={"project_root": str(project)})
     )
@@ -90,7 +90,7 @@ def test_a_file_named_like_a_built_in_replaces_it_and_can_lower_its_tier(
     client, global_prompts, project
 ):
     _write(
-        project / "pathly" / "prompts",
+        project / "tower" / "prompts",
         "operator",
         "My own operator text, no tier line.",
     )
@@ -108,7 +108,7 @@ def test_global_files_are_listed_and_a_project_file_wins(
     _write(global_prompts, "night", "---\ntier: operator\n---\nGlobal night style.")
     _write(global_prompts, "shared", "---\ntier: planner\n---\nGlobal shared.")
     _write(
-        project / "pathly" / "prompts",
+        project / "tower" / "prompts",
         "shared",
         "---\ntier: status\n---\nProject shared.",
     )
@@ -124,7 +124,7 @@ def test_global_files_are_listed_and_a_project_file_wins(
 def test_without_a_project_root_only_built_ins_and_global_files(
     client, global_prompts, project
 ):
-    _write(project / "pathly" / "prompts", "local", "---\ntier: planner\n---\nLocal.")
+    _write(project / "tower" / "prompts", "local", "---\ntier: planner\n---\nLocal.")
     _write(global_prompts, "night", "Global.")
     names = list(_by_name(client.get("/chief/presets")))
     assert names == ["status", "planner", "operator", "night"]

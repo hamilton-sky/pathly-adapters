@@ -14,7 +14,7 @@ import yaml
 
 def _load(flow_name: str) -> dict:
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath(f"core/flows/{flow_name}.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -22,7 +22,7 @@ def _load(flow_name: str) -> dict:
 
 
 def _skill_exists(skill: str) -> bool:
-    return files("pathly_data").joinpath(f"core/skills/{skill}.md").is_file()
+    return files("sky_tower_data").joinpath(f"core/skills/{skill}.md").is_file()
 
 
 def test_team_build_flow_valid():
@@ -78,7 +78,7 @@ def test_new_stage_skills_exist():
 
 def test_flows_load_via_fsm_loader():
     """The FSM _load_flow reads both new flows from the packaged files (project_root=None)."""
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     assert _load_flow("team-build")["flow"] == "team-build"
     assert _load_flow("consultation")["flow"] == "consultation"
@@ -87,7 +87,7 @@ def test_flows_load_via_fsm_loader():
 def test_flow_config_roundtrips_escalation_and_custom_keys():
     """Decompose→assemble is lossless for escalation_routing AND arbitrary custom keys
     (the DB round-trip must not drop flow-level config)."""
-    from pathly_orchestrator.db.queries.flow_defs import (
+    from sky_tower_orchestrator.db.queries.flow_defs import (
         _assemble_from_parts,
         _decompose_flow_dict,
     )
@@ -118,7 +118,7 @@ def test_team_build_escalation_survives_db_backed_load(tmp_path):
     """The real runtime path: _refresh_flows seeds team-build into the DB (decomposed),
     and _load_flow reassembles it WITH escalation_routing — i.e. the 3-tier feature is
     not silently dropped in production."""
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     flow = _load_flow("team-build", project_root=str(tmp_path))
     assert flow.get("escalation_routing", {}).get("REVIEW_FAILURES") == "planner"

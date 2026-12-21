@@ -20,7 +20,7 @@ FLOW_CONFIG = {
 
 
 def _storage(tmp_path: Path, feature: str = "test-feature") -> Path:
-    p = tmp_path / "pathly" / "features" / feature
+    p = tmp_path / "tower" / "features" / feature
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -28,7 +28,7 @@ def _storage(tmp_path: Path, feature: str = "test-feature") -> Path:
 def test_build_prompt_stage_override_verbatim_and_tail_appended(tmp_path, monkeypatch):
     """agent_text == the (var-substituted) override; compose is skipped entirely; the
     context/history/board tail still appends, exactly like a composed stage."""
-    import pathly_orchestrator.fsm_compose as fsm_compose
+    import sky_tower_orchestrator.fsm_compose as fsm_compose
 
     mock_load_agent_text = MagicMock(
         return_value="SHOULD NOT APPEAR — compose was skipped"
@@ -36,7 +36,7 @@ def test_build_prompt_stage_override_verbatim_and_tail_appended(tmp_path, monkey
     monkeypatch.setattr(fsm_compose, "_load_agent_text", mock_load_agent_text)
 
     storage_path = _storage(tmp_path)
-    from pathly_orchestrator.eventlog import append_event
+    from sky_tower_orchestrator.eventlog import append_event
 
     append_event(
         str(storage_path),
@@ -69,7 +69,7 @@ def test_build_prompt_stage_override_verbatim_and_tail_appended(tmp_path, monkey
 
 def test_build_prompt_stage_override_absent_composes_normally(tmp_path, monkeypatch):
     """Baseline: no stage_override → the bare agent still composes via _load_agent_text."""
-    import pathly_orchestrator.fsm_compose as fsm_compose
+    import sky_tower_orchestrator.fsm_compose as fsm_compose
 
     monkeypatch.setattr(fsm_compose, "_load_agent_text", lambda *_: "base agent text")
 
@@ -82,8 +82,8 @@ def test_build_prompt_stage_override_absent_composes_normally(tmp_path, monkeypa
 def test_build_prompt_stage_override_skips_stage_selection(tmp_path):
     """R4 — an override must NOT be re-run through _apply_stage_selection (never
     double-trim). Contrast: the SAME ability_ids appended when no override is set."""
-    from pathly_orchestrator.fsm_compose import build_prompt
-    from pathly_orchestrator.skills.abilities import write_ability
+    from sky_tower_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.skills.abilities import write_ability
 
     write_ability(
         "build",
@@ -117,7 +117,7 @@ def _routing_flow() -> dict:
     return {
         "version": 1,
         "flow": "test",
-        "storage_path": "pathly/features/{topic}/",
+        "storage_path": "tower/features/{topic}/",
         "states": ["BUILDING"],
         "transitions": {"BUILDING": []},
         "agent_map": {"BUILDING": "builder"},
@@ -130,7 +130,7 @@ def _routing_flow() -> dict:
 def test_next_action_threads_stage_override_for_current_state(tmp_path, monkeypatch):
     """next_action picks the override keyed by the CURRENT state and passes it through as
     build_prompt's stage_override kwarg — an entry for a DIFFERENT state is ignored."""
-    import pathly_orchestrator.fsm_ops as fsm_ops
+    import sky_tower_orchestrator.fsm_ops as fsm_ops
 
     monkeypatch.setattr(fsm_ops, "_load_flow", lambda *_: _routing_flow())
     captured: dict = {}
@@ -159,7 +159,7 @@ def test_next_action_threads_stage_override_for_current_state(tmp_path, monkeypa
 def test_next_action_stage_override_empty_when_absent(tmp_path, monkeypatch):
     """No stage_overrides in the request → build_prompt gets stage_override="" (compose
     normally) — the zero-cost common path."""
-    import pathly_orchestrator.fsm_ops as fsm_ops
+    import sky_tower_orchestrator.fsm_ops as fsm_ops
 
     monkeypatch.setattr(fsm_ops, "_load_flow", lambda *_: _routing_flow())
     captured: dict = {}

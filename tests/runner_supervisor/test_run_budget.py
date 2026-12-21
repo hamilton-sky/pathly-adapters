@@ -12,14 +12,14 @@ import logging
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms_messages import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms_messages import (
     post_message,
     soft_delete_message,
 )
-from pathly_orchestrator.supervisor import run_budget
-from pathly_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor import run_budget
+from sky_tower_orchestrator.supervisor.state import RunnerState
 
 
 def _state(
@@ -161,12 +161,12 @@ def test_it_logs_when_it_raises_the_cap_and_is_quiet_otherwise(caplog):
     _add_tasks(5)
     state = _state()
 
-    with caplog.at_level(logging.INFO, logger="pathly.supervisor"):
+    with caplog.at_level(logging.INFO, logger="tower.supervisor"):
         run_budget.refresh(state)
     assert "60" in caplog.text and "max_iterations" in caplog.text
 
     caplog.clear()
-    with caplog.at_level(logging.INFO, logger="pathly.supervisor"):
+    with caplog.at_level(logging.INFO, logger="tower.supervisor"):
         run_budget.refresh(state)
     assert "max_iterations" not in caplog.text
 
@@ -175,7 +175,7 @@ def test_it_never_raises_and_leaves_the_cap_when_the_db_fails():
     state = _state(max_iterations=10)
 
     with patch(
-        "pathly_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
+        "sky_tower_orchestrator.db.queries.comms_tasks.count_tasks_for_goal",
         side_effect=RuntimeError("db is gone"),
     ):
         run_budget.refresh(state)
@@ -188,7 +188,7 @@ def test_it_never_raises_when_the_attempts_setting_cannot_be_read():
     state = _state()
 
     with patch(
-        "pathly_orchestrator.supervisor.task_retry.resolve_max_attempts",
+        "sky_tower_orchestrator.supervisor.task_retry.resolve_max_attempts",
         side_effect=RuntimeError("settings are gone"),
     ):
         run_budget.refresh(state)
@@ -200,7 +200,7 @@ def test_it_never_raises_when_the_attempts_setting_cannot_be_read():
 
 
 def test_resolve_stage_supervised_refreshes_the_budget_first(tmp_path):
-    from pathly_orchestrator.supervisor.orchestrator_stage import (
+    from sky_tower_orchestrator.supervisor.orchestrator_stage import (
         _resolve_stage_supervised,
     )
 
@@ -218,7 +218,7 @@ def test_resolve_stage_supervised_refreshes_the_budget_first(tmp_path):
 
 
 def test_the_budget_is_raised_even_when_the_stage_is_then_blocked_on_a_human(tmp_path):
-    from pathly_orchestrator.supervisor.orchestrator_stage import (
+    from sky_tower_orchestrator.supervisor.orchestrator_stage import (
         _resolve_stage_supervised,
     )
 

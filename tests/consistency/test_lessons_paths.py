@@ -2,7 +2,7 @@
 
 This pipeline was dead: `utilities/lessons.md` told the agent to write
 `LESSONS.md` "in the project root", `planning/plan.md` told the planner to read
-it from the project root, and the files actually live in `pathly/lessons/` —
+it from the project root, and the files actually live in `tower/lessons/` —
 the location the root CLAUDE.md layout table documents. No code reads them
 (`grep LESSONS src/ studio/src/` is empty); the only reader is an agent
 following a skill, so the mismatch produced no error, no log line, and no
@@ -21,8 +21,8 @@ import pytest
 
 from tests._paths import SRC
 
-_SKILLS = SRC / "pathly_data/core/skills"
-_CANONICAL_DIR = "pathly/lessons/"
+_SKILLS = SRC / "sky_tower_data/core/skills"
+_CANONICAL_DIR = "tower/lessons/"
 
 # Every skill that names a lessons file, and what it does with it.
 _LESSONS_SKILLS = [
@@ -40,7 +40,7 @@ _BARE_REF = re.compile(r"(?<!lessons/)\bLESSONS(?:_CANDIDATE)?\.md\b")
 
 @pytest.mark.parametrize("rel", _LESSONS_SKILLS)
 def test_every_lessons_reference_is_canonically_pathed(rel):
-    """No skill may name LESSONS.md without the pathly/lessons/ prefix."""
+    """No skill may name LESSONS.md without the tower/lessons/ prefix."""
     text = (_SKILLS / rel).read_text(encoding="utf-8")
     bare = _BARE_REF.findall(text)
     assert not bare, (

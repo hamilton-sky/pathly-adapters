@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 
-const POS_KEY = 'pathly:dockPos'
+const POS_KEY = 'tower:dockPos'
 const DRAG_THRESHOLD = 4 // px — below this a pointerdown is a click, not a drag
 
 interface Pos { x: number; y: number }

@@ -1,8 +1,8 @@
 // abilities — the client seam to layer-3 ability FILES (/skills/abilities).
 //
 // An ability is a user-authored approach/domain pack stored as markdown:
-//   <project>/pathly/abilities/<category>/<name>.md   project-scoped (git-trackable)
-//   ~/.pathly/abilities/<category>/<name>.md          global (cross-project)
+//   <project>/tower/abilities/<category>/<name>.md   project-scoped (git-trackable)
+//   ~/.sky-tower/abilities/<category>/<name>.md          global (cross-project)
 // Its id is "<category>/<name>". They are FILES (not prompt_library rows) so they're
 // browsable in the Library, editable in the MD editor, ##-splittable, and git-trackable —
 // read at compose time exactly like fragments. Every call fails soft.

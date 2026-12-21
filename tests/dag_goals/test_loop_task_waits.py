@@ -37,19 +37,19 @@ class _State:
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 def _conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 def _task(scope: str, text: str, goal_id=None, depends_on=None) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = _conn()
     tid = post_message(
@@ -76,7 +76,7 @@ def _row(tid: str) -> dict:
 
 def _ask(scope: str, run_id: str, text: str, to: str = "human") -> str:
     """The task's agent posts a question, stamped with its spawn's run id."""
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         _conn(),
@@ -91,7 +91,7 @@ def _ask(scope: str, run_id: str, text: str, to: str = "human") -> str:
 
 
 def _answer(scope: str, question_id: str, text: str) -> None:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     post_message(
         _conn(),
@@ -105,8 +105,8 @@ def _answer(scope: str, question_id: str, text: str) -> None:
 
 
 def _drain(scope: str, spawn, events: list | None = None) -> dict:
-    from pathly_orchestrator.supervisor.isolation import LaneIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.supervisor.isolation import LaneIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     return scheduler_loop(
         _State(),
@@ -164,7 +164,7 @@ def test_a_loop_task_that_asks_and_exits_successfully_is_parked_not_completed():
 def test_a_loop_task_that_fails_with_an_open_question_is_parked_not_retried(
     monkeypatch,
 ):
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     scope = SCOPE + "-fail"
     tid = _task(scope, "Build the exporter.")
@@ -282,24 +282,24 @@ def _git(root: Path, *args: str) -> None:
 def test_a_goal_loop_run_with_a_parked_task_drains_the_rest_then_ends_waiting(
     tmp_path, monkeypatch
 ):
-    from pathly_orchestrator import fsm_http_client as fhc
-    from pathly_orchestrator import supervisor
-    from pathly_orchestrator.db.queries.app_settings import set_setting
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.fsm_ops import next_action
-    from pathly_orchestrator.fsm_ops_complete import complete_stage
+    from sky_tower_orchestrator import fsm_http_client as fhc
+    from sky_tower_orchestrator import supervisor
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.fsm_ops import next_action
+    from sky_tower_orchestrator.fsm_ops_complete import complete_stage
 
     topic = "feat-loop-wait-run"
     root = tmp_path / "proj"
     (root / "src").mkdir(parents=True)
     (root / "src" / "app.py").write_text("X = 1\n", encoding="utf-8")
-    (root / ".gitignore").write_text("pathly/**/BOARD.json\nEVENTS.jsonl\n")
+    (root / ".gitignore").write_text("tower/**/BOARD.json\nEVENTS.jsonl\n")
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "test")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "initial")
-    (root / "pathly" / "features" / topic).mkdir(parents=True)
+    (root / "tower" / "features" / topic).mkdir(parents=True)
 
     set_setting(_conn(), "code_context.backend", "off")
     monkeypatch.setattr(fhc, "next_action", next_action)
@@ -373,7 +373,7 @@ def test_a_goal_loop_run_with_a_parked_task_drains_the_rest_then_ends_waiting(
 
 
 def test_a_waiting_task_freed_during_the_deadlock_check_is_restored_with_its_dependents():
-    from pathly_orchestrator.db.queries.task_waits import restore_freed_waits
+    from sky_tower_orchestrator.db.queries.task_waits import restore_freed_waits
 
     scope = SCOPE + "-freed"
     freed = _task(scope, "Waited, freed by an answer.")

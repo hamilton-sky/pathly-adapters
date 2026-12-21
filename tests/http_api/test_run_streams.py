@@ -19,7 +19,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -30,7 +30,7 @@ def client():
 def _clean_run_clients():
     """_run_clients is keyed by run_id (unique per run, never reused) — clear leftovers
     around each test so one test's queue can never receive another test's broadcast."""
-    from pathly_orchestrator.http_server.sse import _run_clients, _run_lock
+    from sky_tower_orchestrator.http_server.sse import _run_clients, _run_lock
 
     with _run_lock:
         _run_clients.clear()
@@ -46,7 +46,7 @@ def test_run_events_missing_run_id_is_400(client):
 
 def test_broadcast_run_event_filters_by_run_id():
     """A queue registered under run_id A never receives a broadcast for run_id B."""
-    from pathly_orchestrator.http_server.sse import (
+    from sky_tower_orchestrator.http_server.sse import (
         _broadcast_run_event,
         _run_clients,
         _run_lock,
@@ -67,7 +67,10 @@ def test_broadcast_run_event_filters_by_run_id():
 
 
 def test_broadcast_run_event_empty_run_id_is_noop():
-    from pathly_orchestrator.http_server.sse import _broadcast_run_event, _run_clients
+    from sky_tower_orchestrator.http_server.sse import (
+        _broadcast_run_event,
+        _run_clients,
+    )
 
     _broadcast_run_event("", {"type": "STAGE_RESULT"})  # must not raise
     assert _run_clients == {}
@@ -75,7 +78,7 @@ def test_broadcast_run_event_empty_run_id_is_noop():
 
 def test_broadcast_runner_tees_to_run_channel_when_payload_has_run_id():
     """_broadcast_runner (the existing /events/runner sink) also feeds /events/runs."""
-    from pathly_orchestrator.http_server.sse import (
+    from sky_tower_orchestrator.http_server.sse import (
         _broadcast_runner,
         _run_clients,
         _run_lock,
@@ -92,7 +95,7 @@ def test_broadcast_runner_tees_to_run_channel_when_payload_has_run_id():
 
 
 def test_broadcast_runner_without_run_id_does_not_touch_run_channel():
-    from pathly_orchestrator.http_server.sse import _broadcast_runner, _run_clients
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner, _run_clients
 
     _broadcast_runner("some-topic", {"type": "TOAST", "level": "info", "message": "hi"})
     assert _run_clients == {}
@@ -100,7 +103,7 @@ def test_broadcast_runner_without_run_id_does_not_touch_run_channel():
 
 def test_broadcast_comms_tees_to_run_channel_when_payload_has_run_id():
     """_broadcast_comms (the existing /events/comms sink) also feeds /events/runs."""
-    from pathly_orchestrator.http_server.sse import (
+    from sky_tower_orchestrator.http_server.sse import (
         _broadcast_comms,
         _run_clients,
         _run_lock,
@@ -120,8 +123,8 @@ def test_run_events_endpoint_streams_a_live_broadcast():
     """End-to-end: connect to /events/runs?run_id=X, then a same-run_id broadcast arrives
     over the wire. The streaming body blocks on queue.get, so it must be consumed off the
     main thread (mirrors test_events_stream_last_event_id_catchup)."""
-    from pathly_orchestrator.http_server import app
-    from pathly_orchestrator.http_server.sse import _broadcast_run_event
+    from sky_tower_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server.sse import _broadcast_run_event
 
     app.config["TESTING"] = True
     run_id = "run-live-e2e"

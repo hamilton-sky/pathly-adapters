@@ -1,0 +1,5 @@
+skill: po
+filename: tower-po/SKILL.md
+natural_language: "/tower po, product owner, clarify requirements, po"
+# requires: skills this skill's own text tells the host to invoke (the user's next-step choice routes to go or storm)
+requires: [go, storm]

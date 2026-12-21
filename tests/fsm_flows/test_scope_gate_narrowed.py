@@ -5,7 +5,7 @@ The declared scope is the backtick paths in the gate's ``scope_file`` (optional)
 not by a builder). Exempt: what the builder stage may write
 (``_proof.stage_writes(storage, "builder")``: feedback files, ``VERIFY.md``, the server's
 exports, ``*.tsbuildinfo``), the flow's ``scope_gate.exempt_prefixes``, and a path a
-``SPAWN_WINDOW`` explains. The blanket ``pathly/features/`` and ``pathly/plans/`` exemption is
+``SPAWN_WINDOW`` explains. The blanket ``tower/features/`` and ``tower/plans/`` exemption is
 gone, so a builder edit to its own plan fails. Every case runs the real gate in a ``git init``
 repo under ``tmp_path`` against the isolated test DB.
 """
@@ -18,15 +18,15 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.fsm import run_gates
-from pathly_orchestrator.fsm.gates import _proof
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.fsm import run_gates
+from sky_tower_orchestrator.fsm.gates import _proof
+from sky_tower_orchestrator.proof import tree
 
-FEATURE = "pathly/features/demo"
+FEATURE = "tower/features/demo"
 STORIES = FEATURE + "/USER_STORIES.md"
 PLAN = FEATURE + "/IMPLEMENTATION_PLAN.md"
 LONG_AGO = "2020-01-01T00:00:00+00:00"
@@ -299,7 +299,7 @@ def test_a_builder_edit_after_the_planners_window_fails(repo):
 
 def test_the_scope_file_cannot_widen_the_scope_to_cover_its_own_edit(repo):
     flow = _build(repo)
-    _write(repo, PLAN, "# Plan\n\n**File:** `lib/helper.py`\n**File:** `pathly/`\n")
+    _write(repo, PLAN, "# Plan\n\n**File:** `lib/helper.py`\n**File:** `tower/`\n")
 
     assert _failed(_gate(repo, flow))
     assert PLAN in _violation(repo)
@@ -366,8 +366,8 @@ def test_the_failure_names_at_most_twenty_paths_then_a_count(repo):
 
 @pytest.mark.parametrize("name", ["team", "team-build"])
 def test_the_team_flows_end_building_with_the_scope_gate(name):
-    from pathly_orchestrator.fsm_compose_responses import _exit_requirement
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_compose_responses import _exit_requirement
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     flow = _load_flow(name)
     assert flow["gates"]["BUILDING->REVIEWING"][-1] == {
@@ -383,7 +383,7 @@ def test_the_team_flows_end_building_with_the_scope_gate(name):
 
 
 def test_goal_loop_does_not_carry_the_scope_gate():
-    from pathly_orchestrator.fsm_ops import _load_flow
+    from sky_tower_orchestrator.fsm_ops import _load_flow
 
     flow = _load_flow("goal-loop")
     types = {g["type"] for gates in flow["gates"].values() for g in gates or []}

@@ -22,7 +22,7 @@ export const WEB_LLM_MODELS: Model[] = [
   {
     id: 'qwen3-4b',
     name: 'Qwen3 4B',
-    description: 'Best for Pathly — reasoning + automation planning. Emits thinking steps before answering. Strong at structured JSON output for automation flows.',
+    description: 'Best for Sky Tower — reasoning + automation planning. Emits thinking steps before answering. Strong at structured JSON output for automation flows.',
     useCase: 'Automation + general',
     system: 'CPU / GPU',
     storage: '~2.6 GB',

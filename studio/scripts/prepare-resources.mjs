@@ -159,7 +159,7 @@ function buildWheel() {
     return
   }
 
-  console.log('Building pathly-adapters wheel...')
+  console.log('Building sky-tower wheel...')
   const systemPython = process.platform === 'win32' ? 'python' : 'python3'
   try {
     execSync(
@@ -185,7 +185,7 @@ function buildWheel() {
 }
 
 async function main() {
-  console.log('Preparing resources for Pathly Studio...')
+  console.log('Preparing resources for Sky Tower...')
 
   ensureDir(pythonDir)
   ensureDir(wheelsDir)
