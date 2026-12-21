@@ -42,3 +42,8 @@ What the run left for later: minor findings of passing reviews, the findings a l
 
 - 1. minor studio/src/renderer/src/components/CliMonitorBar/recentCategory.ts: `KNOWN` repeats `CATEGORY_ORDER` from CliMonitorBar/constants.ts, which adds one more hand-copy of the category list that a later cleanup ticket will have to find. Import CATEGORY_ORDER (or derive from it) instead. (single review)
 - 2. minor studio/src/renderer/src/components/Monitor/EngineBoard/CategoryBadge/CategoryBadge.module.css: the new rule's column alignment does not match the three padded rules above it. Cosmetic only. (single review)
+
+## 29-docs-and-test-names-say-what-is-true (left for later)
+
+- 1. minor tower/features/chief-autopilot-round-two/map.md: the ticket-29 line says "(first tokenless claim closes the chief)". It is the second claim, Studio's, that closes the chief, and the docstrings themselves state this correctly. Reword the line to "a tokenless claim before Studio's makes Studio's the second, which closes the chief". (single review)
+- 2. minor CLAUDE.md: the edited run-type lines run past the paragraph's ~100-column wrap. Rewrap them; this is cosmetic. (single review)

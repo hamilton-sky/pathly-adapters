@@ -5,10 +5,10 @@ Written to by one caller in practice: the chief's UserPromptSubmit hook
 No file holds the secret (round two, ticket 15): the server keeps it in memory until Studio's
 main process claims it once (``POST /chief/hook-secret``; a second claim closes the chief) and
 puts it in the chief claude's environment, ``SKY_TOWER_CHIEF_HOOK_SECRET``, which the hook inherits;
-the session row keeps only its sha256. Until ticket 18 builds Studio's claim nothing claims it,
-so any tokenless same-user process can claim it unnoticed and, with the ``--session-id``, post
-``human`` rows here; the claim-once rule detects a theft only once Studio makes the expected
-claim. The chief itself holds a run token, never the secret, its settings deny it ``env``,
+the session row keeps only its sha256. Studio's main process makes that claim at the chief's
+spawn (``studio/src/main/ipc/terminal/chiefSecret.ts``), so a tokenless same-user process that
+claims first makes Studio's claim the second one, which closes the chief: the stolen secret
+works for no open session. The chief itself holds a run token, never the secret, its settings deny it ``env``,
 ``printenv`` and reads of ``/proc`` (not the shell expanding the variable inside an allowed
 ``tower api`` body), and the chief gate refuses this
 route to a chief token (it is not in ``chief_routes.ROUTE_ACTIONS``). So "only the hook can

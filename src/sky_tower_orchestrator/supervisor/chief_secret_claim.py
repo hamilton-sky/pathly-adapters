@@ -5,9 +5,10 @@ stores only its sha256 in the session row and ``offer``s the plaintext here. Stu
 ``claim``s it once (``POST /chief/hook-secret``) and puts it in the chief claude's environment,
 where the ``UserPromptSubmit`` hook reads it. A claim that finds nothing to hand on means the
 secret was taken already (or was never offered), so it closes the chief (ticket 13, question 2 =
-A): whoever took it first no longer holds a working secret. That detection needs the expected
-claim to come: until ticket 18 builds Studio's, nothing claims, so a first claimer goes
-unnoticed. ``close_chief`` calls ``forget``.
+A): whoever took it first no longer holds a working secret. Studio's claim is the expected one
+and comes at the chief's spawn (``studio/src/main/ipc/terminal/chiefSecret.ts``), so a tokenless
+same-user process that claims first makes it the second claim, which closes the chief.
+``close_chief`` calls ``forget``.
 
 The secrets live in this process only: a restart loses them, and ``chief_startup_cleanup`` closes
 every session the last process left open.

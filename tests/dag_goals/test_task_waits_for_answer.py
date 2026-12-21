@@ -285,7 +285,7 @@ def test_the_loop_retry_limit_counts_attempts_minus_waits(client):
     assert _escalations() == 0
 
 
-def test_a_question_to_a_role_does_not_park(client, tmp_path):
+def test_a_question_to_a_role_parks_the_task(client, tmp_path):
     """Round two (07) changed this: a question to a role now parks the unfinished task."""
     tid = _task()
     seen = _spawn(

@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from sky_tower_orchestrator.db.provenance_values import SOURCE_CHIEF_RELAYED
 from sky_tower_orchestrator.runner.read_policy import (
     BUILTIN_DEFAULTS,
     NEVER_WITHHELD_TYPES,
@@ -103,7 +104,7 @@ TYPES = sorted(NEVER_WITHHELD_TYPES) + [
     "note",
 ]
 ROLES = ["builder", "reviewer", "explorer", "system", None]
-SOURCES = ["token", "system", "legacy", "none"]
+SOURCES = ["token", "system", "legacy", "none", SOURCE_CHIEF_RELAYED]
 
 
 @pytest.mark.parametrize("name", sorted(BUILTIN_DEFAULTS))
