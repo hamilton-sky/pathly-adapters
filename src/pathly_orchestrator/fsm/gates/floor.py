@@ -18,8 +18,10 @@ transition, whichever stage it ran in. ``proof.floor.scan`` does the judging.
   may write is excused, with a note in ``FLOOR_CHECKED``; a path no role may write still counts.
 
 ``FLOOR_CHECKED {warnings}`` is appended whenever a scan ran (the reviewer's packet reads it).
-Fail-open: the gate skips (``GATE_SKIPPED``) when the guard is off, the run has no base, no
-snapshot (not a git repo) or no readable tasks, and when an unexpected error stops the scan.
+Fail-open: the gate skips (``GATE_SKIPPED``) when the guard is off, the run has no base, its base
+has no tree (not a git repo top) or no readable tasks, and when an unexpected error stops the
+scan. Fail-closed: with a base tree, a snapshot that now fails blocks the transition
+(``GATE_FAILED`` with ``reason: snapshot_failed``), since nothing could be scanned.
 """
 
 from __future__ import annotations
@@ -175,14 +177,33 @@ def _failure_text(findings: list[str]) -> str:
     )
 
 
+def _snapshot_failure_text() -> str:
+    return "\n".join(
+        [
+            "Floor guard: could not snapshot the working tree, so nothing was scanned.",
+            "",
+            "The run recorded a base tree when it began, so the project was a git repo then; "
+            "`git add -A` into a private index or `git write-tree` now fails. The floor guard "
+            "cannot tell whether this run weakened the bar, so the flow does not advance.",
+            "",
+            "A human can turn the guard off with the `floor.enabled` app setting "
+            "(`PUT /db/settings/floor.enabled`, value `false`). An agent run cannot.",
+            "",
+            "**Action required:** make the working tree snapshot again (run `git add -A` "
+            "and read git's error: an unreadable file, a broken `.git`, a lock left behind), "
+            "then the flow advances.",
+            "",
+        ]
+    )
+
+
 def _scan(
     storage_path: Path, base: dict, tasks: list[dict], notes: list[str]
 ) -> proof_floor.FloorReport | None:
-    """The floor scan of the working tree against the base; None when there is no snapshot."""
+    """The floor scan of the working tree against the base; None when the snapshot failed."""
     root = project_root_of(storage_path)
     now = tree.snapshot(root)
     if not now:
-        gate_skipped(storage_path, _GATE, "snapshot_failed")
         return None
     allow = frozenset(category for task in tasks for category in _allowed(task))
     return proof_floor.scan(
@@ -234,7 +255,15 @@ def check_floor_gate(
         gate_skipped(storage_path, _GATE, "scan_failed")
         return None
     if report is None:
-        return None
+        return gate_failed(
+            storage_path,
+            gate,
+            _GATE,
+            prev_state,
+            next_state,
+            _snapshot_failure_text(),
+            extra={"reason": "snapshot_failed"},
+        )
 
     findings = report.findings + _task_edits(tasks)
     warnings = report.warnings + notes
