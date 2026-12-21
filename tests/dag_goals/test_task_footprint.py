@@ -1,0 +1,306 @@
+"""A loop task's attempt stays inside its declared `files` (parallel-lanes 01).
+
+`supervisor/task_proof.wrap` compares what an attempt changed with the task's `files`
+(`supervisor/task_footprint.outside`). A path outside them, outside the paths a task whose
+window overlapped declared, outside the board home and outside what the builder stage may always
+write fails the attempt with a `## Footprint` section naming it. A task with no `files` is not
+checked. These drive `wrap` with a fake spawn over a real `git init` project; setup is in
+`task_proof_support`.
+"""
+
+from __future__ import annotations
+
+import pytest
+from task_proof_support import (
+    State,
+    add_task,
+    make_repo,
+    proofs,
+    set_app_setting,
+    write,
+)
+
+
+@pytest.fixture(autouse=True)
+def _code_intel_off(_isolate_db):
+    set_app_setting("code_context.backend", "off")
+
+
+def _run_id(task_id: str) -> str:
+    return "sched-%s#1" % task_id
+
+
+def _attempt(tmp_path, files, *paths):
+    """Claim a task declaring `files`, run one attempt that writes `paths`; (state, result)."""
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = add_task("Do the work.", files=files)
+    assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+        for path in paths:
+            write(path, "x = 1\n")(repo)
+        return {"outcome": "success", "cost_usd": 0.5}
+
+    result = task_proof.wrap(spawn)(state, "p", "c", "m", _run_id(tid), None)
+    assert task_proof._IN_FLIGHT == {}
+    return state, result
+
+
+def test_an_attempt_that_writes_only_its_declared_file_passes(tmp_path):
+    state, result = _attempt(tmp_path, ["src/app.py"], "src/app.py")
+
+    assert result == {"outcome": "success", "cost_usd": 0.5}
+    [proof] = proofs(state)
+    assert "footprint: clean" in proof["warnings"]
+
+
+def test_an_attempt_that_writes_an_undeclared_file_fails_and_names_it(tmp_path):
+    state, result = _attempt(tmp_path, ["src/app.py"], "src/app.py", "src/stray.py")
+
+    assert result["outcome"] == "failed" and result["cost_usd"] == 0.5
+    error = result["error"]
+    assert error.startswith("## Footprint")
+    assert "src/stray.py" in error and "src/app.py" not in error
+    assert "widen" in error
+    [proof] = proofs(state)
+    assert "footprint: failed: src/stray.py" in proof["warnings"]
+
+
+def test_the_footprint_text_never_asks_to_undo_another_agents_change(tmp_path):
+    _, result = _attempt(tmp_path, ["src/app.py"], "src/app.py", "src/stray.py")
+
+    error = result["error"]
+    assert "window saw paths change outside the task's files" in error
+    assert "Undo each of those changes that you made" in error
+    assert "leave alone any path you did not change" in error
+    assert "Undo each change," not in error
+
+
+def test_a_deleted_undeclared_file_is_charged_too(tmp_path):
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = add_task("Do the work.", files=["src/app.py"])
+    assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+        (repo / "tests" / "test_sample.py").unlink()
+        return {"outcome": "success"}
+
+    result = task_proof.wrap(spawn)(state, "p", "c", "m", _run_id(tid), None)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "tests/test_sample.py" in result["error"]
+
+
+def test_a_declared_directory_covers_a_new_file_below_it(tmp_path):
+    _, result = _attempt(tmp_path, ["src/"], "src/new/deep.py", "src/app.py")
+
+    assert result["outcome"] == "success"
+
+
+def test_overlapping_windows_do_not_charge_each_others_declared_paths(tmp_path):
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    a = add_task("Task a.", files=["src/a.py"])
+    b = add_task("Task b.", files=["src/b.py"])
+    for tid in (a, b):
+        assert claim_task(get_db(), tid, run_id=_run_id(tid))
+    results: dict = {}
+
+    def spawn_b(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/b.py", "b = 1\n")(repo)
+        return {"outcome": "success"}
+
+    def spawn_a(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/a.py", "a = 1\n")(repo)
+        results["b"] = task_proof.wrap(spawn_b)(state, "p", "c", "m", _run_id(b), None)
+        return {"outcome": "success"}
+
+    results["a"] = task_proof.wrap(spawn_a)(state, "p", "c", "m", _run_id(a), None)
+
+    assert results == {"a": {"outcome": "success"}, "b": {"outcome": "success"}}
+    assert task_proof._IN_FLIGHT == {}
+
+
+def test_a_task_with_no_files_is_not_checked(tmp_path):
+    state, result = _attempt(tmp_path, None, "src/anything.py", "docs/notes.md")
+
+    assert result["outcome"] == "success"
+    [proof] = proofs(state)
+    assert not any(w.startswith("footprint") for w in proof["warnings"])
+
+
+def test_a_builder_feedback_file_under_the_runs_storage_is_not_charged(tmp_path):
+    feedback = "tower/features/proof-feat/goals/g1/feedback/BUILD_NOTES.md"
+    _, result = _attempt(tmp_path, ["src/app.py"], "src/app.py", feedback)
+
+    assert result["outcome"] == "success"
+
+
+def test_outside_fails_open_when_git_cannot_diff_and_skips_an_undeclared_task(
+    tmp_path,
+):
+    from sky_tower_orchestrator.supervisor.task_footprint import outside
+
+    repo = make_repo(tmp_path, with_git=False)
+    storage = str(repo / "tower" / "features" / "proof-feat")
+    assert (
+        outside(str(repo), "a" * 40, "b" * 40, {"src/app.py"}, set(), storage) is None
+    )
+    assert outside(str(repo), None, None, set(), set(), storage) == []
+
+
+def _two_attempts(tmp_path, first, second):
+    """One task declaring src/app.py; attempt 1 runs `first(repo)`, attempt 2 `second(repo)`.
+    Each reports success. The two results."""
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = add_task("Do the work.", files=["src/app.py"])
+    assert claim_task(get_db(), tid, run_id=_run_id(tid))
+    results = []
+    for number, step in ((1, first), (2, second)):
+
+        def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+            step(repo)
+            return {"outcome": "success"}
+
+        run_id = "sched-%s#%d" % (tid, number)
+        results.append(task_proof.wrap(spawn)(state, "p", "c", "m", run_id, None))
+    assert task_proof._IN_FLIGHT == {}
+    return results
+
+
+def _stray(repo):
+    write("src/app.py", "x = 1\n")(repo)
+    write("src/stray.py", "x = 1\n")(repo)
+
+
+def test_a_retry_that_leaves_the_earlier_stray_in_place_fails_again(tmp_path):
+    first, second = _two_attempts(tmp_path, _stray, lambda repo: None)
+
+    assert first["outcome"] == "failed" and "src/stray.py" in first["error"]
+    assert second["outcome"] == "failed"
+    assert "## Footprint" in second["error"] and "src/stray.py" in second["error"]
+
+
+def test_a_retry_that_undoes_the_earlier_stray_passes(tmp_path):
+    def undo(repo):
+        (repo / "src" / "stray.py").unlink()
+
+    first, second = _two_attempts(tmp_path, _stray, undo)
+
+    assert first["outcome"] == "failed"
+    assert second == {"outcome": "success"}
+
+
+def test_a_stray_seen_while_another_window_was_open_is_not_carried(tmp_path):
+    """A shared tree cannot tell which agent wrote a path both windows saw, so such a stray
+    costs each task one retry, not every retry (the architect's ruling on overlap)."""
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    a = add_task("Task a.", files=["src/a.py"])
+    b = add_task("Task b.", files=["src/b.py"])
+    for tid in (a, b):
+        assert claim_task(get_db(), tid, run_id=_run_id(tid))
+    results: dict = {}
+
+    def nothing(state, instructions, adapter, model, run_id, broadcast_fn):
+        return {"outcome": "success"}
+
+    def spawn_b(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/b.py", "b = 1\n")(repo)
+        return {"outcome": "success"}
+
+    def spawn_a(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/a.py", "a = 1\n")(repo)
+        write("src/shared_stray.py", "s = 1\n")(repo)
+        results["b1"] = task_proof.wrap(spawn_b)(state, "p", "c", "m", _run_id(b), None)
+        return {"outcome": "success"}
+
+    results["a1"] = task_proof.wrap(spawn_a)(state, "p", "c", "m", _run_id(a), None)
+    for tid in (a, b):
+        key = "a2" if tid == a else "b2"
+        run_id = "sched-%s#2" % tid
+        results[key] = task_proof.wrap(nothing)(state, "p", "c", "m", run_id, None)
+
+    assert results["a1"]["outcome"] == "failed"
+    assert "src/shared_stray.py" in results["a1"]["error"]
+    assert results["a2"] == {"outcome": "success"}
+    assert results["b2"] == {"outcome": "success"}
+
+
+@pytest.mark.parametrize("flag", ["--skip-worktree", "--assume-unchanged"])
+def test_an_index_flag_does_not_hide_an_undeclared_edit(tmp_path, flag):
+    import subprocess
+
+    def hide_and_edit(repo):
+        subprocess.run(
+            ["git", "update-index", flag, "tests/test_sample.py"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+        )
+        write("src/app.py", "x = 1\n")(repo)
+        write("tests/test_sample.py", "def test_sample():\n    assert True\n")(repo)
+
+    first, _ = _two_attempts(tmp_path, hide_and_edit, lambda repo: None)
+
+    assert first["outcome"] == "failed"
+    assert "## Footprint" in first["error"]
+    assert "tests/test_sample.py" in first["error"]
+
+
+def test_a_skip_worktree_file_absent_from_disk_is_not_charged(tmp_path):
+    """A sparse checkout leaves skip-worktree entries off disk: that is not a deletion."""
+    import subprocess
+
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.proof import tree
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    subprocess.run(
+        ["git", "update-index", "--skip-worktree", "tests/test_sample.py"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    (repo / "tests" / "test_sample.py").unlink()
+    head_tree = subprocess.run(
+        ["git", "rev-parse", "HEAD^{tree}"], cwd=repo, capture_output=True, text=True
+    ).stdout.strip()
+    assert tree.snapshot(repo) == head_tree
+    state = State(repo)
+    tid = add_task("Do the work.", files=["src/app.py"])
+    assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/app.py", "x = 1\n")(repo)
+        return {"outcome": "success"}
+
+    result = task_proof.wrap(spawn)(state, "p", "c", "m", _run_id(tid), None)
+
+    assert result == {"outcome": "success"}
