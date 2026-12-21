@@ -1,7 +1,7 @@
 # Make `WorktreeIsolation` real: a git worktree per task, cut from the goal's integration head
 
 Type: task
-Status: open
+Status: parked (folded into 03)
 Blocked by: —
 Test first: yes
 Level: 3

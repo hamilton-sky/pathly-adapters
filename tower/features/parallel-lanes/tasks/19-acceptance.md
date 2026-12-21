@@ -1,7 +1,7 @@
 # Acceptance: several builders at once, in shared and own trees, merged and landed by the supervisor
 
 Type: task
-Status: open
+Status: parked (folded into 17)
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17, 18
 Test first: no
 Level: 1

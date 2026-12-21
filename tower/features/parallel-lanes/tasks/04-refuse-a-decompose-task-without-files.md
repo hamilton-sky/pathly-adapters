@@ -38,7 +38,7 @@ check-block refusal. They belong to round two, not to its cleanup tickets 26-29.
 ## Not in this ticket
 
 - What a `mixed` drain does with a person's or chief's task without `files` (it runs in a
-  worktree): ticket 08.
+  worktree): ticket 03 Part E.
 
 ## Done when
 

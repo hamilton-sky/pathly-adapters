@@ -35,7 +35,7 @@ paths reach the next attempt without further work.
 
 ## Not in this ticket
 
-- Running the proof in a worktree instead of the project root: ticket 09.
+- Running the proof in a worktree instead of the project root: ticket 09 Part A.
 - The stage-level `scope_gate` of team flows: unchanged.
 
 ## Done when

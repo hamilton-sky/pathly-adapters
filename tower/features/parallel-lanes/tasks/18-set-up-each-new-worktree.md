@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 07, 10, 11, 12, 14
+Blocked by: 02, 03, 09, 11, 14
 Test first: yes
 Level: 3
 Builder: backend
@@ -31,18 +31,18 @@ behaves as before this ticket.
      Why: lane_merge commits everything in a worktree and the landing applies it to the person's
      tree, so anything setup made that git sees would ride into the goal (spec Decisions, "Lane
      setup").
-2. `WorktreeIsolation` (ticket 07): call `run_setup` after `git worktree add` of the integration
-   worktree (so `verify.build` in ticket 10 never runs in an unset-up tree), and after each new or
+2. `WorktreeIsolation` (ticket 03 Part D): call `run_setup` after `git worktree add` of the integration
+   worktree (so `verify.build` in ticket 09 Part B never runs in an unset-up tree), and after each new or
    recut task worktree is added and before `acquire` returns it. Remember per isolation which
    folders were set up: an idempotent re-`acquire` of an existing worktree (a retry) does not run
    setup again; a recut worktree (removed and re-added) does; a folder whose setup failed runs it
    again on its next `acquire`. Shared-tree tasks never run setup.
-3. `MixedIsolation.acquire` (ticket 08): catch `LaneSetupFailed` exactly as it catches
+3. `MixedIsolation.acquire` (ticket 03 Part E): catch `LaneSetupFailed` exactly as it catches
    `LaneMergeConflict` (never raise into `scheduler_loop`): return the project-root workspace and
    mark the lease refused in `lane_registry` with kind `lane_setup`, the folder and the output.
    `lane_registry.refused` returns the kind with the reason (a refresh conflict keeps `lane_merge`).
-4. `lane_merge.wrap` (ticket 10): a lease refused with kind `lane_setup` fails at once without
-   spawning and parks the run through the park record of tickets 10 and 11 with `error_kind`
+4. `lane_merge.wrap` (ticket 09 Part B): a lease refused with kind `lane_setup` fails at once without
+   spawning and parks the run through the park record of ticket 09 Part B and ticket 11 with `error_kind`
    `lane_setup`; the human escalation names the task, the worktree folder, the setup command and
    its clipped output. The worktree is kept for inspection (the goal's cleanup removes it when the goal
    ends). If `orchestrator_stage` still fixes the park kind, make it take the kind from the record.
@@ -52,7 +52,7 @@ behaves as before this ticket.
 - A setup for the person's own project tree or for shared-tree tasks: they run where the person
   already installed everything.
 - Caching or copying dependencies between worktrees: out of this round.
-- Documenting the setting: ticket 17.
+- Documenting the setting: ticket 17 Part A.
 
 ## Done when
 
@@ -86,7 +86,7 @@ exit 0
 - `src/sky_tower_orchestrator/fsm/gates/command.py` (`_get_setting`, `_resolve_timeout`)
 - `src/sky_tower_orchestrator/proof/command.py` (`run_command`, `clip`)
 - `src/sky_tower_orchestrator/proof/tree.py` (`snapshot`, `changes`)
-- `worktree_isolation.py` (ticket 07), `mixed_isolation.py` (ticket 08), `lane_merge.py`
-  (ticket 10), the park record (tickets 10, 11)
+- `worktree_isolation.py` (ticket 03 Part D), `mixed_isolation.py` (ticket 03 Part E), `lane_merge.py`
+  (ticket 09 Part B), the park record (ticket 09 Part B and ticket 11)
 
 ## Answer

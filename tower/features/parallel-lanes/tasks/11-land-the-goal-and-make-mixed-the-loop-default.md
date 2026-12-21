@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 06, 10
+Blocked by: 03, 09
 Test first: yes
 Level: 3
 Builder: backend
@@ -14,19 +14,19 @@ branch; the join gates read the project tree. Land it there when the drain ends,
 `goal-loop` to `mixed`.
 
 1. New `supervisor/lane_land.py`, `land(state, goal_id) -> dict`: when the goal has an integration
-   branch with changes since `refs/tower/<goal>/base` (ticket 07): `git diff --binary <base>
+   branch with changes since `refs/tower/<goal>/base` (ticket 03 Part D): `git diff --binary <base>
    tower/<goal>/integration` → `git apply --check` in the project root → `git apply`. Plain apply
    only: `HEAD`, the index and the person's branch are untouched (spec Decisions, "How the goal
    lands"). Returns `{"landed": bool, "paths": [...], "reason": str}`. Nothing to land → landed with
    no paths.
 2. Call it in `fan_out._drain` after the last drain and before returning, only when no park is
-   recorded (ticket 10). When `--check` fails, nothing is applied, the branch is kept, and the run
-   is parked through ticket 10's park record with `error_kind` `lane_landing` and an escalation that
-   names `tower/<goal>/integration` and the paths that did not apply. Ticket 10's park path lives
+   recorded (ticket 09 Part B). When `--check` fails, nothing is applied, the branch is kept, and the run
+   is parked through ticket 09 Part B's park record with `error_kind` `lane_landing` and an escalation that
+   names `tower/<goal>/integration` and the paths that did not apply. Ticket 09 Part B's park path lives
    in `lane_registry.py` (the record) and `orchestrator_stage.py` (`_park` with `error_kind`
    `lane_merge`): if either fixes the kind to `lane_merge`, make it take the kind there. The join
    gates then run as today, on the project tree. Every git command goes through `lane_git`
-   (ticket 07: `diff --binary`, `apply --check`, `apply`); add one there if it is missing.
+   (ticket 03 Part D: `diff --binary`, `apply --check`, `apply`); add one there if it is missing.
 3. `goal-loop.flow.yaml`: `DRAINING: {isolation: mixed}` (keep the comment block honest: what
    mixed does, that `max_workers` defaults to 4). Update the two tests that pin `lane`
    (`test_drain_shared.py::test_loop_executor_uses_the_audited_isolation_not_a_bare_serial_pin` and
@@ -38,7 +38,7 @@ branch; the join gates read the project tree. Land it there when the drain ends,
    a task runs in a worktree: `completion_report` in `tests/comms_board/autopilot_acceptance_support.py`
    posts `"project_root": payload["cwd"]` to `/runner/event`, which files the AGENT_DONE under
    `(project_root, feature)`; a worktree `cwd` files it where the supervisor never looks. Switch it
-   to `payload["project_root"]` (the key ticket 05 adds to every `TERMINAL_SPAWN`), which is what
+   to `payload["project_root"]` (the key ticket 03 Part B adds to every `TERMINAL_SPAWN`), which is what
    the real completion-report fragment posts. Change no assertion in the tests themselves; any other
    failure there is this ticket's bug, not the test's. (Round two's consult helper,
    `autopilot_round_two_support.consult_says`, also posts `payload["cwd"]`, but a consult is a board

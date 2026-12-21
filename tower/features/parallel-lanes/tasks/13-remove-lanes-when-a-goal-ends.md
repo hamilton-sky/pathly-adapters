@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 11, 12
+Blocked by: 02, 11
 Test first: yes
 Level: 3
 Builder: backend
@@ -24,18 +24,18 @@ Brief item 12. Nothing removes `.sky-tower/lanes/<goal>/...` or the `tower/<goal
      person). Never raises; logs what it removed.
 2. Call `end_goal` when a goal's run ends: after a clean landing (`fan_out._drain`, ticket 11) and
    from the goal run's end hook for `done`, `aborted` and `error`
-   (`goal_claims`' release function, ticket 02, already runs on the run's `on_done`), with
+   (`goal_claims`' release function, ticket 02 Part A, already runs on the run's `on_done`), with
    `keep_integration=True` when the run parked on `lane_landing`. A parked `lane_merge` run keeps
    everything (the person inspects it, and resuming continues from it). A failed task's worktree
    therefore stays until its goal's run ends.
 3. `src/sky_tower_orchestrator/http_server/app.py`: run `sweep_lanes()` at start, in its own `try`, next to `end_stale_routes`.
-4. Every git command goes through `lane_git` (ticket 07: `worktree list --porcelain`, `unlock`,
+4. Every git command goes through `lane_git` (ticket 03 Part D: `worktree list --porcelain`, `unlock`,
    `remove --force`, `prune`, the branch list, `branch -D`, `update-ref -d`); add one there if it is
    missing, never run git from `lane_cleanup.py`.
 
 ## Not in this ticket
 
-- Deleting a branch left for the person: the person does that (docs, ticket 17).
+- Deleting a branch left for the person: the person does that (docs, ticket 17 Part A).
 
 ## Done when
 

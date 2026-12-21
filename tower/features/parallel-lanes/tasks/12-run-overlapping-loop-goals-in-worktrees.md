@@ -1,7 +1,7 @@
 # Run overlapping loop goals at once, in worktrees, instead of refusing them
 
 Type: task
-Status: open
+Status: parked (folded into 02)
 Blocked by: 02, 11
 Test first: yes
 Level: 3

@@ -1,7 +1,7 @@
 # Merge proven worktree tasks into the integration branch, one at a time, behind `verify.build`
 
 Type: task
-Status: open
+Status: parked (folded into 09)
 Blocked by: 08, 09
 Test first: yes
 Level: 3

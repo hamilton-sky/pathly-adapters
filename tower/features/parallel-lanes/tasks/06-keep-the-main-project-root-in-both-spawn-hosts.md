@@ -1,7 +1,7 @@
 # Keep the main project root in both spawn hosts' child environment
 
 Type: task
-Status: open
+Status: parked (folded into 03)
 Blocked by: —
 Test first: yes
 Level: 3

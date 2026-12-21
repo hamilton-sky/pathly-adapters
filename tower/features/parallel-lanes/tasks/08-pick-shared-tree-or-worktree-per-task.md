@@ -1,7 +1,7 @@
 # Pick the shared tree or an own worktree per task (`isolation: mixed`)
 
 Type: task
-Status: open
+Status: parked (folded into 03)
 Blocked by: 03, 05, 07
 Test first: yes
 Level: 3

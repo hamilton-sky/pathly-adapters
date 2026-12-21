@@ -1,7 +1,7 @@
 # Spawn a task in its workspace's folder, with the main project root beside it
 
 Type: task
-Status: open
+Status: parked (folded into 03)
 Blocked by: 03
 Test first: yes
 Level: 2

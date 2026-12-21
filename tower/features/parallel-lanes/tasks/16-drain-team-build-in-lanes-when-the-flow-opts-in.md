@@ -11,7 +11,7 @@ Touches: src/sky_tower_orchestrator/supervisor/fan_out.py, src/sky_tower_data/co
 
 Brief item 14. team-build's `BUILDING` is one builder. A flow that declares
 `parallel_states: {BUILDING: {isolation: mixed}}` already reaches `fan_out.run_stage`'s drain (it
-reads the flow's own `parallel_states`), and tickets 10, 11 and 13 merge, land and clean up there.
+reads the flow's own `parallel_states`), and ticket 09 Part B, ticket 11 and ticket 13 merge, land and clean up there.
 What is missing:
 
 1. **An empty frontier must not swallow a fix round.** After a failed review the FSM goes back to

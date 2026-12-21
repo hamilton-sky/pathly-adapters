@@ -1,7 +1,7 @@
 # Show a run's lanes in Studio's run detail page
 
 Type: task
-Status: open
+Status: parked (folded into 14)
 Blocked by: 14
 Test first: yes
 Level: 2
