@@ -1,7 +1,7 @@
 # Map: local-operator
 
 > Renamed from `local-worker-adapter` 2026-10-14: the local model is
-> not a planner worker — it is a small operator driving Pathly's API.
+> not a planner worker — it is a small operator driving Sky Tower's API.
 > Old tickets 01–08 are superseded by the tickets below.
 
 ## Destination
@@ -28,8 +28,8 @@ settings, files, or shell. Every executed action is audit-logged as
 - Commands live in `commands.md` (frozen). Lessons live in `learnings.md`
   (append only). Status lives only in the ticket files; this map never
   repeats it.
-- Related: `pathly/features/hq-copilot/` (board packet, ticket 01
-  settled 2026-10-14); `pathly/features/chief-agent/` (the chief
+- Related: `tower/features/hq-copilot/` (board packet, ticket 01
+  settled 2026-10-14); `tower/features/chief-agent/` (the chief
   remains the full operator — this feature is the small one).
 
 ## Decisions so far

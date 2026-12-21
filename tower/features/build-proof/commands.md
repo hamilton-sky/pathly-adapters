@@ -20,5 +20,5 @@ full suite took 6m20s (2371 passed), so the subset would save almost nothing.
 
 Build: `python -m build --wheel`
 Test: `python -m pytest tests/ -q -x -p no:cacheprovider`
-Lint: `black --check src/ tests/ && mypy src/ --ignore-missing-imports --no-strict-optional && python scripts/check_file_size.py && python scripts/check_no_mirror_reads.py && python scripts/gen_test_index.py --check && lint-imports && bandit -q -r src/ -ll -x src/pathly_data/ && python scripts/check_adapters.py && python scripts/check_entry_points.py`
-Smoke: `python scripts/check_file_size.py && python -c "import sys; sys.path.insert(0, 'src'); import pathly_orchestrator.http_server.app, pathly_orchestrator.supervisor.orchestrator, pathly_orchestrator.fsm.gates, pathly_orchestrator.fsm_ops, pathly_orchestrator.skills.compose"`
+Lint: `black --check src/ tests/ && mypy src/ --ignore-missing-imports --no-strict-optional && python scripts/check_file_size.py && python scripts/check_no_mirror_reads.py && python scripts/gen_test_index.py --check && lint-imports && bandit -q -r src/ -ll -x src/sky_tower_data/ && python scripts/check_adapters.py && python scripts/check_entry_points.py`
+Smoke: `python scripts/check_file_size.py && python -c "import sys; sys.path.insert(0, 'src'); import sky_tower_orchestrator.http_server.app, sky_tower_orchestrator.supervisor.orchestrator, sky_tower_orchestrator.fsm.gates, sky_tower_orchestrator.fsm_ops, sky_tower_orchestrator.skills.compose"`

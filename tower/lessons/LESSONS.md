@@ -11,7 +11,7 @@ _Max 12 lessons. Planner reads this before every plan._
 ## L-001: Run a pre-flight check before Phase 1
 
 ### Pattern
-Phases assume keys, artifacts, or CLI behaviors that do not yet exist in the live repo. Mid-phase discoveries (missing `conv_start_sha`, broken `pathly-setup` output, failing baseline tests) derail implementation and blur accountability between the feature and prior debt.
+Phases assume keys, artifacts, or CLI behaviors that do not yet exist in the live repo. Mid-phase discoveries (missing `conv_start_sha`, broken `tower-setup` output, failing baseline tests) derail implementation and blur accountability between the feature and prior debt.
 
 ### Rule
 MUST run a pre-flight check at plan time — verify all assumed keys, file paths, and CLI commands produce expected output before writing acceptance criteria or starting Phase 1.
@@ -70,8 +70,8 @@ The FSM gates require `VERIFY.md` (build→review) and `REVIEW.md` (review→tes
 MUST add the VERIFY.md write instruction to every build conversation prompt's final step, and the REVIEW.md write instruction to every review stage brief.
 
 ### Injection
-- Add to every build conversation prompt final step: "After verification passes, write `pathly/plans/<feature>/VERIFY.md` with first line `RESULT: PASS` and a one-line summary of what passed."
-- Add to every reviewer brief final step: "Write `pathly/plans/<feature>/REVIEW.md` with first line `RESULT: PASS` and a summary of findings. This file is required for the FSM gate to advance to TESTING."
+- Add to every build conversation prompt final step: "After verification passes, write `tower/features/<feature>/VERIFY.md` with first line `RESULT: PASS` and a one-line summary of what passed."
+- Add to every reviewer brief final step: "Write `tower/features/<feature>/REVIEW.md` with first line `RESULT: PASS` and a summary of findings. This file is required for the FSM gate to advance to TESTING."
 
 ### Sources
 enforcement-gates, hq-panel, studio-a11y-p1 | Stage: building/reviewing

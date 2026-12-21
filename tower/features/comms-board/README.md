@@ -1,6 +1,6 @@
 # comms-board — plan folder
 
-Home for the Pathly **comms board**: the live, DB-backed message board that is the
+Home for the Sky Tower **comms board**: the live, DB-backed message board that is the
 orchestration substrate (Board → Goals → per-goal Task-DAG → pluggable executors).
 
 **Status (2026-06-22):** the board is **shipped to `master`** — start a feature, create

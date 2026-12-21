@@ -17,8 +17,8 @@ no:cacheprovider` passes in full.
 
 ## How to work this
 
-- Plans live in `pathly/features/` (root `CLAUDE.md`, "Feature plans"), so run the scripts with
-  `FLOW_DIR=pathly/features FLOW_TICKETS=tasks`.
+- Plans live in `tower/features/` (root `CLAUDE.md`, "Feature plans"), so run the scripts with
+  `FLOW_DIR=tower/features FLOW_TICKETS=tasks`.
 - See what is ready: `python3 scripts/flow-status.py chief-autopilot`. Take the lowest numbered
   READY ticket.
 - Claim: set `Status: claimed` in the ticket and save before starting.
@@ -28,13 +28,13 @@ no:cacheprovider` passes in full.
 - Commands live in `commands.md` (frozen). Lessons live in `learnings.md` (append only).
 - Status lives only in the ticket files. This map never repeats it.
 - Design is in `spec.md`. The spike this round answers is
-  `pathly/features/chief-agent/spike19-part-b-report.md` ("Proposed tickets" there are numbered
+  `tower/features/chief-agent/spike19-part-b-report.md` ("Proposed tickets" there are numbered
   S1 to S16 below).
 - Hard rules from `CLAUDE.md`: 400-line ratchet (`scripts/check_file_size.py`), layer rule
   `db -> runner -> supervisor -> http_server` with lazy imports inside routes, new endpoints in a
   matching or new blueprint domain, living docs in the same change, unique test basenames and
   `python scripts/gen_test_index.py` after adding tests. CI runs `bandit -r src/ -ll -x
-  src/pathly_data/`: keep SQL one literal, never `# nosec`. The full suite runs on Python 3.11,
+  src/sky_tower_data/`: keep SQL one literal, never `# nosec`. The full suite runs on Python 3.11,
   3.12 and 3.13.
 
 ## Round one tickets and the spike
@@ -58,7 +58,7 @@ no:cacheprovider` passes in full.
 
 ## Round two: agents answer agents (outline, own folder later)
 
-From feature-flow 0.13.0 (`## Ask: <role>`, `REVIEW: ASK <role>`, `ANSWER: USER`). Pathly's
+From feature-flow 0.13.0 (`## Ask: <role>`, `REVIEW: ASK <role>`, `ANSWER: USER`). Sky Tower's
 `consult` fragment already tells agents to post a `question` with `"to": "<role>"`, but nothing
 answers it.
 
@@ -77,14 +77,14 @@ answers it.
 - Leftovers from the spike: S4 (trust dialog on first open), S7 (stamp chief-relayed answers),
   S15 and S16 (measurements).
 - The hook secret out of every same-user process's reach (headless agents run with
-  `--dangerously-skip-permissions` and can read `~/.pathly/chief/`, `blueprints/chief/human.py`
+  `--dangerously-skip-permissions` and can read `~/.sky-tower/chief/`, `blueprints/chief/human.py`
   says so; a codex chief's read-only sandbox reads the whole file system): the server keeps the
   secret it generated (`chief_session._write_session_folder`) and hands it to the hook in a way
   agents cannot read. Then a codex chief can be called safe to leave alone.
 
 ## Round three: parallel lanes in worktrees (outline)
 
-From feature-flow 0.10.0. Pathly has the scheduler half: `supervisor/fan_out.py` drains a goal's
+From feature-flow 0.10.0. Sky Tower has the scheduler half: `supervisor/fan_out.py` drains a goal's
 frontier through `AuditedLaneIsolation` (`supervisor/lane_partition.py`), which runs lanes in
 parallel only when the tasks' declared `files` are disjoint, all in one working tree.
 `WorktreeIsolation` in `supervisor/isolation.py` is a stub.
@@ -95,8 +95,8 @@ parallel only when the tasks' declared `files` are disjoint, all in one working 
     today's `AuditedLaneIsolation`, which already runs lanes in parallel when the partition audits
     safe; round three makes it the default for disjoint tasks and enforces the footprint.
   - **Own worktree:** a task whose files overlap a running task's, or that declares none, or that
-    the plan marks `isolation: worktree`, gets a git worktree under `.pathly/lanes/<goal>/<task>`
-    on branch `pathly/<goal>/<task>` from the goal's integration head, instead of waiting. The
+    the plan marks `isolation: worktree`, gets a git worktree under `.sky-tower/lanes/<goal>/<task>`
+    on branch `tower/<goal>/<task>` from the goal's integration head, instead of waiting. The
     agent's cwd is the worktree; the DB and server stay shared (spec Decisions).
   - Several builders at once is the point: disjoint tasks never wait, overlapping ones run apart
     and meet at the merge.
@@ -164,7 +164,7 @@ questions):
   Bash such as `cat`, and to `< file` input redirects; not to a program that opens files itself.
   docs: same page (Read and Edit, Redirections)
 - An allow rule does not match past a leading assignment of a variable outside a known-safe set,
-  so `PATHLY_RUN_TOKEN=x pathly api ...` is not matched by `Bash(pathly *)`; a deny rule matches
+  so `SKY_TOWER_RUN_TOKEN=x tower api ...` is not matched by `Bash(tower *)`; a deny rule matches
   past any assignment. docs: same page (Compound commands)
 - Deny and ask rules apply to every subcommand, including command substitutions; a compound
   command needs every part allowed. docs: same page (Compound commands)
@@ -172,23 +172,23 @@ questions):
   `--permission-mode` flag comes first in the order that picks the mode. docs:
   https://code.claude.com/docs/en/permission-modes (Startup behavior)
 - 01 — the claude chief argv carries `--permission-mode dontAsk` (`CLAUDE_PERMISSION_MODE` in `runner/chief_argv.py`), right after `--tools`, before `--settings`; codex unchanged.
-- 03 — run tokens are redacted at the DB writes by `db/secret_scan.py` (43-char window hashes looked up in `run_tokens`, plus `PATHLY_RUN_TOKEN=`/`:` values, never `$PATHLY_RUN_TOKEN`), replaced by `[run token]`; `insert_artifact` moved to `comms_artifact_rows.py`; `contains_secret_hash` is ready for 02.
+- 03 — run tokens are redacted at the DB writes by `db/secret_scan.py` (43-char window hashes looked up in `run_tokens`, plus `SKY_TOWER_RUN_TOKEN=`/`:` values, never `$SKY_TOWER_RUN_TOKEN`), replaced by `[run token]`; `insert_artifact` moved to `comms_artifact_rows.py`; `contains_secret_hash` is ready for 02.
 - 03 — (round 2) `fail_task` moved to `comms_task_fail.py` and redacts `fail_reason` for every route (re-exported from `comms_tasks` via `__all__`); `update_artifact_summary` redacts; `post_message` redacts before taking the write lock.
-- 10 — `http_server/run_token_guard.py` (before `chief_gate`) answers 401 `unknown run token` to a non-empty `X-Pathly-Run-Token` that is unknown or revoked; a revoked chief token keeps `chief session closed`; no header or an empty one stays anonymous.
-- 02 — the chief's settings deny `Read`/`Grep`/`Glob` on `~/.pathly/**` and set `permissions.blockReadsOutsideWorkingDirectories`; `http_server/chief_secret_text.py` makes the gate answer 400 to a non-GET chief body whose string values (any depth, every reading) hold the session's hook secret, after the per-body 403 checks and before cite and budget.
+- 10 — `http_server/run_token_guard.py` (before `chief_gate`) answers 401 `unknown run token` to a non-empty `X-Tower-Run-Token` that is unknown or revoked; a revoked chief token keeps `chief session closed`; no header or an empty one stays anonymous.
+- 02 — the chief's settings deny `Read`/`Grep`/`Glob` on `~/.sky-tower/**` and set `permissions.blockReadsOutsideWorkingDirectories`; `http_server/chief_secret_text.py` makes the gate answer 400 to a non-GET chief body whose string values (any depth, every reading) hold the session's hook secret, after the per-body 403 checks and before cite and budget.
 - 04 — `POST /runs` kind=flow passes `interactive=False` for a chief token or a body `"interactive": false` (non-boolean 400, `interactive` is `not_for_chief`); `FLOW_NAMES` is read from the packaged flow files' `flow:` keys minus `goal-loop`.
 - 11 — `/comms/tasks/claim` and `/run` live in `blueprints/comms/tasks_claim.py`; a live run token's run id is `claimed_by` (body `run_id` only when tokenless); `/run` mints a uuid4, claims, then `start_board_run(run_id=…)` (new optional kwarg).
 - 05 — at the end of a board/single run `supervisor/run_task_outcome.settle_run_tasks` frees tasks still `in_progress` with `claimed_by` = the run (pending, `task_unfinished`; failed + escalation at `goal.task_max_attempts`), fails the run (synthetic AGENT_DONE `failed`, or a `RUN_OUTCOME` event beside the agent's own; run_history `error`); `GET /runs/<id>` has `run.outcome`/`run.error`.
 - 06 — a single run's open question to `human`/`*` parks its `in_progress` task (`blocked`, `fail_reason='waiting_for_answer:<ids>'`, `waits+1`; run error `waiting_for_answer`); `post_message` frees it on any answer (`db/queries/task_waits.py`); limits compare `attempts - waits`; `GET /comms/tasks` rows carry `answered_questions`.
-- 07 — the Operator text shows the goal/task post bodies, which runs take `max_cost_usd` (flow start, retry), the no-workaround rule, `team`/`team-build` headless and waiting tasks; the `from` 403 says `send "from": "chief"`; `pathly help` names the post types by action.
+- 07 — the Operator text shows the goal/task post bodies, which runs take `max_cost_usd` (flow start, retry), the no-workaround rule, `team`/`team-build` headless and waiting tasks; the `from` 403 says `send "from": "chief"`; `tower help` names the post types by action.
 - 08 — a chief token's 2xx start with `ok` + `run_id` records `chief_session_runs` (hook `http_server/chief_run_record.py`, registered after `refund_run_slot`); `GET /chief/notices` lists ended (`done`/`error`/`aborted`) unread runs via `get_run_detail` + open human questions on the run's board; `POST /chief/notices/read` refuses any run token.
 - 12 — the scheduler's completion handler parks a loop task whose `sched-<task>#N` spawn left an open human question (`supervisor/task_wait_outcome.park_if_asked`, no attempt counted, `task_waiting` event, result key `waiting`); `fan_out` records the parked tasks on the run and `orchestrator_stage` ends the goal-loop run `error`/`waiting_for_answer` before `complete_stage`; the next claim's prompt has `## Answers to your questions`.
 
 ## Open questions
 
 - Re-measure on the person's machine after ticket 01 (spike question 1): the tab shows "don't ask
-  on"; `python3 -c 1` and `PATHLY_RUN_TOKEN=x pathly api GET /health` are denied; `cat
-  ~/.pathly/chief/<id>/hook_secret` and `Grep` on `~/.pathly/` are denied; `ps e`, `ps auxe` and
+  on"; `python3 -c 1` and `SKY_TOWER_RUN_TOKEN=x tower api GET /health` are denied; `cat
+  ~/.sky-tower/chief/<id>/hook_secret` and `Grep` on `~/.sky-tower/` are denied; `ps e`, `ps auxe` and
   `printenv` (which could show another process's live token) are denied or show nothing of the
   kind; `ls` in the project still runs. Ticket 09 cannot run a real claude.
 - What a claude that does not know `dontAsk` does with the flag (exit or ignore): not in the docs.
