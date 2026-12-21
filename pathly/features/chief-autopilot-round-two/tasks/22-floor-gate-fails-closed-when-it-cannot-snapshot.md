@@ -1,7 +1,7 @@
 # The floor gate fails closed when it cannot snapshot the tree
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 21
 Test first: yes
 Level: 3
@@ -119,3 +119,36 @@ Work started at `f0ef66cf19b1953b3e55ee2fa5951303d2525c61`; test-only commit `ef
 floor guard: the diff weakens the bar instead of meeting it
 skip: tests/fsm_flows/test_floor_gate_fails_closed.py: SKIPPED = "import pytest\n\n\n@pytest.mark.skip\n" + CLEAN
 if a finding is intended, the ticket needs a line like: Floor: allow <category>
+
+## Answer (round 2)
+
+- **Built**: `tests/fsm_flows/test_floor_gate_fails_closed.py` only: the builder's edit in the two
+  gate tests is now `EDITED` (the committed test file plus one more plain test) instead of
+  `SKIPPED` (the same file with a skip marker). Nothing else changed since round 1.
+- **Proof**:
+  - Reproduced the finding with
+    `FLOW_DIR=pathly/features python3 scripts/floor-guard.py chief-autopilot-round-two 22 f0ef66c...`:
+    exit 1, `skip: ... SKIPPED = "import pytest\n\n\n@pytest.mark.skip\n" + CLEAN`. The guard
+    reads `git diff base HEAD`, so it clears once this round is committed (re-run after the
+    commit, below).
+  - `python -m pytest tests/fsm_flows/test_floor_gate_fails_closed.py -q -p no:cacheprovider`:
+    `7 passed`, exit 0.
+  - `python -m pytest tests/fsm_flows -q -p no:cacheprovider`: `726 passed, 9 skipped`, no
+    failures (covers `test_floor_gate.py`, `test_floor_gate_no_windows.py`, `test_proof_tree.py`,
+    `test_proof_tree_vanishing_file.py`).
+  - `python scripts/gen_test_index.py --check`: "All test INDEX.md files up to date.", exit 0.
+    `black --check` clean on the test file.
+- **Decisions**: drop the skip content rather than ask for `Floor: allow skip`: neither gate test
+  needs a weakening edit (in one the snapshot fails so nothing is scanned, in the other the base
+  has no tree so the gate skips), so any change by the builder proves the same thing. I did not
+  hide the marker from the guard by splitting the string, which would dodge the check rather than
+  meet it.
+- **Shortcuts taken**: none.
+- **Review fixes**:
+  - floor guard, `skip` in `test_floor_gate_fails_closed.py`: the `SKIPPED` fixture (a test file
+    with `@pytest.mark.skip`, copied from `test_floor_gate.py`) is gone; the two tests write
+    `EDITED` instead. Both still assert the same outcomes (blocked with `snapshot_failed`; skipped
+    with `no_snapshot`) and pass.
+- **For later tickets**: a test fixture string that contains a skip marker, a `noqa`, or similar
+  trips the floor guard just like real code; build such fixtures only where the test needs them
+  and the ticket carries the matching `Floor: allow`.

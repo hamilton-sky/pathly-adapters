@@ -32,7 +32,7 @@ from pathly_orchestrator.proof import tree
 
 TESTS = "tests/test_calc.py"
 CLEAN = "def test_calc():\n    assert 1 + 1 == 2\n"
-SKIPPED = "import pytest\n\n\n@pytest.mark.skip\n" + CLEAN
+EDITED = CLEAN + "\n\ndef test_more():\n    assert 2 * 2 == 4\n"
 FEEDBACK = "FLOOR_FAILURES.md"
 
 _REAL_RUN = subprocess.run
@@ -72,7 +72,7 @@ def test_a_snapshot_that_fails_after_a_base_tree_blocks_the_transition(
 ):
     _enter_building(proj, flow)
     _claim()
-    _as(proj, flow, "builder", "BUILDING", lambda: _write(proj, TESTS, SKIPPED))
+    _as(proj, flow, "builder", "BUILDING", lambda: _write(proj, TESTS, EDITED))
     state = eventlog.read_state(str(_storage(proj)))
     assert state["proof_base"]["tree"]
     # Only the gate's view of git fails; every other caller of tree.snapshot is untouched.
@@ -101,7 +101,7 @@ def test_a_base_without_a_tree_still_skips_with_no_snapshot(proj, flow, monkeypa
     state = eventlog.read_state(str(_storage(proj)))
     state["proof_base"]["tree"] = None
     eventlog.write_state(str(_storage(proj)), state, flow)
-    _as(proj, flow, "builder", "BUILDING", lambda: _write(proj, TESTS, SKIPPED))
+    _as(proj, flow, "builder", "BUILDING", lambda: _write(proj, TESTS, EDITED))
     monkeypatch.setattr(floor, "tree", SimpleNamespace(snapshot=lambda root: None))
 
     moved = _complete(proj)
