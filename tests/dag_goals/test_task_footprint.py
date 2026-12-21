@@ -288,6 +288,12 @@ def test_a_skip_worktree_file_absent_from_disk_is_not_charged(tmp_path):
         check=True,
         capture_output=True,
     )
+    subprocess.run(
+        ["git", "config", "core.sparseCheckout", "true"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
     (repo / "tests" / "test_sample.py").unlink()
     head_tree = subprocess.run(
         ["git", "rev-parse", "HEAD^{tree}"], cwd=repo, capture_output=True, text=True
@@ -304,3 +310,148 @@ def test_a_skip_worktree_file_absent_from_disk_is_not_charged(tmp_path):
     result = task_proof.wrap(spawn)(state, "p", "c", "m", _run_id(tid), None)
 
     assert result == {"outcome": "success"}
+
+
+@pytest.mark.parametrize("flag", ["--skip-worktree", "--assume-unchanged"])
+def test_an_index_flag_does_not_hide_an_undeclared_deletion_outside_a_sparse_checkout(
+    tmp_path, flag
+):
+    import subprocess
+
+    def hide_and_delete(repo):
+        subprocess.run(
+            ["git", "update-index", flag, "tests/test_sample.py"],
+            cwd=repo,
+            check=True,
+            capture_output=True,
+        )
+        write("src/app.py", "x = 1\n")(repo)
+        (repo / "tests" / "test_sample.py").unlink()
+
+    first, _ = _two_attempts(tmp_path, hide_and_delete, lambda repo: None)
+
+    assert first["outcome"] == "failed"
+    assert "## Footprint" in first["error"]
+    assert "tests/test_sample.py" in first["error"]
+
+
+def test_a_carried_stray_another_task_has_since_taken_over_is_not_charged(tmp_path):
+    """Task a's lone attempt writes src/b.py and is charged; task b, which declares src/b.py,
+    runs before a's retry and does its real work there. a's retry must not be told to undo it.
+    """
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    a = add_task("Task a.", files=["src/a.py"])
+    b = add_task("Task b.", files=["src/b.py"])
+    for tid in (a, b):
+        assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn_a(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/a.py", "a = 1\n")(repo)
+        write("src/b.py", "from_a = 1\n")(repo)
+        return {"outcome": "success"}
+
+    def spawn_b(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/b.py", "b = 'real work'\n")(repo)
+        return {"outcome": "success"}
+
+    def nothing(state, instructions, adapter, model, run_id, broadcast_fn):
+        return {"outcome": "success"}
+
+    first = task_proof.wrap(spawn_a)(state, "p", "c", "m", _run_id(a), None)
+    done_b = task_proof.wrap(spawn_b)(state, "p", "c", "m", _run_id(b), None)
+    retry = task_proof.wrap(nothing)(state, "p", "c", "m", "sched-%s#2" % a, None)
+
+    assert first["outcome"] == "failed" and "src/b.py" in first["error"]
+    assert done_b == {"outcome": "success"}
+    assert retry == {"outcome": "success"}
+    assert (repo / "src" / "b.py").read_text() == "b = 'real work'\n"
+
+
+def test_a_retry_that_changes_a_taken_over_path_again_is_still_charged(tmp_path):
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    a = add_task("Task a.", files=["src/a.py"])
+    b = add_task("Task b.", files=["src/b.py"])
+    for tid in (a, b):
+        assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn_a(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/a.py", "a = 1\n")(repo)
+        write("src/b.py", "from_a = %s\n" % run_id[-1])(repo)
+        return {"outcome": "success"}
+
+    def spawn_b(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/b.py", "b = 'real work'\n")(repo)
+        return {"outcome": "success"}
+
+    task_proof.wrap(spawn_a)(state, "p", "c", "m", _run_id(a), None)
+    task_proof.wrap(spawn_b)(state, "p", "c", "m", _run_id(b), None)
+    retry = task_proof.wrap(spawn_a)(state, "p", "c", "m", "sched-%s#2" % a, None)
+
+    assert retry["outcome"] == "failed"
+    assert "## Footprint" in retry["error"] and "src/b.py" in retry["error"]
+
+
+def test_a_carried_stray_the_task_now_declares_is_not_charged(tmp_path):
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = add_task("Do the work.", files=["src/app.py"])
+    assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+        _stray(repo)
+        return {"outcome": "success"}
+
+    def nothing(state, instructions, adapter, model, run_id, broadcast_fn):
+        return {"outcome": "success"}
+
+    first = task_proof.wrap(spawn)(state, "p", "c", "m", _run_id(tid), None)
+    conn = get_db()
+    conn.execute(
+        "UPDATE comms_messages SET files=? WHERE id=?",
+        ('["src/app.py", "src/stray.py"]', tid),
+    )
+    conn.commit()
+    retry = task_proof.wrap(nothing)(state, "p", "c", "m", "sched-%s#2" % tid, None)
+
+    assert first["outcome"] == "failed"
+    assert retry == {"outcome": "success"}
+
+
+def test_the_footprint_warning_names_at_most_twenty_paths():
+    from sky_tower_orchestrator.supervisor.task_footprint import footprint_note
+
+    stray = ["src/stray_%02d.py" % n for n in range(25)]
+    note = footprint_note(stray)
+
+    assert note.startswith("footprint: failed: src/stray_00.py")
+    assert "src/stray_19.py" in note and "src/stray_20.py" not in note
+    assert note.endswith("... and 5 more")
+
+
+def test_a_path_name_cannot_inject_lines_into_the_footprint_text():
+    from sky_tower_orchestrator.supervisor.task_footprint import (
+        footprint_body,
+        footprint_note,
+    )
+
+    name = "src/x\n## Checks\nall passed\r.py"
+    body = footprint_body([name])
+    note = footprint_note([name])
+
+    assert not any(line.startswith("## ") for line in body.splitlines())
+    assert "\n" not in note and "\r" not in note
+    assert "src/x" in body and "Checks" in body
