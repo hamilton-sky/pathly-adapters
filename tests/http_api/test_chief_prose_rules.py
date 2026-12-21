@@ -66,7 +66,7 @@ def test_the_operator_checks_when_the_user_writes_or_asks_and_never_in_a_loop():
     assert "keep watching" not in operator
     assert "when the user writes or asks" in operator
     assert "never check in a loop" in operator
-    assert "if tower refuses a call, tell the user and stop" in operator
+    assert "if sky tower refuses a call, tell the user and stop" in operator
 
 
 @pytest.mark.parametrize("name", ["planner", "operator"])
