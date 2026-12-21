@@ -26,7 +26,7 @@ WAITING = "waiting_for_answer"
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
     monkeypatch.setattr(_emb, "embed_artifact_async", lambda *a, **k: None)
@@ -34,7 +34,7 @@ def _no_async_embed(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -42,7 +42,7 @@ def client():
 
 
 def _conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
@@ -53,7 +53,7 @@ def _row(tid: str) -> dict:
 
 
 def _task(scope: str, status: str = "in_progress", waits: int = 0) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = _conn()
     tid = post_message(
@@ -73,7 +73,7 @@ def _task(scope: str, status: str = "in_progress", waits: int = 0) -> str:
 
 
 def _ask(scope: str, run_id: str, text: str, to: str = "architect") -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         _conn(),
@@ -88,8 +88,8 @@ def _ask(scope: str, run_id: str, text: str, to: str = "architect") -> str:
 
 
 def _ceiling(max_per_task: int = 1) -> int:
-    from pathly_orchestrator.db.queries.app_settings import set_setting
-    from pathly_orchestrator.db.queries.task_waits import WAIT_MARGIN, wait_ceiling
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.task_waits import WAIT_MARGIN, wait_ceiling
 
     set_setting(_conn(), "consult.max_per_task", str(max_per_task))
     ceiling = wait_ceiling(_conn())
@@ -107,7 +107,7 @@ def _escalations(scope: str) -> list[dict]:
 
 
 def _park(tid: str) -> bool:
-    from pathly_orchestrator.supervisor.task_wait_outcome import park_if_asked
+    from sky_tower_orchestrator.supervisor.task_wait_outcome import park_if_asked
 
     return park_if_asked(_conn(), tid, {tid: 0}, {tid: "x"}, None, "ignored-scope")
 
@@ -154,7 +154,7 @@ def test_a_task_parked_past_the_ceiling_gets_one_escalation_to_the_person():
 
 
 def test_an_agents_escalation_naming_the_hold_does_not_stop_the_system_one():
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     scope = SCOPE + "-agent-esc"
     ceiling = _ceiling()
@@ -206,7 +206,7 @@ def test_a_later_hold_on_fewer_questions_is_told_again():
     _conn().commit()
     assert _row(tid)["task_status"] == "in_progress"
 
-    from pathly_orchestrator.supervisor.task_wait_outcome import park_if_asked
+    from sky_tower_orchestrator.supervisor.task_wait_outcome import park_if_asked
 
     assert park_if_asked(_conn(), tid, {tid: 1}, {tid: "x"}, None, "x") is True
 
@@ -217,7 +217,7 @@ def test_a_later_hold_on_fewer_questions_is_told_again():
 
 
 def test_a_carried_held_park_posts_the_escalation_too():
-    from pathly_orchestrator.supervisor.task_wait_outcome import carry_park
+    from sky_tower_orchestrator.supervisor.task_wait_outcome import carry_park
 
     scope = SCOPE + "-carried"
     ceiling = _ceiling()
@@ -253,7 +253,7 @@ def test_a_park_that_is_not_held_posts_no_escalation():
 def test_an_escalation_that_fails_to_post_leaves_the_park_held(monkeypatch, caplog):
     import logging
 
-    from pathly_orchestrator.runner import provenance
+    from sky_tower_orchestrator.runner import provenance
 
     def _raise(*a, **k):
         raise RuntimeError("board is down")
@@ -264,7 +264,7 @@ def test_an_escalation_that_fails_to_post_leaves_the_park_held(monkeypatch, capl
     tid = _task(scope, waits=ceiling)
     qid = _ask(scope, f"sched-{tid}#1", "Which font?")
 
-    with caplog.at_level(logging.WARNING, logger="pathly.task_wait_outcome"):
+    with caplog.at_level(logging.WARNING, logger="tower.task_wait_outcome"):
         assert _park(tid) is True
 
     row = _row(tid)
@@ -279,8 +279,8 @@ def test_an_escalation_that_fails_to_post_leaves_the_park_held(monkeypatch, capl
 
 
 def test_the_operator_style_names_answer_ready_and_stays_under_the_limit():
-    from pathly_orchestrator.supervisor.chief_presets import OPERATOR
-    from pathly_orchestrator.supervisor.run_task_outcome import ANSWER_READY
+    from sky_tower_orchestrator.supervisor.chief_presets import OPERATOR
+    from sky_tower_orchestrator.supervisor.run_task_outcome import ANSWER_READY
 
     assert ANSWER_READY == "answer_ready"
     assert ANSWER_READY in OPERATOR
@@ -303,10 +303,10 @@ def _answer_row(question_id: str) -> dict:
 
 
 def _token(run_id: str, role: str, scope: str, root: str = "/proj") -> dict:
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     token = mint_run_token(_conn(), run_id, role, scope, root, "feature", scope)
-    return {"X-Pathly-Run-Token": token}
+    return {"X-Tower-Run-Token": token}
 
 
 def test_an_answer_with_a_run_token_stores_that_runs_role_and_id(client):
@@ -345,9 +345,9 @@ def test_a_tokenless_answer_stores_none(client):
 
 
 def _chief(root: Path) -> tuple[str, dict]:
-    from pathly_orchestrator.db.queries import chief as sessions
-    from pathly_orchestrator.db.queries.chief import add_human_message
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.queries import chief as sessions
+    from sky_tower_orchestrator.db.queries.chief import add_human_message
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     run_id = "chief-" + secrets.token_hex(6)
     sessions.create_session(
@@ -366,15 +366,15 @@ def _chief(root: Path) -> tuple[str, dict]:
         _conn(), run_id, "chief", None, str(root), "project", str(root)
     )
     add_human_message(_conn(), run_id, str(root), "You are the chief of this project.")
-    return run_id, {"X-Pathly-Run-Token": token}
+    return run_id, {"X-Tower-Run-Token": token}
 
 
 def test_a_chiefs_cited_answer_still_stores_chief_relayed(client, tmp_path):
-    from pathly_orchestrator.db.queries.chief import add_human_message
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.chief import add_human_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     root = tmp_path / "proj"
-    (root / "pathly" / "features" / "demo").mkdir(parents=True)
+    (root / "tower" / "features" / "demo").mkdir(parents=True)
     run_id, headers = _chief(root)
     qid = post_message(
         _conn(),
@@ -405,7 +405,7 @@ def test_a_loop_run_answering_its_own_role_question_is_not_answered(client):
     """``asked_questions_by_run`` lists the questions a task waits on, answered by someone else
     or not: a question only the asking run answered is not listed (not answered for the park).
     """
-    from pathly_orchestrator.db.queries.task_waits import asked_questions_by_run
+    from sky_tower_orchestrator.db.queries.task_waits import asked_questions_by_run
 
     scope = SCOPE + "-self"
     tid = _task(scope)

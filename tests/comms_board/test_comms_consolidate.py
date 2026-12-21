@@ -15,14 +15,14 @@ import pytest
 
 @pytest.fixture()
 def conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -30,8 +30,8 @@ def client():
 
 
 def _insert(conn, scope, mtype, text, ts):
-    from pathly_orchestrator.db.connection import _get_write_lock
-    from pathly_orchestrator.db.queries.comms import store_embedding
+    from sky_tower_orchestrator.db.connection import _get_write_lock
+    from sky_tower_orchestrator.db.queries.comms import store_embedding
 
     mid = str(uuid.uuid4())
     with _get_write_lock(conn):
@@ -53,12 +53,12 @@ def _superseded_by(conn, mid):
 
 
 def test_dedupe_supersedes_older_keeps_newest_protects_task(conn, monkeypatch):
-    from pathly_orchestrator.db.connection import _VEC_AVAILABLE
+    from sky_tower_orchestrator.db.connection import _VEC_AVAILABLE
 
     if not _VEC_AVAILABLE:
         pytest.skip("sqlite-vec unavailable")
-    import pathly_orchestrator.db.queries.comms as cq
-    import pathly_orchestrator.db.queries.comms_embeddings as cq_emb
+    import sky_tower_orchestrator.db.queries.comms as cq
+    import sky_tower_orchestrator.db.queries.comms_embeddings as cq_emb
 
     scope = f"dedup-{uuid.uuid4().hex[:8]}"
     old = _insert(
@@ -96,12 +96,12 @@ def test_dedupe_supersedes_older_keeps_newest_protects_task(conn, monkeypatch):
 
 
 def test_dedupe_idempotent(conn, monkeypatch):
-    from pathly_orchestrator.db.connection import _VEC_AVAILABLE
+    from sky_tower_orchestrator.db.connection import _VEC_AVAILABLE
 
     if not _VEC_AVAILABLE:
         pytest.skip("sqlite-vec unavailable")
-    import pathly_orchestrator.db.queries.comms as cq
-    import pathly_orchestrator.db.queries.comms_embeddings as cq_emb
+    import sky_tower_orchestrator.db.queries.comms as cq
+    import sky_tower_orchestrator.db.queries.comms_embeddings as cq_emb
 
     scope = f"dedup2-{uuid.uuid4().hex[:8]}"
     old = _insert(conn, scope, "discovery", "dup", "2026-01-01T00:00:00Z")
@@ -184,7 +184,7 @@ def patch_board_run(monkeypatch):
     # The /comms/consolidate handler lazily imports start_board_run from
     # supervisor.board_run at call time, so patching the SOURCE module is what the
     # route picks up (works regardless of which blueprint submodule the route lives in).
-    import pathly_orchestrator.supervisor.board_run as br_mod
+    import sky_tower_orchestrator.supervisor.board_run as br_mod
 
     monkeypatch.setattr(br_mod, "start_board_run", _fake_start_board_run)
     yield _fake_start_board_run
@@ -227,7 +227,7 @@ def test_consolidate_mode_reflect_spawns_board_run(client, patch_board_run):
 
 def test_consolidate_mode_full_409_when_board_busy(client, monkeypatch):
     """mode='full' must return 409 when start_board_run signals board_busy."""
-    import pathly_orchestrator.supervisor.board_run as br_mod
+    import sky_tower_orchestrator.supervisor.board_run as br_mod
 
     def _busy(*args, **kwargs):
         return {"ok": False, "error": "board_busy", "holder": "some-run-id"}

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 
 def _stub_common(monkeypatch):
-    import pathly_orchestrator.db.queries.comms as cq
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.db.queries.comms as cq
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     # No governance, so only the Context channel matters.
     monkeypatch.setattr(cq, "get_pending_decisions", lambda *a, **k: [])
@@ -21,7 +21,7 @@ def _stub_common(monkeypatch):
 
 def test_weak_semantic_hit_is_dropped(monkeypatch):
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     def fake_hybrid(conn, text, emb_vec, boards, scopes, k):
         return [
@@ -56,7 +56,7 @@ def test_weak_semantic_hit_is_dropped(monkeypatch):
 def test_keyword_hit_without_distance_is_kept(monkeypatch):
     """A row with no `_distance` (keyword/recency) is never dropped by the gate."""
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     def fake_hybrid(conn, text, emb_vec, boards, scopes, k):
         return [
@@ -83,7 +83,7 @@ def test_keyword_hit_dropped_on_cross_tier(monkeypatch):
     on cross-tier project/global boards — closing the per-tier-gate bypass (ISSUE-1b).
     """
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     def fake_hybrid(conn, text, emb_vec, boards, scopes, k):
         b = boards[0]
@@ -113,7 +113,7 @@ def test_per_tier_gate_drops_midrange_cross_tier(monkeypatch):
     project (0.55) and global (0.50) boards — cross-tier requires a stricter distance.
     """
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     def fake_hybrid(conn, text, emb_vec, boards, scopes, k):
         b = boards[0]
@@ -142,7 +142,7 @@ def test_per_tier_gate_drops_midrange_cross_tier(monkeypatch):
 def test_per_tier_gate_keeps_close_cross_tier(monkeypatch):
     """CT1: a genuinely-close project match (0.50 <= 0.55) still passes the project gate."""
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     def fake_hybrid(conn, text, emb_vec, boards, scopes, k):
         b = boards[0]
@@ -168,7 +168,7 @@ def test_per_tier_gate_keeps_close_cross_tier(monkeypatch):
 
 def test_confidence_label_buckets():
     """CT2: _confidence_label maps distance to coarse buckets, empty for None."""
-    from pathly_orchestrator.runner.comms_formatters import _confidence_label
+    from sky_tower_orchestrator.runner.comms_formatters import _confidence_label
 
     assert _confidence_label(None) == ""
     assert _confidence_label(0.30) == "match: strong"
@@ -181,7 +181,7 @@ def test_confidence_bucket_shown_for_semantic_not_keyword(monkeypatch):
     """CT2: semantic lines carry a confidence bucket (not a raw float); a keyword hit
     (no _distance) carries none."""
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     def fake_hybrid(conn, text, emb_vec, boards, scopes, k):
         return [
@@ -223,8 +223,8 @@ def test_confidence_bucket_shown_for_semantic_not_keyword(monkeypatch):
 
 def test_context_char_budget_truncates(monkeypatch):
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
-    from pathly_orchestrator.runner.context_settings import resolve_context_limits
+    import sky_tower_orchestrator.runner.comms_context as cc
+    from sky_tower_orchestrator.runner.context_settings import resolve_context_limits
 
     # Sized against the CONFIGURED budget (board_context.char_budget), not the literal
     # 900 this used to hardcode against a literal 2000: three lines at half the budget

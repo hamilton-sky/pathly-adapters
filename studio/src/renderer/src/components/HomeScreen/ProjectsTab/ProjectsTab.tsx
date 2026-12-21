@@ -43,7 +43,7 @@ export function ProjectsTab({
 
   return (
     <div className={styles.wrap}>
-      <h1 className={styles.title}>Pathly Studio</h1>
+      <h1 className={styles.title}>Sky Tower</h1>
       <p className={styles.subtitle}>Welcome back. Pick up where you left off.</p>
 
       <ProjectsToolbar

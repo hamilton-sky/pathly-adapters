@@ -5,7 +5,7 @@ import { executorInfo } from './executorInfo'
 
 // The prompt a goal run sends, as faithfully as the renderer can — mirrors
 // supervisor/goal_executor.py: the goal, then the executor's COMPOSED skill body (skill +
-// Pathly fragments), then a note that the live task-DAG + board context are appended at spawn.
+// Sky Tower fragments), then a note that the live task-DAG + board context are appended at spawn.
 //
 // It COMPOSES (POST /skills/compose) rather than reading the raw skill file, so the gate shows
 // the FULL prompt — skill + fragments — and the returned segments drive the Sections modal's

@@ -33,7 +33,7 @@ LIMIT = 400
 
 # The two trees CLAUDE.md's "Code architecture — SOLID rules" section governs.
 SCAN = [
-    ("src/pathly_orchestrator", (".py",)),
+    ("src/sky_tower_orchestrator", (".py",)),
     ("studio/src", (".ts", ".tsx")),
 ]
 # Test files legitimately grow with the cases they cover, and generated files are

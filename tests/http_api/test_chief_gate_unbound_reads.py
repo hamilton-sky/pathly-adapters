@@ -55,7 +55,7 @@ def test_trends_without_a_feature_must_name_the_project(
 
 
 def test_trends_of_a_named_feature_stay_fleet_wide_and_say_so(client, project):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     chief = _chief("status", project)
 
@@ -70,7 +70,7 @@ def test_trends_of_a_named_feature_stay_fleet_wide_and_say_so(client, project):
 
 
 def test_db_stats_says_its_counts_are_global():
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     note = ROUTE_FIELDS[("/db/stats", "GET")].note
 
@@ -99,7 +99,7 @@ FEATURE_UNDER_THE_ROOT = [
 
 @pytest.mark.parametrize("rule", FEATURE_UNDER_THE_ROOT)
 def test_a_feature_filtered_by_the_root_as_well_is_not_listed_unbound(rule):
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     entry = ROUTE_FIELDS[(rule, "GET")]
 

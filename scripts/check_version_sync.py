@@ -4,7 +4,7 @@
 Checked sources (all must match pyproject.toml):
   - package.json          (root monorepo package)
   - studio/package.json   (Electron app)
-  - src/pathly_data/adapters/codex/.codex-plugin/plugin.json
+  - src/sky_tower_data/adapters/codex/.codex-plugin/plugin.json
 
 Exits non-zero if any source diverges.
 """
@@ -39,7 +39,7 @@ def main() -> int:
         "package.json":                                              get_json_version("package.json"),
         "studio/package.json":                                       get_json_version("studio/package.json"),
         "adapters/codex/.codex-plugin/plugin.json":                  get_json_version(
-            "src/pathly_data/adapters/codex/.codex-plugin/plugin.json"
+            "src/sky_tower_data/adapters/codex/.codex-plugin/plugin.json"
         ),
     }
 

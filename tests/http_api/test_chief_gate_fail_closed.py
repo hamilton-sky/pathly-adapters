@@ -60,7 +60,7 @@ def test_a_setting_that_cannot_be_read_is_a_500_and_starts_nothing(
 ):
     chief = _chief("operator", project)
     asked = _raises(
-        "pathly_orchestrator.db.queries.app_settings.get_setting",
+        "sky_tower_orchestrator.db.queries.app_settings.get_setting",
         sqlite3.OperationalError("database is locked"),
         monkeypatch,
         only={key},
@@ -91,7 +91,7 @@ def test_a_slot_that_cannot_be_taken_is_a_500_and_starts_nothing(
 ):
     chief = _chief("operator", project)
     asked = _raises(
-        "pathly_orchestrator.db.queries.chief_run_slots.take_run_slot",
+        "sky_tower_orchestrator.db.queries.chief_run_slots.take_run_slot",
         sqlite3.OperationalError("database is locked"),
         monkeypatch,
     )
@@ -113,7 +113,7 @@ def test_an_id_that_cannot_be_placed_is_a_500_and_the_route_does_not_run(
     chief = _chief("operator", project)
     goal = project_row(project, "goal")
     asked = _raises(
-        "pathly_orchestrator.db.queries.placement.message_board_scope",
+        "sky_tower_orchestrator.db.queries.placement.message_board_scope",
         sqlite3.OperationalError("database is locked"),
         monkeypatch,
     )
@@ -150,12 +150,12 @@ def test_a_slot_that_cannot_be_given_back_leaves_the_4xx_standing(
 ):
     chief = _chief("operator", project)
     asked = _raises(
-        "pathly_orchestrator.db.queries.chief_run_slots.give_back_run_slot",
+        "sky_tower_orchestrator.db.queries.chief_run_slots.give_back_run_slot",
         sqlite3.OperationalError("database is locked"),
         monkeypatch,
     )
 
-    with caplog.at_level(logging.WARNING, logger="pathly.http"):
+    with caplog.at_level(logging.WARNING, logger="tower.http"):
         resp = _start_without_a_scope(client, chief, project)
 
     assert asked
@@ -178,11 +178,11 @@ def test_the_default_cost_is_the_same_number_everywhere():
     that default (the dataclass field's default, since a state needs its other fields to be built);
     the gate judges the same number. Three copies of ``1.0`` that nothing kept equal would let the
     gate judge a cost the run does not have."""
-    from pathly_orchestrator.http_server.blueprints.control._cost import (
+    from sky_tower_orchestrator.http_server.blueprints.control._cost import (
         DEFAULT_FLOW_COST_USD,
     )
-    from pathly_orchestrator.supervisor.api import start_run
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.api import start_run
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     parameter = inspect.signature(start_run).parameters["max_cost_usd"]
     field = {f.name: f for f in dataclasses.fields(RunnerState)}["max_cost_usd"]

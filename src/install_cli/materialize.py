@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable
 
-MANIFEST_NAME = ".pathly-manifest.json"
+MANIFEST_NAME = ".tower-manifest.json"
 
 
 def _hash_files_dict(files: dict) -> str:
@@ -67,14 +67,14 @@ def _stale_names(
 
 
 def owned_names(dest: Path) -> set[str]:
-    """Relative names the manifest in ``dest`` records as Pathly-owned (empty if none)."""
+    """Relative names the manifest in ``dest`` records as Sky Tower-owned (empty if none)."""
     return set(_load_manifest(dest)["files"])
 
 
 def adopt(dest: Path, names: Iterable[str]) -> list[str]:
-    """Record files already on disk as Pathly-owned, without rewriting them.
+    """Record files already on disk as Sky Tower-owned, without rewriting them.
 
-    For files Pathly wrote but whose manifest entry was lost: once tracked, a repair
+    For files Sky Tower wrote but whose manifest entry was lost: once tracked, a repair
     refreshes or prunes them and ``--uninstall`` removes them, instead of every one of
     those silently skipping them. Returns the names newly adopted.
     """
@@ -208,7 +208,7 @@ def materialize_flows(
 def uninstall(
     dest: Path, *, dry_run: bool = False, confirm_manifest: bool = False
 ) -> list[str]:
-    """Remove all Pathly-owned files from dest using the manifest.
+    """Remove all Sky Tower-owned files from dest using the manifest.
 
     Returns list of filenames removed (or would-remove in dry_run).
     If manifest entries are missing from disk and confirm_manifest is False,

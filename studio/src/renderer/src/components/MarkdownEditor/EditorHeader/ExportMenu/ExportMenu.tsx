@@ -42,7 +42,7 @@ export default function ExportMenu({ path, isSkillOrAgent, installState, onInsta
   // have unsaved edits in the editor/cells.
   const readContent = async (): Promise<string | null> => {
     if (!path) return null
-    const content = await window.pathly.fs.read(path)
+    const content = await window.tower.fs.read(path)
     if (content == null) { toast('File not found on disk', 'error'); return null }
     return content
   }
@@ -52,7 +52,7 @@ export default function ExportMenu({ path, isSkillOrAgent, installState, onInsta
     if (!path) return
     const content = await readContent()
     if (content == null) return
-    const saved = await window.pathly.fs.saveDialog(path, content)
+    const saved = await window.tower.fs.saveDialog(path, content)
     if (saved) toast('Saved a copy', 'success')
   }
 
@@ -61,7 +61,7 @@ export default function ExportMenu({ path, isSkillOrAgent, installState, onInsta
     if (!path) return
     const content = await readContent()
     if (content == null) return
-    const saved = await window.pathly.fs.saveDialog(path, content, true)
+    const saved = await window.tower.fs.saveDialog(path, content, true)
     if (saved) toast('Downloaded a copy', 'success')
   }
 
@@ -69,7 +69,7 @@ export default function ExportMenu({ path, isSkillOrAgent, installState, onInsta
     setOpen(false)
     const content = await readContent()
     if (content == null) return
-    await window.pathly.clipboard.write(content)
+    await window.tower.clipboard.write(content)
     toast('Copied markdown to clipboard', 'success')
   }
 

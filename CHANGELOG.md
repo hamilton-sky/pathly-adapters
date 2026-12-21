@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0 — Sky Tower
+
+Renamed Pathly across the desktop app, CLI, Python packages, and agent integrations. See the [upgrade guide](README.md#upgrading-from-pathly-2x) before first launch.
+
+
 ## Unreleased
 
 ### Board — a chief agent that works the board through a gated API (chief-agent)

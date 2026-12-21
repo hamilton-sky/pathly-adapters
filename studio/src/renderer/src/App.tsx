@@ -5,7 +5,7 @@ import { useUiStore } from './store/uiStore'
 import { useTerminalStore } from './store/terminalStore'
 import { useBrightskyStore } from './store/brightskyStore'
 import { brightskyClient } from './lib/brightskyClient'
-import { readFile } from './services/pathlyApi'
+import { readFile } from './services/towerApi'
 import { HomeScreen } from './components/HomeScreen'
 import { Sidebar } from './components/sidebar'
 import { Editor } from './components/Editor'
@@ -134,7 +134,7 @@ function MainApp(): JSX.Element | null {
   const [setupToVersion, setSetupToVersion] = useState<string>('')
 
   useEffect(() => {
-    const setupApi = window.pathly?.setup
+    const setupApi = window.tower?.setup
     if (!setupApi?.info) {
       setSetupDone(true)
       return
@@ -150,7 +150,7 @@ function MainApp(): JSX.Element | null {
   useEffect(() => {
     const resolved = themes[theme] ?? themes.dark
     document.documentElement.setAttribute('data-theme', theme)
-    window.pathly?.window?.setTitleBarOverlay(resolved.bgMantle, resolved.textPrimary)
+    window.tower?.window?.setTitleBarOverlay(resolved.bgMantle, resolved.textPrimary)
     const root = document.documentElement
     root.style.setProperty('--theme-bg-base', resolved.bgBase)
     root.style.setProperty('--theme-bg-mantle', resolved.bgMantle)
@@ -199,8 +199,8 @@ function MainApp(): JSX.Element | null {
   }, [])
 
   useEffect(() => {
-    if (!window.pathly?.brightsky) return
-    const cleanup = window.pathly.brightsky.onToken((payload) => {
+    if (!window.tower?.brightsky) return
+    const cleanup = window.tower.brightsky.onToken((payload) => {
       if (isBrightskyAuthError(payload)) {
         useBrightskyStore.getState().setAuthError(payload.error)
       } else {
@@ -214,8 +214,8 @@ function MainApp(): JSX.Element | null {
   }, [])
 
   useEffect(() => {
-    const bridge = window as Window & { __pathlyNavigate?: (panelName: string) => void }
-    bridge.__pathlyNavigate = (panelName: string) => {
+    const bridge = window as Window & { __towerNavigate?: (panelName: string) => void }
+    bridge.__towerNavigate = (panelName: string) => {
       if (panelName === 'chat') {
         if (!useUiStore.getState().chatOpen) useUiStore.getState().toggleChat()
         return
@@ -231,7 +231,7 @@ function MainApp(): JSX.Element | null {
       setActivePanel(panelName as 'plan' | 'editor' | 'flow' | 'monitor' | 'settings' | 'markdown-editor' | 'db-explorer' | 'command-center' | 'skill-composition')
     }
     return () => {
-      delete bridge.__pathlyNavigate
+      delete bridge.__towerNavigate
     }
   }, [setActivePanel])
 

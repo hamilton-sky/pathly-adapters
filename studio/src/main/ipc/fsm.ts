@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 
-const FSM_BASE = `http://127.0.0.1:${process.env['PATHLY_FSM_HTTP_PORT'] ?? '8765'}`
+const FSM_BASE = `http://127.0.0.1:${process.env['SKY_TOWER_FSM_HTTP_PORT'] ?? '8765'}`
 
 export function registerFsmHandlers(): void {
   ipcMain.handle('fsm:ping', async (): Promise<boolean> => {

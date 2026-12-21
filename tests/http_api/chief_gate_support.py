@@ -30,12 +30,12 @@ class Chief(NamedTuple):
 
     @property
     def headers(self) -> dict:
-        return {"X-Pathly-Run-Token": self.token}
+        return {"X-Tower-Run-Token": self.token}
 
 
 @pytest.fixture()
 def app():
-    from pathly_orchestrator.http_server import app as flask_app
+    from sky_tower_orchestrator.http_server import app as flask_app
 
     flask_app.config["TESTING"] = True
     return flask_app
@@ -80,9 +80,9 @@ def _chief(tier: str, root: Path) -> Chief:
     """A chief session of ``tier`` on ``root`` and its live token, made through the queries
     the way ``open_chief`` makes them (the spawn host is not needed to test the gate).
     """
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries import chief as sessions
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries import chief as sessions
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     conn = get_db()
     run_id = "chief-" + secrets.token_hex(6)
@@ -121,7 +121,7 @@ def _passed(resp) -> bool:
 
 
 def _count(sql: str, *params) -> int:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db().execute(sql, params).fetchone()[0]
 
@@ -167,7 +167,7 @@ def started(monkeypatch):
         return {"ok": True, "run_id": "r-1"}
 
     monkeypatch.setattr(
-        "pathly_orchestrator.supervisor.board_run.start_board_run", fake
+        "sky_tower_orchestrator.supervisor.board_run.start_board_run", fake
     )
     return calls
 
@@ -176,7 +176,7 @@ def started(monkeypatch):
 def _no_reindex(monkeypatch):
     """``/code/query`` fires a background re-index of the project it names; keep it off."""
     monkeypatch.setattr(
-        "pathly_orchestrator.runner.code_context.maybe_reindex", lambda root: None
+        "sky_tower_orchestrator.runner.code_context.maybe_reindex", lambda root: None
     )
 
 
@@ -184,7 +184,7 @@ def _no_reindex(monkeypatch):
 def _no_code_backend(monkeypatch):
     """Resolve the code-intelligence backend to ``none``: no Serena session starts in a test."""
     monkeypatch.setattr(
-        "pathly_orchestrator.runner.code_context._resolve_backend", lambda: "none"
+        "sky_tower_orchestrator.runner.code_context._resolve_backend", lambda: "none"
     )
 
 

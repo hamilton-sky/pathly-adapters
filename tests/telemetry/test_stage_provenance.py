@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from pathly_orchestrator.runner.provenance import (
+from sky_tower_orchestrator.runner.provenance import (
     capture_stage_provenance,
     record_stage_provenance,
 )
@@ -74,29 +74,29 @@ def test_untracked_files_count_too(tmp_path):
 
 
 def test_own_storage_tree_is_exempt_from_the_count(tmp_path):
-    """A run's own pathly/features (or legacy pathly/plans) bookkeeping is not code the
+    """A run's own tower/features (or legacy tower/plans) bookkeeping is not code the
     builder touched — same exemption fsm/gates/scope.py already applies, and for the
     same reason (a fresh feature's own state file would otherwise inflate every count).
     """
     repo = _init_repo(tmp_path)
-    (repo / "pathly" / "features" / "f").mkdir(parents=True)
-    (repo / "pathly" / "features" / "f" / "STATE.json").write_text(
+    (repo / "tower" / "features" / "f").mkdir(parents=True)
+    (repo / "tower" / "features" / "f" / "STATE.json").write_text(
         "{}", encoding="utf-8"
     )
-    (repo / "pathly" / "plans" / "g").mkdir(parents=True)
-    (repo / "pathly" / "plans" / "g" / "STATE.json").write_text("{}", encoding="utf-8")
+    (repo / "tower" / "plans" / "g").mkdir(parents=True)
+    (repo / "tower" / "plans" / "g" / "STATE.json").write_text("{}", encoding="utf-8")
 
     info = capture_stage_provenance(str(repo))
 
     assert info["files_changed"] == 0
-    assert "pathly/features" not in info["diff_stat"]
-    assert "pathly/plans" not in info["diff_stat"]
+    assert "tower/features" not in info["diff_stat"]
+    assert "tower/plans" not in info["diff_stat"]
 
 
 def test_own_storage_exemption_does_not_hide_real_changes_alongside_it(tmp_path):
     repo = _init_repo(tmp_path)
-    (repo / "pathly" / "features" / "f").mkdir(parents=True)
-    (repo / "pathly" / "features" / "f" / "STATE.json").write_text(
+    (repo / "tower" / "features" / "f").mkdir(parents=True)
+    (repo / "tower" / "features" / "f" / "STATE.json").write_text(
         "{}", encoding="utf-8"
     )
     (repo / "real_change.py").write_text("value = 1\n", encoding="utf-8")
@@ -164,14 +164,16 @@ def _fake_state(
 
 
 def test_record_writes_a_stage_provenance_event(tmp_path):
-    from pathly_orchestrator import eventlog
+    from sky_tower_orchestrator import eventlog
 
     repo = _init_repo(tmp_path)
     (repo / "changed.py").write_text("z = 1\n", encoding="utf-8")
-    storage = repo / "pathly" / "features" / "f"
+    storage = repo / "tower" / "features" / "f"
     storage.mkdir(parents=True)
 
-    with patch("pathly_orchestrator.runner.argv._storage_path", return_value=storage):
+    with patch(
+        "sky_tower_orchestrator.runner.argv._storage_path", return_value=storage
+    ):
         record_stage_provenance(_fake_state(str(repo)), "run-abc")
 
     events = eventlog.read_events(str(storage))
@@ -186,12 +188,14 @@ def test_record_writes_a_stage_provenance_event(tmp_path):
 
 def test_record_is_a_silent_noop_outside_git(tmp_path):
     """No repo → capture returns None → nothing written; must not raise either."""
-    from pathly_orchestrator import eventlog
+    from sky_tower_orchestrator import eventlog
 
-    storage = tmp_path / "pathly" / "features" / "f"
+    storage = tmp_path / "tower" / "features" / "f"
     storage.mkdir(parents=True)
 
-    with patch("pathly_orchestrator.runner.argv._storage_path", return_value=storage):
+    with patch(
+        "sky_tower_orchestrator.runner.argv._storage_path", return_value=storage
+    ):
         record_stage_provenance(_fake_state(str(tmp_path)), "run-abc")
 
     events = eventlog.read_events(str(storage))
@@ -202,7 +206,7 @@ def test_record_never_raises_on_a_broken_storage_resolver(tmp_path):
     """Best-effort: a resolution failure must not break the terminal-result callback."""
     repo = _init_repo(tmp_path)
     with patch(
-        "pathly_orchestrator.runner.argv._storage_path",
+        "sky_tower_orchestrator.runner.argv._storage_path",
         side_effect=RuntimeError("boom"),
     ):
         record_stage_provenance(_fake_state(str(repo)), "run-abc")  # must not raise
@@ -215,24 +219,24 @@ def test_terminal_result_endpoint_records_provenance(tmp_path, monkeypatch):
     """Mirrors test_runner_terminal_result_fills_otel_and_invocation_tables — same
     endpoint, same fixture shape, asserting the NEW side effect lands alongside the
     existing otel span."""
-    monkeypatch.setenv("PATHLY_PROJECT_ROOT", str(tmp_path))
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.eventlog import read_events
-    from pathly_orchestrator.http_server import app, _rate_counters
-    from pathly_orchestrator.supervisor import RunnerState, _lock, _registry
-    from pathly_orchestrator.supervisor.registry import create_run, drop_run
+    monkeypatch.setenv("SKY_TOWER_PROJECT_ROOT", str(tmp_path))
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.eventlog import read_events
+    from sky_tower_orchestrator.http_server import app, _rate_counters
+    from sky_tower_orchestrator.supervisor import RunnerState, _lock, _registry
+    from sky_tower_orchestrator.supervisor.registry import create_run, drop_run
 
     _rate_counters.clear()
     with _lock:
         _registry.clear()
 
     # The repo must NOT be tmp_path itself: conftest's _isolate_db fixture patches
-    # Path.home() to tmp_path, so `.pathly/pathly.db` would land INSIDE the repo and
+    # Path.home() to tmp_path, so `.sky-tower/tower.db` would land INSIDE the repo and
     # show up as an extra untracked path once get_db() runs.
     repo = _init_repo(tmp_path / "repo")
     (repo / "builder_output.py").write_text("done = True\n", encoding="utf-8")
     topic = "prov-feature"
-    storage = repo / "pathly" / "plans" / topic
+    storage = repo / "tower" / "plans" / topic
     storage.mkdir(parents=True)
 
     with _lock:

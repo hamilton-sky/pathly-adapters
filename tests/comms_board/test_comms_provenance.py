@@ -17,7 +17,7 @@ import re
 import pytest
 from _paths import SRC
 
-PKG = SRC / "pathly_orchestrator"
+PKG = SRC / "sky_tower_orchestrator"
 
 # The allowed values of comms_messages.author_source, pinned here independently of the code
 # (a test below checks db/provenance_values.py defines the same set).
@@ -27,14 +27,14 @@ _SOURCES = frozenset({"token", "system", "legacy", "none", "chief_relayed"})
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -42,8 +42,8 @@ def client():
 
 
 def _mint(run_id="run-builder", role="builder"):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     return mint_run_token(
         get_db(), run_id, role, "feat-a", "/proj", "feature", "feat-a"
@@ -51,7 +51,7 @@ def _mint(run_id="run-builder", role="builder"):
 
 
 def _row(message_id):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     r = (
         get_db()
@@ -79,7 +79,7 @@ def _post(client, token=None, **over):
         "scope": "feat-a",
     }
     body.update(over)
-    headers = {"X-Pathly-Run-Token": token} if token is not None else {}
+    headers = {"X-Tower-Run-Token": token} if token is not None else {}
     r = client.post("/comms/post", json=body, headers=headers)
     assert r.status_code == 200, r.data
     return r.get_json()["message_id"]
@@ -89,8 +89,8 @@ def _post(client, token=None, **over):
 
 
 def test_stamp_of_a_run_identity_is_the_run_role_and_id():
-    from pathly_orchestrator.http_server.run_identity import CallerIdentity
-    from pathly_orchestrator.runner.provenance import stamp
+    from sky_tower_orchestrator.http_server.run_identity import CallerIdentity
+    from sky_tower_orchestrator.runner.provenance import stamp
 
     ident = CallerIdentity(kind="run", run_id="r1", role="builder")
     assert stamp(ident) == {
@@ -102,8 +102,8 @@ def test_stamp_of_a_run_identity_is_the_run_role_and_id():
 
 @pytest.mark.parametrize("kind", ["anonymous", "ui"])
 def test_stamp_of_anything_but_a_run_is_none(kind):
-    from pathly_orchestrator.http_server.run_identity import CallerIdentity
-    from pathly_orchestrator.runner.provenance import stamp
+    from sky_tower_orchestrator.http_server.run_identity import CallerIdentity
+    from sky_tower_orchestrator.runner.provenance import stamp
 
     assert stamp(CallerIdentity(kind=kind)) == {
         "author_role": None,
@@ -117,8 +117,8 @@ def test_stamp_of_a_run_identity_without_a_role_is_none_and_logs_the_run(role, c
     """A live token whose run has no role cannot be attributed to a role, so the row is
     unverified: `token` is for a non-empty role only (a role-less row would pass every
     reviewer/tester wall, which only withholds `none` or a named role)."""
-    from pathly_orchestrator.http_server.run_identity import CallerIdentity
-    from pathly_orchestrator.runner.provenance import stamp
+    from sky_tower_orchestrator.http_server.run_identity import CallerIdentity
+    from sky_tower_orchestrator.runner.provenance import stamp
 
     ident = CallerIdentity(kind="run", run_id="run-norole", role=role)
     with caplog.at_level(logging.WARNING):
@@ -129,7 +129,7 @@ def test_stamp_of_a_run_identity_without_a_role_is_none_and_logs_the_run(role, c
 
 
 def test_system_stamp_is_system_and_takes_no_input():
-    from pathly_orchestrator.runner.provenance import system_stamp
+    from sky_tower_orchestrator.runner.provenance import system_stamp
 
     assert system_stamp() == {
         "author_role": "system",
@@ -186,19 +186,19 @@ def test_a_body_run_id_without_a_token_is_not_provenance(client):
 
 
 def _messages() -> int:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db().execute("SELECT COUNT(*) FROM comms_messages").fetchone()[0]
 
 
 def _refused_post(client, token: str):
     body = {"feature": "feat-a", "from": "explorer", "type": "discovery", "text": "x"}
-    return client.post("/comms/post", json=body, headers={"X-Pathly-Run-Token": token})
+    return client.post("/comms/post", json=body, headers={"X-Tower-Run-Token": token})
 
 
 def test_a_post_with_a_revoked_token_is_refused_and_logged(client, caplog):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import revoke_run_tokens
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import revoke_run_tokens
 
     token = _mint("run-gone", "builder")
     revoke_run_tokens(get_db(), "run-gone")
@@ -223,7 +223,7 @@ def test_a_role_less_token_post_is_none_and_the_reviewer_does_not_see_it(client)
     """The role-less run's discovery must not be a verified row with no role: under the
     built-in reviewer policy it is withheld (control: a verified explorer row is shown).
     """
-    from pathly_orchestrator.runner.read_policy import BUILTIN_DEFAULTS, row_allowed
+    from sky_tower_orchestrator.runner.read_policy import BUILTIN_DEFAULTS, row_allowed
 
     reviewer = BUILTIN_DEFAULTS["reviewer"]
     norole = _row(_post(client, token=_mint("run-norole", None)))
@@ -239,8 +239,8 @@ def test_a_role_less_token_post_is_none_and_the_reviewer_does_not_see_it(client)
 
 
 def test_goal_verify_escalation_is_system():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_verify import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_verify import (
         post_gate_failure_escalation,
     )
 
@@ -262,8 +262,8 @@ def test_goal_verify_escalation_is_system():
 
 
 def test_task_retry_escalation_is_system():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.task_retry import _post_escalation
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.task_retry import _post_escalation
 
     _post_escalation("feature", "feat-a", "goal-1", "task-1", "do it", "boom", 3)
     row = (
@@ -278,8 +278,8 @@ def test_task_retry_escalation_is_system():
 
 
 def test_scheduler_task_status_is_system():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.scheduler import _post_task_status
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.scheduler import _post_task_status
 
     _post_task_status(get_db(), "feature", "feat-a", "Started: x")
     row = (
@@ -296,9 +296,9 @@ def test_scheduler_task_status_is_system():
 def test_the_validate_at_write_nudge_in_comms_post_is_system(client, tmp_path):
     """The system nudge inside /comms/post is stamped system even though the request that
     caused it is an anonymous builder post."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
-    feat_dir = tmp_path / "pathly" / "features" / "feat-a"
+    feat_dir = tmp_path / "tower" / "features" / "feat-a"
     feat_dir.mkdir(parents=True)
     (feat_dir / "PROPOSAL.md").write_text("# Title\n\n## Real section\n\ntext\n")
 
@@ -321,12 +321,12 @@ def test_the_validate_at_write_nudge_in_comms_post_is_system(client, tmp_path):
 
 
 def test_the_sentinel_message_for_an_unattached_artifact_is_system(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_artifacts import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_artifacts import (
         find_or_create_artifact_by_path,
     )
 
-    f = tmp_path / "pathly" / "features" / "feat-a" / "NOTES.md"
+    f = tmp_path / "tower" / "features" / "feat-a" / "NOTES.md"
     f.parent.mkdir(parents=True)
     f.write_text("# notes\n")
     art = find_or_create_artifact_by_path(get_db(), "feat-a", str(f))
@@ -336,18 +336,18 @@ def test_the_sentinel_message_for_an_unattached_artifact_is_system(tmp_path):
 
 
 def test_ensure_attached_message_is_system():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_artifacts import ensure_attached
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_artifacts import ensure_attached
 
     art = ensure_attached(
-        get_db(), "feat-a", "pathly/features/feat-a/DESIGN.md", role="designer"
+        get_db(), "feat-a", "tower/features/feat-a/DESIGN.md", role="designer"
     )
     assert _provenance(_row(art["message_id"])) == ("system", None, "system")
 
 
 def test_post_system_stamps_system_and_cannot_be_overridden():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.runner.provenance import post_system
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.runner.provenance import post_system
 
     mid = post_system(
         get_db(),
@@ -369,7 +369,7 @@ def test_post_system_stamps_system_and_cannot_be_overridden():
 
 
 def _system_status_rows():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     rows = (
         get_db()
@@ -388,8 +388,8 @@ def _assert_all_system(rows, at_least=1):
 
 
 def _fake_goal(scope="gs-prov"):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         get_db(),
@@ -403,7 +403,7 @@ def _fake_goal(scope="gs-prov"):
 
 
 def test_goals_stop_status_is_system(client):
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     goal = _fake_goal("gs-stop")
     board_lock.acquire("feature", "gs-stop", "run-1")
@@ -416,7 +416,7 @@ def test_goals_stop_status_is_system(client):
 
 
 def test_goals_run_status_is_system(client, monkeypatch):
-    import pathly_orchestrator.supervisor.goal_run as _gr
+    import sky_tower_orchestrator.supervisor.goal_run as _gr
 
     def _fake(goal_id, **kw):
         kw["on_start"]("run-1")
@@ -429,7 +429,7 @@ def test_goals_run_status_is_system(client, monkeypatch):
 
 
 def test_goals_decompose_status_is_system(client, monkeypatch):
-    import pathly_orchestrator.supervisor.goal_run as _gr
+    import sky_tower_orchestrator.supervisor.goal_run as _gr
 
     def _fake(goal_id, **kw):
         kw["on_start"]("run-1")
@@ -442,7 +442,7 @@ def test_goals_decompose_status_is_system(client, monkeypatch):
 
 
 def test_project_decompose_status_is_system(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     def _fake(board, scope, mode, **kw):
         kw["on_done"]("run-1", {})
@@ -457,7 +457,7 @@ def test_project_decompose_status_is_system(client, monkeypatch):
 
 
 def test_project_consultation_status_is_system(client, monkeypatch):
-    import pathly_orchestrator.supervisor.api as _api
+    import sky_tower_orchestrator.supervisor.api as _api
 
     class _State:
         run_id = "run-1"
@@ -473,8 +473,8 @@ def test_project_consultation_status_is_system(client, monkeypatch):
 
 def test_consolidate_status_posts_are_system(client, monkeypatch):
     """Both the dedup summary line and the reflector lifecycle lines."""
-    import pathly_orchestrator.db.queries.comms as _comms
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.db.queries.comms as _comms
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     monkeypatch.setattr(_comms, "dedupe_board", lambda *a, **k: [("a", "b")])
 
@@ -492,7 +492,7 @@ def test_consolidate_status_posts_are_system(client, monkeypatch):
 
 
 def _rows_where(sql_where, params=()):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     rows = (
         get_db()
@@ -508,7 +508,7 @@ def _rows_where(sql_where, params=()):
 
 def test_code_query_log_row_keeps_the_callers_role(client):
     body = {"op": "symbol", "target": "x.py", "role": "explorer", "scope": "feat-a"}
-    r = client.post("/code/query", json=body, headers={"X-Pathly-Run-Token": _mint()})
+    r = client.post("/code/query", json=body, headers={"X-Tower-Run-Token": _mint()})
     assert r.status_code == 200, r.data
     assert _rows_where("from_agent='code-intel'") == [
         ("code-intel", "builder", "run-builder", "token")  # body role=explorer ignored
@@ -524,7 +524,7 @@ def test_code_query_log_row_of_an_anonymous_caller_is_none(client):
 
 
 def _phase(client, tmp_path, token=None):
-    (tmp_path / "pathly" / "features" / "feat-ph").mkdir(parents=True)
+    (tmp_path / "tower" / "features" / "feat-ph").mkdir(parents=True)
     r = client.post(
         "/record_phase",
         json={
@@ -534,7 +534,7 @@ def _phase(client, tmp_path, token=None):
             "event_type": "PHASE_START",
             "project_root": str(tmp_path).replace("\\", "/"),
         },
-        headers={"X-Pathly-Run-Token": token} if token else {},
+        headers={"X-Tower-Run-Token": token} if token else {},
     )
     assert r.status_code == 200, r.data
 
@@ -552,7 +552,7 @@ def test_record_phase_row_of_an_anonymous_caller_is_none(client, tmp_path):
 
 
 def test_context_pull_trail_keeps_the_callers_role(client, tmp_path):
-    feat_dir = tmp_path / "pathly" / "features" / "feat-a"
+    feat_dir = tmp_path / "tower" / "features" / "feat-a"
     feat_dir.mkdir(parents=True)
     (feat_dir / "PROPOSAL.md").write_text("# Title\n\n## Real section\n\ntext\n")
     r = client.get(
@@ -564,7 +564,7 @@ def test_context_pull_trail_keeps_the_callers_role(client, tmp_path):
             "project_root": str(tmp_path),
             "trail": "task-1",
         },
-        headers={"X-Pathly-Run-Token": _mint()},
+        headers={"X-Tower-Run-Token": _mint()},
     )
     assert r.status_code == 200, r.data
     assert _rows_where("text LIKE '%context pull%'") == [
@@ -578,9 +578,9 @@ def test_context_pull_trail_keeps_the_callers_role(client, tmp_path):
 @pytest.mark.parametrize("who", ["token", "system"])
 def test_a_promoted_copy_keeps_the_source_provenance_through_a_chain(client, who):
     """feature -> project -> global: SPEC C8 refuses a hop whose row is not token/system."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_promote import promote_message
-    from pathly_orchestrator.runner.provenance import post_system
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_promote import promote_message
+    from sky_tower_orchestrator.runner.provenance import post_system
 
     if who == "token":
         mid = _post(client, token=_mint("run-dir", "director"), type="decision")
@@ -625,9 +625,9 @@ def test_hydrating_a_pre_upgrade_snapshot_row_labels_it_legacy(tmp_path):
     """A BOARD.json exported before the upgrade has no author_* keys. Hydration must not
     leave them NULL: a NULL source is not `none`, so the reviewer wall would show the row
     until the next server start relabels it."""
-    from pathly_orchestrator.board_mirror import hydrate_board
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.runner.read_policy import BUILTIN_DEFAULTS, row_allowed
+    from sky_tower_orchestrator.board_mirror import hydrate_board
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.runner.read_policy import BUILTIN_DEFAULTS, row_allowed
 
     snap = {
         "messages": [
@@ -655,8 +655,8 @@ def test_hydrating_a_pre_upgrade_snapshot_row_labels_it_legacy(tmp_path):
 
 
 def test_post_message_rejects_an_unknown_author_source():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     for bad in ("admin", "", "Token"):
         with pytest.raises(ValueError, match="author_source"):
@@ -673,8 +673,8 @@ def test_post_message_rejects_an_unknown_author_source():
 
 
 def test_the_provenance_values_are_defined_once_in_db():
-    from pathly_orchestrator.db import provenance_values as pv
-    from pathly_orchestrator.runner.provenance import stamp, system_stamp
+    from sky_tower_orchestrator.db import provenance_values as pv
+    from sky_tower_orchestrator.runner.provenance import stamp, system_stamp
 
     assert pv.AUTHOR_SOURCES == _SOURCES
     assert system_stamp() == dict(pv.SYSTEM_AUTHOR)
@@ -682,15 +682,15 @@ def test_the_provenance_values_are_defined_once_in_db():
     assert (
         system_stamp() is not system_stamp()
     )  # a fresh dict: callers may not mutate it
-    from pathly_orchestrator.http_server.run_identity import CallerIdentity
+    from sky_tower_orchestrator.http_server.run_identity import CallerIdentity
 
     got = stamp(CallerIdentity(kind="run", run_id="r", role="builder"))
     assert got["author_source"] == pv.SOURCE_TOKEN
 
 
 def test_post_message_stores_a_missing_source_as_none_not_null():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         get_db(),
@@ -706,8 +706,8 @@ def test_post_message_stores_a_missing_source_as_none_not_null():
 def test_post_message_without_a_stamp_is_none_never_null():
     """A caller that forgets the stamp must land as `none`, not NULL: the startup backfill
     would relabel a NULL as `legacy` and the gap would not show."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         get_db(), board="feature", scope="feat-a", from_agent="builder", text="x"
@@ -716,8 +716,8 @@ def test_post_message_without_a_stamp_is_none_never_null():
 
 
 def test_post_message_stores_the_three_values_it_is_given():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         get_db(),
@@ -734,13 +734,13 @@ def test_post_message_stores_the_three_values_it_is_given():
 
 def test_no_writer_leaves_author_source_null(client, tmp_path):
     """Drive a spread of insert paths and check none leaves author_source NULL."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import answer_question, post_message
-    from pathly_orchestrator.db.queries.comms_artifacts import ensure_attached
-    from pathly_orchestrator.http_server.blueprints.comms._helpers import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import answer_question, post_message
+    from sky_tower_orchestrator.db.queries.comms_artifacts import ensure_attached
+    from sky_tower_orchestrator.http_server.blueprints.comms._helpers import (
         post_task_status,
     )
-    from pathly_orchestrator.supervisor.scheduler import _post_task_status
+    from sky_tower_orchestrator.supervisor.scheduler import _post_task_status
 
     conn = get_db()
     task_id = _post(client, type="task", **{"from": "planner"})
@@ -750,7 +750,7 @@ def test_no_writer_leaves_author_source_null(client, tmp_path):
     answer_question(conn, q, "a")
     post_task_status(conn, task_id, "Started")
     _post_task_status(conn, "feature", "feat-a", "Started: x")
-    ensure_attached(conn, "feat-a", "pathly/features/feat-a/PLAN.md", role="planner")
+    ensure_attached(conn, "feat-a", "tower/features/feat-a/PLAN.md", role="planner")
 
     n = conn.execute("SELECT COUNT(*) FROM comms_messages").fetchone()[0]
     assert n >= 8
@@ -764,13 +764,13 @@ def test_no_writer_leaves_author_source_null(client, tmp_path):
 
 # ── instruction text that tells an agent to post ───────────────────────────────
 
-_HEADER = "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"
+_HEADER = "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"
 
 
 def test_board_run_prompt_tells_the_agent_to_send_the_run_token():
     """Without the header a board-run agent's posts would be stamped `none`."""
-    from pathly_orchestrator.supervisor import board_lock
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     calls: list = []
 
@@ -788,12 +788,12 @@ def test_board_run_prompt_tells_the_agent_to_send_the_run_token():
 
 
 def test_catalog_channel_tells_the_agent_to_send_the_run_token_on_its_pulls():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_artifacts import ensure_attached
-    from pathly_orchestrator.runner.comms_catalog import build_catalog_channel
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_artifacts import ensure_attached
+    from sky_tower_orchestrator.runner.comms_catalog import build_catalog_channel
 
     conn = get_db()
-    ensure_attached(conn, "feat-cat", "pathly/features/feat-cat/SPEC.md", role="po")
+    ensure_attached(conn, "feat-cat", "tower/features/feat-cat/SPEC.md", role="po")
     lines, count = build_catalog_channel(conn, "feature", "feat-cat")
     assert count == 1
     list_line = next(ln for ln in lines if ln.startswith("To list all:"))
@@ -1227,7 +1227,7 @@ def test_the_call_scan_accepts_a_server_side_stamp(call):
 
 
 def test_consult_stamp_stamps_the_consult_run_as_a_token_author():
-    from pathly_orchestrator.runner.provenance import consult_stamp
+    from sky_tower_orchestrator.runner.provenance import consult_stamp
 
     assert consult_stamp("architect", "consult-0123456789ab") == {
         "author_role": "architect",
@@ -1247,7 +1247,7 @@ def test_consult_stamp_stamps_the_consult_run_as_a_token_author():
     ],
 )
 def test_consult_stamp_refuses_a_run_or_role_that_is_not_a_consult(role, run_id):
-    from pathly_orchestrator.runner.provenance import consult_stamp
+    from sky_tower_orchestrator.runner.provenance import consult_stamp
 
     with pytest.raises(ValueError):
         consult_stamp(role, run_id)

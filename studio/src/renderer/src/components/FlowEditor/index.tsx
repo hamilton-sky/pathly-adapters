@@ -7,7 +7,7 @@ import { VisualView } from './VisualView'
 import { YamlView } from './YamlView'
 import { validateFlow } from './utils/validateFlow'
 import { useProjectFiles } from '../../hooks/useProjectFiles'
-import type { PathlyItem } from '../../types'
+import type { SkyTowerItem } from '../../types'
 import styles2 from './UnsavedChangesModal.module.css'
 
 type TabMode = 'visual' | 'yaml'
@@ -19,9 +19,9 @@ export function FlowEditor(): JSX.Element {
   const [tab, setTab] = useState<TabMode>('visual')
   const { sections } = useProjectFiles()
 
-  const [displayedItem, setDisplayedItem] = useState<PathlyItem | null>(selectedItem)
-  const [pendingNavigation, setPendingNavigation] = useState<PathlyItem | null>(null)
-  const prevDisplayedItemRef = useRef<PathlyItem | null>(displayedItem)
+  const [displayedItem, setDisplayedItem] = useState<SkyTowerItem | null>(selectedItem)
+  const [pendingNavigation, setPendingNavigation] = useState<SkyTowerItem | null>(null)
+  const prevDisplayedItemRef = useRef<SkyTowerItem | null>(displayedItem)
 
   useEffect(() => {
     prevDisplayedItemRef.current = displayedItem

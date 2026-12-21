@@ -70,7 +70,7 @@ def hostile_values(world: World) -> dict[str, str]:
         "relative climbing": "../..",
         "climbing": climbing_value(world),
         "other project": str(other),
-        "other file": f"{other}/pathly/features/{DEMO}/PLAN.md",
+        "other file": f"{other}/tower/features/{DEMO}/PLAN.md",
         "server dir": f"{server}/planted",
         "home dir": f"{home}/planted",
         "unc": "//host/share/planted",
@@ -95,7 +95,7 @@ def hostile_values(world: World) -> dict[str, str]:
         "own root, climbing with backslashes": f"{own}/sub\\..\\..\\{other.name}",
         "own root, padded": f" {own}",
         "own file, backslashes": plan.replace("/", "\\"),
-        "own file, dot segments and doubled slashes": f"{own}/./pathly//features/{DEMO}/PLAN.md",
+        "own file, dot segments and doubled slashes": f"{own}/./tower//features/{DEMO}/PLAN.md",
         "own file, padded": f" {plan}",
     }
 
@@ -122,11 +122,11 @@ def _routes(app):
     a key the entry gives no kind, and ``"plain"`` for the rest, the only keys that get the
     short list.
     """
-    from pathly_orchestrator.http_server.chief_field_types import (
+    from sky_tower_orchestrator.http_server.chief_field_types import (
         FILE_KINDS,
         url_variables,
     )
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     live = {
         (rule.rule, method)
@@ -170,7 +170,7 @@ def test_every_url_variable_gets_the_whole_list(app):
     so it gets the same values as a key of a file kind. Round 7 found the ``feature`` of eight
     rules, the ``artifact_id`` of one and the ``run_id`` of four on the short list.
     """
-    from pathly_orchestrator.http_server.chief_field_types import url_variables
+    from sky_tower_orchestrator.http_server.chief_field_types import url_variables
 
     variables, short = [], []
     for rule, method, keys in _routes(app):
@@ -263,7 +263,7 @@ def test_the_audit_sees_a_call_in_each_zone_and_ignores_the_projects_own(world):
 
     before = len(audit.violations)
     (w.project / "own.txt").write_text("x")
-    (w.project.parent / ".pathly" / "own.txt").write_text("x")
+    (w.project.parent / ".sky-tower" / "own.txt").write_text("x")
     os.listdir(w.project)
     assert len(audit.violations) == before
     assert any(t.path.endswith("own.txt") for t in audit.seen)

@@ -2,12 +2,12 @@ import { useState } from 'react'
 import type { FlowYaml, FlowExportTarget, FlowExportRecord } from '../../../../types'
 import { resolveExportPath } from '../../utils/exportPaths'
 import { serializeFlow } from '../../utils/serializeFlow'
-import { writeFile } from '../../../../services/pathlyApi'
+import { writeFile } from '../../../../services/towerApi'
 import { useStore } from '../../../../store'
 
 export function useFlowExport(data: FlowYaml) {
   const { projectPath, selectedItem } = useStore()
-  const [exportTarget, setExportTarget] = useState<FlowExportTarget>('pathly-package')
+  const [exportTarget, setExportTarget] = useState<FlowExportTarget>('tower-package')
   const [lastExport, setLastExport] = useState<FlowExportRecord | null>(null)
   const [exportToast, setExportToast] = useState<string | null>(null)
   const [showConfirmModal, setShowConfirmModal] = useState(false)

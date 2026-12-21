@@ -4,7 +4,7 @@ Every case runs the real thing: a registered ``RunnerState`` with ``_await_agent
 waiting in a thread (or a real ``question`` row on the board), the chief gate, and the route. A
 chief token's answer carries ``cite`` and nothing else; the gate checks the cited ``chief_human_
 messages`` row (kind ``human``, this session, typed after the question was asked), records it as
-cited once, and Pathly relays that message's own text. Callers without a chief token are
+cited once, and Sky Tower relays that message's own text. Callers without a chief token are
 unchanged. The edge cases (odd ``cite`` values, encodings, other projects, codex) are in
 ``test_chief_cited_edges.py``.
 """
@@ -66,7 +66,7 @@ def test_while_it_waits_the_state_holds_the_question(ask):
 
 @pytest.mark.parametrize("how", ["answered", "aborted"])
 def test_the_question_is_cleared_on_every_exit(ask, how):
-    from pathly_orchestrator.supervisor import supply_agent_answer
+    from sky_tower_orchestrator.supervisor import supply_agent_answer
 
     asker = ask("t-1", TWO)
     assert asker.state._agent_question is not None

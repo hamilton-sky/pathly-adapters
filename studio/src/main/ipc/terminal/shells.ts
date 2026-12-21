@@ -242,7 +242,7 @@ export function resolveRunnerShell(argv: string[]): { shell: string; args: strin
     return { shell: argv[0], args: argv.slice(1) }
   }
   // Windows: -EncodedCommand (base64 UTF-16LE) has a hard ~32 KB limit from Win32's CreateProcess.
-  // Pathly stage prompts easily exceed this. Write a .ps1 script to a temp file instead.
+  // Sky Tower stage prompts easily exceed this. Write a .ps1 script to a temp file instead.
   //
   // For arguments containing newlines OR any variant of single quote (U+0027 apostrophe,
   // U+2018/U+2019 curly quotes) use a PowerShell here-string (@'...'@) which requires
@@ -252,7 +252,7 @@ export function resolveRunnerShell(argv: string[]): { shell: string; args: strin
   // For short flag arguments (no newlines, no quotes) use plain single-quoted strings.
   //
   // IMPORTANT: write with UTF-8 BOM so PowerShell 5.1 reads the file as UTF-8.
-  const tmpScript = path.join(os.tmpdir(), `pathly-runner-${Date.now()}.ps1`)
+  const tmpScript = path.join(os.tmpdir(), `tower-runner-${Date.now()}.ps1`)
   const bom = Buffer.from([0xEF, 0xBB, 0xBF])
 
   // Detect the engine by launcher BASENAME — argv[0] may be a resolved absolute path

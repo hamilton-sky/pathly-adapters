@@ -1,4 +1,4 @@
-"""Tests for pathly_orchestrator.supervisor (Conv 2 — Phases 5-7)."""
+"""Tests for sky_tower_orchestrator.supervisor (Conv 2 — Phases 5-7)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
-from pathly_orchestrator.supervisor import (
+from sky_tower_orchestrator.supervisor import (
     RunnerState,
     recover_stale_mirrors,
     start_run,
@@ -29,9 +29,9 @@ from pathly_orchestrator.supervisor import (
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-_NEXT_ACTION = "pathly_orchestrator.fsm_http_client.next_action"
-_COMPLETE_STAGE = "pathly_orchestrator.fsm_http_client.complete_stage"
-_RUN_STAGE = "pathly_orchestrator.supervisor._run_stage_via_terminal"
+_NEXT_ACTION = "sky_tower_orchestrator.fsm_http_client.next_action"
+_COMPLETE_STAGE = "sky_tower_orchestrator.fsm_http_client.complete_stage"
+_RUN_STAGE = "sky_tower_orchestrator.supervisor._run_stage_via_terminal"
 
 
 def _na(state: str = "STORMING", adapter: str = "claude") -> dict:
@@ -89,7 +89,7 @@ def test_runner_state_public_dict():
 
 
 def test_write_mirror_creates_file(tmp_path):
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     state = RunnerState(
         topic="mirror-topic",
@@ -108,7 +108,7 @@ def test_write_mirror_creates_file(tmp_path):
 
 
 def test_write_mirror_updates_on_status_change(tmp_path):
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     state = RunnerState(
         topic="mirror-topic2",
@@ -129,7 +129,7 @@ def test_write_mirror_updates_on_status_change(tmp_path):
 
 def test_recover_stale_mirrors(tmp_path):
     topic = "stale-run"
-    mirror_dir = tmp_path / "pathly" / "plans" / topic
+    mirror_dir = tmp_path / "tower" / "plans" / topic
     mirror_dir.mkdir(parents=True)
     mirror = mirror_dir / "RUNNER_STATE.json"
     mirror.write_text(json.dumps({"topic": topic, "status": "running"}))
@@ -143,7 +143,7 @@ def test_recover_stale_mirrors(tmp_path):
 
 def test_recover_stale_mirrors_skips_non_running(tmp_path):
     topic = "done-run"
-    mirror_dir = tmp_path / "pathly" / "plans" / topic
+    mirror_dir = tmp_path / "tower" / "plans" / topic
     mirror_dir.mkdir(parents=True)
     mirror = mirror_dir / "RUNNER_STATE.json"
     mirror.write_text(json.dumps({"topic": topic, "status": "done"}))
@@ -716,7 +716,7 @@ def test_mirror_written_on_completion(tmp_path):
         ):
             time.sleep(0.05)
 
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     conn = _db.get_db()
     data = _db.read_runner_state(conn, str(tmp_path), topic)
@@ -744,7 +744,7 @@ def _make_state(tmp_path, topic="ea-test") -> RunnerState:
 
 def _simulate_pty_start(run_id: str) -> None:
     """Mark the run as started so _run_stage_via_terminal can proceed past spawn."""
-    import pathly_orchestrator.supervisor as _sup
+    import sky_tower_orchestrator.supervisor as _sup
 
     run = _sup.get_run(run_id)
     if run is not None:
@@ -753,17 +753,17 @@ def _simulate_pty_start(run_id: str) -> None:
 
 def test_early_advance_with_billing_reconciliation(tmp_path, monkeypatch):
     """Flag=1, AGENT_DONE fires first; FSM advance called once; no RECONCILIATION_FAILURE."""
-    import pathly_orchestrator.supervisor as _sup
-    from pathly_orchestrator import db as _db
+    import sky_tower_orchestrator.supervisor as _sup
+    from sky_tower_orchestrator import db as _db
 
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "1")
-    monkeypatch.setenv("PATHLY_RUNNER_INTERACTIVE", "0")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "1")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_INTERACTIVE", "0")
 
     topic = "ea-billing-ok"
     run_id = f"{topic}-001"
     state = _make_state(tmp_path, topic=topic)
 
-    plan_dir = tmp_path / "pathly" / "plans" / topic
+    plan_dir = tmp_path / "tower" / "plans" / topic
     plan_dir.mkdir(parents=True, exist_ok=True)
     conn = _db.get_db()
     project_root = str(tmp_path)
@@ -821,7 +821,7 @@ def test_early_advance_with_billing_reconciliation(tmp_path, monkeypatch):
             threading.Thread(target=_write_event, daemon=True).start()
 
     with patch(
-        "pathly_orchestrator.supervisor.terminal._reconciliation_window",
+        "sky_tower_orchestrator.supervisor.terminal._reconciliation_window",
         side_effect=fake_recon,
     ):
         result = _run_stage_via_terminal(
@@ -856,12 +856,12 @@ def test_early_advance_surfaces_agent_reported_failure(tmp_path, monkeypatch):
     on the AGENT_DONE, and the spawn path must RELAY it back to scheduler_loop for the guard to
     read. Without the relay the dict carries only cost/session/summary and the failure is lost.
     """
-    import pathly_orchestrator.supervisor as _sup
-    from pathly_orchestrator import db as _db
-    from pathly_orchestrator.supervisor.scheduler import _outcome_is_failure
+    import sky_tower_orchestrator.supervisor as _sup
+    from sky_tower_orchestrator import db as _db
+    from sky_tower_orchestrator.supervisor.scheduler import _outcome_is_failure
 
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "1")
-    monkeypatch.setenv("PATHLY_RUNNER_INTERACTIVE", "0")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "1")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_INTERACTIVE", "0")
 
     topic = "ea-agent-failure"
     run_id = f"{topic}-001"
@@ -870,7 +870,7 @@ def test_early_advance_surfaces_agent_reported_failure(tmp_path, monkeypatch):
         False  # non-interactive reconciliation path (mirrors the loop executor)
     )
 
-    plan_dir = tmp_path / "pathly" / "plans" / topic
+    plan_dir = tmp_path / "tower" / "plans" / topic
     plan_dir.mkdir(parents=True, exist_ok=True)
     project_root = str(tmp_path)
 
@@ -907,7 +907,7 @@ def test_early_advance_surfaces_agent_reported_failure(tmp_path, monkeypatch):
             threading.Thread(target=_write_event, daemon=True).start()
 
     with patch(
-        "pathly_orchestrator.supervisor.terminal._reconciliation_window",
+        "sky_tower_orchestrator.supervisor.terminal._reconciliation_window",
         side_effect=fake_recon,
     ):
         result = _run_stage_via_terminal(
@@ -928,19 +928,19 @@ def test_early_advance_surfaces_agent_reported_failure(tmp_path, monkeypatch):
 
 def test_early_advance_billing_timeout(tmp_path, monkeypatch):
     """Flag=1, reconciliation window expires; STAGE_RECONCILIATION_FAILURE written."""
-    import pathly_orchestrator.supervisor as _sup
+    import sky_tower_orchestrator.supervisor as _sup
 
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "1")
-    monkeypatch.setenv("PATHLY_RUNNER_INTERACTIVE", "0")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "1")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_INTERACTIVE", "0")
 
     topic = "ea-billing-timeout"
     run_id = f"{topic}-001"
     state = _make_state(tmp_path, topic=topic)
     state.interactive = False  # test the reconciliation-window (non-interactive) path
 
-    plan_dir = tmp_path / "pathly" / "plans" / topic
+    plan_dir = tmp_path / "tower" / "plans" / topic
     plan_dir.mkdir(parents=True, exist_ok=True)
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     _db_conn = _db.get_db()
     _project_root = str(tmp_path)
@@ -985,7 +985,7 @@ def test_early_advance_billing_timeout(tmp_path, monkeypatch):
             threading.Thread(target=_write_event, daemon=True).start()
 
     with patch(
-        "pathly_orchestrator.supervisor.terminal._reconciliation_window",
+        "sky_tower_orchestrator.supervisor.terminal._reconciliation_window",
         side_effect=fake_recon,
     ):
         result = _run_stage_via_terminal(
@@ -1013,10 +1013,10 @@ def test_early_advance_billing_timeout(tmp_path, monkeypatch):
 
 def test_slow_path_no_regression(tmp_path, monkeypatch):
     """Flag not set; PTY POST arrives normally; FSM advance once; _agent_done_events never written."""
-    import pathly_orchestrator.supervisor as _sup
+    import sky_tower_orchestrator.supervisor as _sup
 
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "0")
-    monkeypatch.setenv("PATHLY_RUNNER_INTERACTIVE", "0")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "0")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_INTERACTIVE", "0")
 
     topic = "ea-slow-path"
     run_id = f"{topic}-001"
@@ -1025,7 +1025,7 @@ def test_slow_path_no_regression(tmp_path, monkeypatch):
         False  # test the original slow path (no early advance, no interactive)
     )
 
-    plan_dir = tmp_path / "pathly" / "plans" / topic
+    plan_dir = tmp_path / "tower" / "plans" / topic
     plan_dir.mkdir(parents=True, exist_ok=True)
 
     pty_result_ready = threading.Event()
@@ -1068,18 +1068,18 @@ def test_slow_path_no_regression(tmp_path, monkeypatch):
 
 def test_interactive_mode_kills_pty_on_agent_done(tmp_path, monkeypatch):
     """Interactive=1 + EarlyAdvance=1: TERMINAL_KILL emitted, STAGE_INTERACTIVE_DONE written, no recon."""
-    import pathly_orchestrator.supervisor as _sup
+    import sky_tower_orchestrator.supervisor as _sup
 
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "1")
-    monkeypatch.setenv("PATHLY_RUNNER_INTERACTIVE", "1")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "1")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_INTERACTIVE", "1")
 
     topic = "interactive-kill"
     run_id = f"{topic}-001"
     state = _make_state(tmp_path, topic=topic)
 
-    plan_dir = tmp_path / "pathly" / "plans" / topic
+    plan_dir = tmp_path / "tower" / "plans" / topic
     plan_dir.mkdir(parents=True, exist_ok=True)
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     _db_conn = _db.get_db()
     _project_root = str(tmp_path)
@@ -1142,10 +1142,10 @@ def test_interactive_mode_kills_pty_on_agent_done(tmp_path, monkeypatch):
 
 def test_interactive_mode_strips_headless_flags(monkeypatch):
     """Interactive=1 + EarlyAdvance=1: --print and --output-format=json absent from argv; -p present."""
-    monkeypatch.setenv("PATHLY_RUNNER_EARLY_ADVANCE", "1")
-    monkeypatch.setenv("PATHLY_RUNNER_INTERACTIVE", "1")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_EARLY_ADVANCE", "1")
+    monkeypatch.setenv("SKY_TOWER_RUNNER_INTERACTIVE", "1")
 
-    from pathly_orchestrator.runner import resolve_argv
+    from sky_tower_orchestrator.runner import resolve_argv
 
     argv = resolve_argv("claude", "my prompt", "claude-sonnet-4-6", interactive=True)
 

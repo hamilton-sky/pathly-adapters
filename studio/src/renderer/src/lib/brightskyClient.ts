@@ -1,6 +1,6 @@
 import { useBrightskyStore, BRIGHTSKY_BASE_URL } from '../store/brightskyStore'
 import { useChatStore } from '../store/chatStore'
-import { collectPathlyContext } from './pathlyContextCollector'
+import { collectSkyTowerContext } from './towerContextCollector'
 import { executeStudioTool } from './studioAnalyzer'
 import { splitThinkingContent } from './thinkingParser'
 
@@ -69,7 +69,7 @@ class BrightskyClient {
         if (!this.clientCapabilitiesSent && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({
             type: 'client_capabilities',
-            source: 'pathly-studio',
+            source: 'tower-studio',
             capabilities: {
               canAnalyzeDom: false,
               canExecuteToolCalls: true,
@@ -205,11 +205,11 @@ class BrightskyClient {
     this.streamContent = ''
     this.streamInProgress = true
     useBrightskyStore.getState().setToolCallInProgress(null)
-    const pathlyCtx = await collectPathlyContext()
+    const towerCtx = await collectSkyTowerContext()
     const sharedFields = {
       requestId: crypto.randomUUID(),
-      messageType: 'pathly_chat',
-      context: { source: 'pathly-studio', appContext: pathlyCtx.appContext },
+      messageType: 'tower_chat',
+      context: { source: 'tower-studio', appContext: towerCtx.appContext },
       capabilities: {
         canAnalyzeDom: false,
         canExecuteToolCalls: true,

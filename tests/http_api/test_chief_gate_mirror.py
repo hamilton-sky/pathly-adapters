@@ -1,9 +1,9 @@
 """chief-agent 08 (round 5): a request string that becomes part of a filesystem path.
 
 The board mirror treats any scope with a ``/`` as a project root and writes
-``<scope>/pathly/project/BOARD.json``, whatever board the row was posted to, so a chief on one
+``<scope>/tower/project/BOARD.json``, whatever board the row was posted to, so a chief on one
 project could plant files in another through the scope of a feature-board post. The same class
-is a goal ``slug`` the server later joins into ``pathly/features/<f>/goals/<slug>``. These tests
+is a goal ``slug`` the server later joins into ``tower/features/<f>/goals/<slug>``. These tests
 hold the class, not only the reported route: on a board other than ``project`` every route that
 reads a scope refuses a scope that is a path, and a slug is one folder name.
 """
@@ -59,8 +59,8 @@ def _settle_mirror() -> None:
     The flusher runs on its own thread every ``DEBOUNCE_SECONDS``: flush here, wait out one
     tick (a write the thread took first finishes meanwhile), and flush again.
     """
-    from pathly_orchestrator import board_mirror
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator import board_mirror
+    from sky_tower_orchestrator.db.connection import get_db
 
     board_mirror.flush_dirty(get_db())
     time.sleep(board_mirror.DEBOUNCE_SECONDS + 0.3)
@@ -76,7 +76,9 @@ def flow_started(monkeypatch):
         calls.append(kwargs)
         return SimpleNamespace(run_id="flow-1")
 
-    monkeypatch.setattr("pathly_orchestrator.supervisor.api.start_run", fake_start_run)
+    monkeypatch.setattr(
+        "sky_tower_orchestrator.supervisor.api.start_run", fake_start_run
+    )
     return calls
 
 
@@ -237,7 +239,7 @@ def test_a_chief_plants_no_file_in_another_project_through_the_scope_of_a_run(
 
 def _scope_reads():
     """Every (rule, method, ScopeRead) of the field table that is not the project board's."""
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     return [
         pytest.param(rule, method, read, id=f"{method} {rule} {read.keys}")
@@ -253,7 +255,7 @@ def _refusal(rule, method, project, **fields):
     The gate's own function, not an HTTP call: a call it passed would reach the real route,
     which for a run route starts an agent.
     """
-    from pathly_orchestrator.http_server.chief_project import project_refusal
+    from sky_tower_orchestrator.http_server.chief_project import project_refusal
 
     session = {"project_root": str(project)}
     body = {} if method == "GET" else dict(fields)
@@ -298,7 +300,7 @@ def test_a_scope_that_is_a_path_is_bound_to_the_chiefs_project_on_every_board(
     own root passes and another project's is refused as another project's. A scope the route
     makes a folder of (``segment``) is refused whichever root it is, as a bad folder name.
     """
-    from pathly_orchestrator.http_server.chief_project import NOT_A_SEGMENT, NOT_OWN
+    from sky_tower_orchestrator.http_server.chief_project import NOT_A_SEGMENT, NOT_OWN
 
     for board in _boards_of(read):
         base = {"project_root": str(project)}
@@ -378,9 +380,9 @@ def test_a_goal_run_plants_nothing_for_a_stored_slug_that_is_a_path(
     """The server side of the same class: whoever stored the slug, the goal's home is made
     from a safe one, so a goal run makes no folder outside the project.
     """
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_messages import post_message
-    from pathly_orchestrator.supervisor.slug import resolve_goal_home
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.supervisor.slug import resolve_goal_home
 
     goal_id = post_message(
         get_db(),

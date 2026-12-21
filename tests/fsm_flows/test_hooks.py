@@ -15,8 +15,8 @@ import pytest
 
 from _paths import REPO_ROOT
 
-CLASSIFY_HOOK = REPO_ROOT / "src" / "pathly_hooks" / "classify_feedback.py"
-INJECT_HOOK = REPO_ROOT / "src" / "pathly_hooks" / "inject_feedback_ttl.py"
+CLASSIFY_HOOK = REPO_ROOT / "src" / "sky_tower_hooks" / "classify_feedback.py"
+INJECT_HOOK = REPO_ROOT / "src" / "sky_tower_hooks" / "inject_feedback_ttl.py"
 
 HOOKS = [CLASSIFY_HOOK, INJECT_HOOK]
 
@@ -49,7 +49,7 @@ def _run_hook(
 
 @pytest.mark.parametrize("hook", HOOKS, ids=["classify", "inject_ttl"])
 def test_hook_rejects_path_outside_workspace(hook, tmp_path):
-    plans_dir = tmp_path / "pathly" / "plans"
+    plans_dir = tmp_path / "tower" / "plans"
     plans_dir.mkdir(parents=True)
 
     evil_path = str(tmp_path / ".." / ".." / "etc" / "passwd")
@@ -57,10 +57,10 @@ def test_hook_rejects_path_outside_workspace(hook, tmp_path):
     result = _run_hook(
         hook,
         payload,
-        env={"PATHLY_PROJECT_ROOT": str(tmp_path)},
+        env={"SKY_TOWER_PROJECT_ROOT": str(tmp_path)},
     )
     assert result.returncode != 0
-    assert "pathly-hook: rejected path outside features/ or plans/:" in result.stderr
+    assert "tower-hook: rejected path outside features/ or plans/:" in result.stderr
 
 
 # ---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ def test_hook_rejects_path_outside_workspace(hook, tmp_path):
 
 @pytest.mark.parametrize("hook", HOOKS, ids=["classify", "inject_ttl"])
 def test_hook_accepts_valid_path(hook, tmp_path):
-    plans_dir = tmp_path / "pathly" / "plans"
+    plans_dir = tmp_path / "tower" / "plans"
     plans_dir.mkdir(parents=True)
     feedback_file = plans_dir / "feedback.md"
     feedback_file.write_text("# feedback\n", encoding="utf-8")
@@ -79,16 +79,16 @@ def test_hook_accepts_valid_path(hook, tmp_path):
     result = _run_hook(
         hook,
         payload,
-        env={"PATHLY_PROJECT_ROOT": str(tmp_path)},
+        env={"SKY_TOWER_PROJECT_ROOT": str(tmp_path)},
     )
     assert result.returncode == 0
 
 
 @pytest.mark.parametrize("hook", HOOKS, ids=["classify", "inject_ttl"])
 def test_hook_accepts_flat_features_feedback(hook, tmp_path):
-    """Post-flatten, feedback lives at pathly/features/<name>/feedback/ — the hooks must
+    """Post-flatten, feedback lives at tower/features/<name>/feedback/ — the hooks must
     accept it, not reject it as 'outside plans/'."""
-    fb_dir = tmp_path / "pathly" / "features" / "my-feature" / "feedback"
+    fb_dir = tmp_path / "tower" / "features" / "my-feature" / "feedback"
     fb_dir.mkdir(parents=True)
     feedback_file = fb_dir / "REVIEW_FAILURES.md"
     feedback_file.write_text("# feedback\n", encoding="utf-8")
@@ -96,7 +96,7 @@ def test_hook_accepts_flat_features_feedback(hook, tmp_path):
     result = _run_hook(
         hook,
         {"file": str(feedback_file)},
-        env={"PATHLY_PROJECT_ROOT": str(tmp_path)},
+        env={"SKY_TOWER_PROJECT_ROOT": str(tmp_path)},
     )
     assert result.returncode == 0, result.stderr
 
@@ -112,7 +112,7 @@ def test_hook_malformed_json(hook, tmp_path):
         hook,
         None,
         raw_stdin="not json",
-        env={"PATHLY_PROJECT_ROOT": str(tmp_path)},
+        env={"SKY_TOWER_PROJECT_ROOT": str(tmp_path)},
     )
     assert result.returncode != 0
     assert "Traceback" not in result.stdout
@@ -125,7 +125,7 @@ def test_hook_malformed_json(hook, tmp_path):
 
 
 def test_hook_already_tagged_file(tmp_path):
-    plans_dir = tmp_path / "pathly" / "plans"
+    plans_dir = tmp_path / "tower" / "plans"
     plans_dir.mkdir(parents=True)
     feedback_file = plans_dir / "feedback.md"
     original_content = "---\nttl_hours: 48\n---\n# feedback\n"
@@ -135,7 +135,7 @@ def test_hook_already_tagged_file(tmp_path):
     result = _run_hook(
         INJECT_HOOK,
         payload,
-        env={"PATHLY_PROJECT_ROOT": str(tmp_path)},
+        env={"SKY_TOWER_PROJECT_ROOT": str(tmp_path)},
     )
     assert result.returncode == 0
     assert feedback_file.read_text(encoding="utf-8") == original_content
@@ -147,13 +147,13 @@ def test_hook_already_tagged_file(tmp_path):
 
 
 def test_hook_missing_api_key(tmp_path):
-    plans_dir = tmp_path / "pathly" / "plans"
+    plans_dir = tmp_path / "tower" / "plans"
     plans_dir.mkdir(parents=True)
     feedback_file = plans_dir / "IMPL_QUESTIONS.md"
     feedback_file.write_text("- Is this a requirement?\n", encoding="utf-8")
 
     env = {
-        "PATHLY_PROJECT_ROOT": str(tmp_path),
+        "SKY_TOWER_PROJECT_ROOT": str(tmp_path),
     }
     result = _run_hook(
         CLASSIFY_HOOK,
@@ -169,7 +169,7 @@ def test_hook_missing_api_key(tmp_path):
 
 
 def test_classify_feedback_uses_word_boundary_arch_keywords(tmp_path):
-    plans_dir = tmp_path / "pathly" / "plans"
+    plans_dir = tmp_path / "tower" / "plans"
     plans_dir.mkdir(parents=True)
     feedback_file = plans_dir / "IMPL_QUESTIONS.md"
     feedback_file.write_text(
@@ -183,7 +183,7 @@ def test_classify_feedback_uses_word_boundary_arch_keywords(tmp_path):
         CLASSIFY_HOOK,
         {"file": str(feedback_file)},
         env={
-            "PATHLY_PROJECT_ROOT": str(tmp_path),
+            "SKY_TOWER_PROJECT_ROOT": str(tmp_path),
             "ANTHROPIC_API_KEY": "test-key",
         },
     )
@@ -204,7 +204,7 @@ def test_classify_feedback_uses_word_boundary_arch_keywords(tmp_path):
 def test_classify_feedback_five_way_split(tmp_path):
     """Each keyword family maps to its tag; an untagged bullet in a FAILURE file
     defaults to [IMPL] (risk #3 scoping — today's default was [REQ])."""
-    fb_dir = tmp_path / "pathly" / "features" / "my-feature" / "feedback"
+    fb_dir = tmp_path / "tower" / "features" / "my-feature" / "feedback"
     fb_dir.mkdir(parents=True)
     feedback_file = fb_dir / "REVIEW_FAILURES.md"
     feedback_file.write_text(
@@ -220,7 +220,7 @@ def test_classify_feedback_five_way_split(tmp_path):
         CLASSIFY_HOOK,
         {"file": str(feedback_file)},
         env={
-            "PATHLY_PROJECT_ROOT": str(tmp_path),
+            "SKY_TOWER_PROJECT_ROOT": str(tmp_path),
             "ANTHROPIC_API_KEY": "test-key",
         },
     )
@@ -244,7 +244,7 @@ def test_classify_feedback_default_scoped_by_file_family(tmp_path):
     """Risk #3: FAILURE files (REVIEW_FAILURES/TEST_FAILURES) default an untagged
     bullet to [IMPL]; a QUESTION file (e.g. ARCH_FEEDBACK.md) keeps the [REQ] default.
     """
-    fb_dir = tmp_path / "pathly" / "features" / "my-feature" / "feedback"
+    fb_dir = tmp_path / "tower" / "features" / "my-feature" / "feedback"
     fb_dir.mkdir(parents=True)
 
     for filename, expected_tag in (
@@ -259,7 +259,7 @@ def test_classify_feedback_default_scoped_by_file_family(tmp_path):
             CLASSIFY_HOOK,
             {"file": str(feedback_file)},
             env={
-                "PATHLY_PROJECT_ROOT": str(tmp_path),
+                "SKY_TOWER_PROJECT_ROOT": str(tmp_path),
                 "ANTHROPIC_API_KEY": "test-key",
             },
         )
@@ -279,7 +279,7 @@ def test_classify_feedback_default_scoped_by_file_family(tmp_path):
 def test_classify_feedback_already_tagged_lines_untouched(tmp_path):
     """A bullet already tagged with any of the 5 tags is left byte-identical
     (idempotent) — only a genuinely new bullet gets classified."""
-    fb_dir = tmp_path / "pathly" / "features" / "my-feature" / "feedback"
+    fb_dir = tmp_path / "tower" / "features" / "my-feature" / "feedback"
     fb_dir.mkdir(parents=True)
     feedback_file = fb_dir / "REVIEW_FAILURES.md"
     feedback_file.write_text(
@@ -296,7 +296,7 @@ def test_classify_feedback_already_tagged_lines_untouched(tmp_path):
         CLASSIFY_HOOK,
         {"file": str(feedback_file)},
         env={
-            "PATHLY_PROJECT_ROOT": str(tmp_path),
+            "SKY_TOWER_PROJECT_ROOT": str(tmp_path),
             "ANTHROPIC_API_KEY": "test-key",
         },
     )
@@ -319,10 +319,10 @@ def test_classify_feedback_already_tagged_lines_untouched(tmp_path):
 
 @pytest.mark.parametrize("hook", HOOKS, ids=["classify", "inject_ttl"])
 def test_hook_missing_project_root(hook, tmp_path):
-    payload = {"file": str(tmp_path / "pathly" / "plans" / "feedback.md")}
+    payload = {"file": str(tmp_path / "tower" / "plans" / "feedback.md")}
 
     base_env = {k: v for k, v in os.environ.items()}
-    base_env.pop("PATHLY_PROJECT_ROOT", None)
+    base_env.pop("SKY_TOWER_PROJECT_ROOT", None)
     base_env.pop("ANTHROPIC_API_KEY", None)
     base_env["HOME"] = str(tmp_path)
     base_env["USERPROFILE"] = str(tmp_path)
@@ -336,6 +336,6 @@ def test_hook_missing_project_root(hook, tmp_path):
     )
     assert result.returncode == 0
     assert result.stderr == ""
-    assert "PATHLY_PROJECT_ROOT not set" in (
-        tmp_path / ".pathly" / "hook.log"
+    assert "SKY_TOWER_PROJECT_ROOT not set" in (
+        tmp_path / ".sky-tower" / "hook.log"
     ).read_text(encoding="utf-8")

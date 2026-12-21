@@ -2,7 +2,7 @@
 
 The notes list each claimed task's latest ``TASK_PROOF`` and the warnings of the latest
 ``FLOOR_CHECKED`` since the build began. ``RUNNER_CONTRACT_BLOCK`` tells every headless stage not
-to spawn another Pathly role for a feedback file, and ``team/review`` pastes the packet instead of
+to spawn another Sky Tower role for a feedback file, and ``team/review`` pastes the packet instead of
 asking the reviewer to run anything. Setup is in ``review_packet_support``.
 """
 
@@ -21,11 +21,11 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
 
 NO_CHECK = "no check block: review its acceptance by reading the code"
-SKILLS = SRC / "pathly_data" / "core" / "skills"
+SKILLS = SRC / "sky_tower_data" / "core" / "skills"
 
 
 # --- supervisor notes --------------------------------------------------------------------
@@ -108,7 +108,7 @@ def test_the_notes_carry_the_warnings_of_the_latest_floor_check(repo, flow):
 def test_the_runner_contract_forbids_spawning_a_role_for_a_feedback_file():
     assert "{" not in RUNNER_CONTRACT_BLOCK and "}" not in RUNNER_CONTRACT_BLOCK
     for part in (
-        "never spawn another Pathly role",
+        "never spawn another Sky Tower role",
         "planner, architect, po, designer, builder",
         "to resolve a feedback file",
         "write the feedback file and stop",

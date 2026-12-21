@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 /**
  * Live install-status for the CLI engines, probed in the main process.
  *
- * Why this exists: ADAPTER_META (from adapters.yaml) describes which engines Pathly
+ * Why this exists: ADAPTER_META (from adapters.yaml) describes which engines Sky Tower
  * KNOWS ABOUT, never which are installed on this machine — so every selector listed all
  * of them as usable and a missing binary only showed up as a failed spawn. This hook is
  * the missing signal: it lets a selector grey out what isn't there and name the command
@@ -27,7 +27,7 @@ export function useEnginePreflight(): EnginePreflightState {
 
   const load = useCallback(async (force: boolean): Promise<void> => {
     try {
-      const rows = await window.pathly.terminal.preflight(force)
+      const rows = await window.tower.terminal.preflight(force)
       const next: Record<string, EnginePreflight> = {}
       for (const r of rows) next[r.adapter] = r
       setByAdapter(next)

@@ -17,11 +17,11 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.runner.context_budget import allocate_budget
-from pathly_orchestrator.runner.context_settings import (
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.runner.context_budget import allocate_budget
+from sky_tower_orchestrator.runner.context_settings import (
     DEFAULT_CHAR_BUDGET,
     DEFAULT_K,
     resolve_context_limits,
@@ -105,7 +105,7 @@ def test_garbage_k_falls_back_silently(stored):
 
 def test_unreachable_db_returns_defaults_and_does_not_raise(monkeypatch):
     """The whole point of the never-raises contract: config can't break a prompt."""
-    import pathly_orchestrator.db.connection as conn_mod
+    import sky_tower_orchestrator.db.connection as conn_mod
 
     def _boom():
         raise RuntimeError("db gone")
@@ -149,8 +149,8 @@ def test_feature_only_run_keeps_the_whole_configured_budget():
 
 
 def _stub_board(monkeypatch, rows_by_board: dict):
-    import pathly_orchestrator.db.queries.comms as cq
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.db.queries.comms as cq
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(cq, "get_pending_decisions", lambda *a, **k: [])
     monkeypatch.setattr(cq, "get_active_escalations", lambda *a, **k: [])
@@ -173,7 +173,7 @@ def _row(mid: str, text: str) -> dict:
 
 
 def test_configured_k_caps_the_kept_rows(monkeypatch):
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     set_setting(get_db(), "board_context.k_feature", "2")
     _stub_board(
@@ -193,7 +193,7 @@ def test_k_zero_mutes_a_tier_without_disabling_it(monkeypatch):
     Guards the off-by-one in the search loop — `if kept >= k` only fires AFTER a row is
     appended, so k=0 would otherwise still keep one.
     """
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     set_setting(get_db(), "board_context.k_global", "0")
     _stub_board(
@@ -217,7 +217,7 @@ def test_k_zero_mutes_a_tier_without_disabling_it(monkeypatch):
 
 
 def _feature_dir(tmp_path):
-    d = tmp_path / "proj" / "pathly" / "features" / "demo"
+    d = tmp_path / "proj" / "tower" / "features" / "demo"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -231,7 +231,7 @@ def _board_context_events(storage) -> list[dict]:
 
 
 def test_board_context_event_carries_counts_and_settings(tmp_path, monkeypatch):
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     storage = _feature_dir(tmp_path)
     _stub_board(monkeypatch, {"feature": [_row("f1", "KEEP-ME")]})
@@ -270,7 +270,7 @@ def test_board_context_event_carries_counts_and_settings(tmp_path, monkeypatch):
 
 
 def test_board_context_event_records_what_the_budget_dropped(tmp_path, monkeypatch):
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     storage = _feature_dir(tmp_path)
     set_setting(get_db(), "board_context.char_budget", "1000")
@@ -296,7 +296,7 @@ def test_board_context_event_records_what_the_budget_dropped(tmp_path, monkeypat
 
 def test_empty_board_still_records(tmp_path, monkeypatch):
     """'The agent got nothing' must be distinguishable from 'no prompt was built'."""
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     storage = _feature_dir(tmp_path)
     _stub_board(monkeypatch, {})
@@ -318,7 +318,7 @@ def test_empty_board_still_records(tmp_path, monkeypatch):
 
 def test_no_storage_path_writes_nothing(tmp_path, monkeypatch):
     """The /comms/agent-context/preview contract: render, but no DB writes."""
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     storage = _feature_dir(tmp_path)
     _stub_board(monkeypatch, {"feature": [_row("f1", "KEEP-ME")]})
@@ -331,7 +331,7 @@ def test_no_storage_path_writes_nothing(tmp_path, monkeypatch):
 
 def test_failing_event_write_never_costs_the_agent_its_context(tmp_path, monkeypatch):
     """Telemetry is best-effort — exactly like the invocation-projection hook."""
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     storage = _feature_dir(tmp_path)
     _stub_board(monkeypatch, {"feature": [_row("f1", "KEEP-ME")]})
@@ -357,12 +357,12 @@ def test_fsm_prompt_build_records_one_row_per_stage(tmp_path, monkeypatch):
     Keyed by the RUN's storage dir, not the board scope — for a goal/nested run those
     differ, and the run is the identity every other fsm_events row uses.
     """
-    import pathly_orchestrator.fsm_compose as fsm_compose
+    import sky_tower_orchestrator.fsm_compose as fsm_compose
 
     monkeypatch.setattr(fsm_compose, "_load_agent_text", lambda *_: "base agent text")
     _stub_board(monkeypatch, {"feature": [_row("f1", "KEEP-ME")]})
 
-    storage = tmp_path / "pathly" / "features" / "demo"
+    storage = tmp_path / "tower" / "features" / "demo"
     storage.mkdir(parents=True, exist_ok=True)
     prompt = fsm_compose.build_prompt(
         {"agent_map": {"BUILDING": "quick"}, "composition": {}}, "BUILDING", storage

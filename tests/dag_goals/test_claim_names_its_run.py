@@ -15,14 +15,14 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -30,8 +30,8 @@ def client():
 
 
 def _task(scope: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     tid = post_message(
@@ -51,7 +51,7 @@ def _task(scope: str) -> str:
 
 
 def _claimed_by(tid: str):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -62,8 +62,8 @@ def _claimed_by(tid: str):
 
 
 def _mint(run_id: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     return mint_run_token(
         get_db(), run_id, "builder", "feat-c", "/proj", "feature", "feat-c"
@@ -76,7 +76,7 @@ def test_a_tokened_claim_records_the_token_run_not_the_body(client):
     r = client.post(
         "/comms/tasks/claim",
         json={"message_id": tid, "run_id": "$GOAL_ID-single"},
-        headers={"X-Pathly-Run-Token": token},
+        headers={"X-Tower-Run-Token": token},
     )
     assert r.status_code == 200, r.data
     assert r.get_json()["claimed"] is True
@@ -94,7 +94,7 @@ def test_a_tokenless_claim_records_the_body_value(client):
 
 
 def test_task_run_claims_with_the_id_of_the_run_it_starts(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
+    import sky_tower_orchestrator.supervisor.board_run as _br
 
     seen: dict = {}
 
@@ -115,8 +115,8 @@ def test_task_run_claims_with_the_id_of_the_run_it_starts(client, monkeypatch):
 
 
 def test_start_board_run_uses_the_run_id_it_is_given():
-    from pathly_orchestrator.supervisor import board_lock
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     out = start_board_run(
         "feature",
@@ -131,8 +131,8 @@ def test_start_board_run_uses_the_run_id_it_is_given():
 
 
 def test_a_loop_scheduler_claim_records_its_sched_id():
-    from pathly_orchestrator.supervisor.isolation import LaneIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.supervisor.isolation import LaneIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     class _State:
         project_root = "/repo"

@@ -1,5 +1,0 @@
-skill: fix
-filename: pathly-fix/SKILL.md
-natural_language: "/pathly fix, resolve feedback, fix blocked, fix"
-# requires: skills this skill's own text tells the host to invoke (invokes the fsm-call skill for FSM HTTP calls)
-requires: [fsm-call]

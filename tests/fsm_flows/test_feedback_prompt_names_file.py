@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.fsm_compose import build_prompt_for_agent
+from sky_tower_orchestrator.fsm_compose import build_prompt_for_agent
 
 HEADING = "## Feedback to resolve"
 GUIDE_HEADING = "## Root-cause debugging"
@@ -230,7 +230,7 @@ def test_a_text_without_backticks_is_fenced_with_three(tmp_path):
 
 
 def test_read_feedback_strips_and_clips(tmp_path):
-    from pathly_orchestrator.fsm_compose_feedback import read_feedback
+    from sky_tower_orchestrator.fsm_compose_feedback import read_feedback
 
     _write(tmp_path, "A.md", "\n  text  \n")
     _write(tmp_path, "B.md", "y" * 5000)
@@ -240,13 +240,13 @@ def test_read_feedback_strips_and_clips(tmp_path):
 
 
 def test_read_feedback_is_empty_when_the_file_cannot_be_read(tmp_path):
-    from pathly_orchestrator.fsm_compose_feedback import read_feedback
+    from sky_tower_orchestrator.fsm_compose_feedback import read_feedback
 
     assert read_feedback(tmp_path, "MISSING.md") == ""
 
 
 def test_feedback_block_is_the_same_text_the_prompt_carries(tmp_path):
-    from pathly_orchestrator.fsm_compose_feedback import feedback_block
+    from sky_tower_orchestrator.fsm_compose_feedback import feedback_block
 
     _write(tmp_path, "FLOOR_FAILURES.md", "the failure")
 
@@ -258,7 +258,7 @@ def test_feedback_block_is_the_same_text_the_prompt_carries(tmp_path):
 
 
 def test_feedback_path_is_the_path_the_block_and_fix_mode_both_name(tmp_path):
-    from pathly_orchestrator.fsm_compose_feedback import feedback_path
+    from sky_tower_orchestrator.fsm_compose_feedback import feedback_path
 
     _write(tmp_path, "REVIEW_FAILURES.md", "the failure")
     path = feedback_path(tmp_path, "REVIEW_FAILURES.md")

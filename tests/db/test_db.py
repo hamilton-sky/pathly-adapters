@@ -1,4 +1,4 @@
-"""Unit tests for pathly_orchestrator.db — all tables and helpers."""
+"""Unit tests for sky_tower_orchestrator.db — all tables and helpers."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.db import (
+from sky_tower_orchestrator.db import (
     append_event,
     get_db,
     mark_stale_runners,
@@ -133,7 +133,7 @@ def test_read_last_agent_done_none(tmp_path: Path) -> None:
 
 
 def test_project_root_isolation_different_roots_same_feature():
-    from pathly_orchestrator.db import get_db, append_event, read_events
+    from sky_tower_orchestrator.db import get_db, append_event, read_events
 
     conn = get_db()
     append_event(
@@ -306,20 +306,20 @@ def test_concurrent_appends() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Phase 8: Backward compat — legacy dirs (no pathly.db)
+# Phase 8: Backward compat — legacy dirs (no tower.db)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(
-    __import__("os").environ.get("PATHLY_DB_ONLY", "1").strip().lower()
+    __import__("os").environ.get("SKY_TOWER_DB_ONLY", "1").strip().lower()
     not in ("0", "false", "no"),
-    reason="STATE.json fallback is disabled in PATHLY_DB_ONLY mode — legacy path intentionally skipped",
+    reason="STATE.json fallback is disabled in SKY_TOWER_DB_ONLY mode — legacy path intentionally skipped",
 )
 def test_legacy_read_state_from_json(tmp_path: Path) -> None:
-    """eventlog.read_state falls back to STATE.json when no pathly.db exists."""
-    import pathly_orchestrator.eventlog as eventlog
+    """eventlog.read_state falls back to STATE.json when no tower.db exists."""
+    import sky_tower_orchestrator.eventlog as eventlog
 
-    feature_dir = tmp_path / "pathly" / "plans" / "my-feature"
+    feature_dir = tmp_path / "tower" / "plans" / "my-feature"
     feature_dir.mkdir(parents=True, exist_ok=True)
     state = {
         "current": "BUILD",
@@ -329,8 +329,8 @@ def test_legacy_read_state_from_json(tmp_path: Path) -> None:
     }
     (feature_dir / "STATE.json").write_text(json.dumps(state), encoding="utf-8")
 
-    # No pathly.db — should read from STATE.json
-    assert not (feature_dir / "pathly.db").exists()
+    # No tower.db — should read from STATE.json
+    assert not (feature_dir / "tower.db").exists()
     result = eventlog.read_state(str(feature_dir))
     assert result is not None
     assert result["current"] == "BUILD"
@@ -339,15 +339,15 @@ def test_legacy_read_state_from_json(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(
-    __import__("os").environ.get("PATHLY_DB_ONLY", "1").strip().lower()
+    __import__("os").environ.get("SKY_TOWER_DB_ONLY", "1").strip().lower()
     not in ("0", "false", "no"),
-    reason="EVENTS.jsonl fallback is disabled in PATHLY_DB_ONLY mode — legacy path intentionally skipped",
+    reason="EVENTS.jsonl fallback is disabled in SKY_TOWER_DB_ONLY mode — legacy path intentionally skipped",
 )
 def test_legacy_read_events_from_jsonl(tmp_path: Path) -> None:
-    """eventlog.read_events falls back to EVENTS.jsonl when no pathly.db exists."""
-    import pathly_orchestrator.eventlog as eventlog
+    """eventlog.read_events falls back to EVENTS.jsonl when no tower.db exists."""
+    import sky_tower_orchestrator.eventlog as eventlog
 
-    feature_dir = tmp_path / "pathly" / "plans" / "my-feature"
+    feature_dir = tmp_path / "tower" / "plans" / "my-feature"
     feature_dir.mkdir(parents=True, exist_ok=True)
     lines = [
         json.dumps(
@@ -370,8 +370,8 @@ def test_legacy_read_events_from_jsonl(tmp_path: Path) -> None:
     ]
     (feature_dir / "EVENTS.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    # No pathly.db — should read from EVENTS.jsonl; malformed line silently skipped
-    assert not (feature_dir / "pathly.db").exists()
+    # No tower.db — should read from EVENTS.jsonl; malformed line silently skipped
+    assert not (feature_dir / "tower.db").exists()
     result = eventlog.read_events(str(feature_dir))
     assert len(result) == 2
     assert result[0]["type"] == "STATE_TRANSITION"
@@ -424,10 +424,10 @@ def test_read_feedback_items_empty() -> None:
 
 
 def test_recover_stale_mirrors_no_db(tmp_path: Path) -> None:
-    """recover_stale_mirrors does not crash when a feature dir has no pathly.db."""
-    from pathly_orchestrator.supervisor import recover_stale_mirrors
+    """recover_stale_mirrors does not crash when a feature dir has no tower.db."""
+    from sky_tower_orchestrator.supervisor import recover_stale_mirrors
 
-    feature_dir = tmp_path / "pathly" / "plans" / "legacy-feature"
+    feature_dir = tmp_path / "tower" / "plans" / "legacy-feature"
     feature_dir.mkdir(parents=True)
 
     state = {
@@ -449,6 +449,6 @@ def test_recover_stale_mirrors_no_db(tmp_path: Path) -> None:
     ]
     (feature_dir / "EVENTS.jsonl").write_text("\n".join(lines), encoding="utf-8")
 
-    # No pathly.db — should not raise
-    assert not (feature_dir / "pathly.db").exists()
+    # No tower.db — should not raise
+    assert not (feature_dir / "tower.db").exists()
     recover_stale_mirrors(str(tmp_path))

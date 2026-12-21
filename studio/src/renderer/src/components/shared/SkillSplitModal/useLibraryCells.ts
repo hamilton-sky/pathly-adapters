@@ -17,7 +17,7 @@ function stripLeadingH1(body: string): string {
 }
 
 // The two "tables" a user can ADD to a run's prompt from the Sections modal:
-//   • abilities      — layer-3 .md files (pathly/abilities/ + ~/.pathly), open-in-editor via path
+//   • abilities      — layer-3 .md files (tower/abilities/ + ~/.sky-tower), open-in-editor via path
 //   • system-prompts — the prompt_library presets (analyze/split/comment/diagram/system…)
 // Both come back as UNCHECKED addable cells; checking one folds its body into the sent prompt.
 // Creation lives in the Library, never here. Fetches only while `enabled` (the modal is open).

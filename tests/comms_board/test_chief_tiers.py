@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.skills.prompt_files import write_prompt_file
-from pathly_orchestrator.supervisor.chief_tiers import (
+from sky_tower_orchestrator.skills.prompt_files import write_prompt_file
+from sky_tower_orchestrator.supervisor.chief_tiers import (
     ACTIONS,
     TIERS,
     _front_matter_tier,

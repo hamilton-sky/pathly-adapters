@@ -20,7 +20,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -28,7 +28,7 @@ def client():
 
 
 def test_post_artifact_calls_indexer_with_valid_kwargs(client, tmp_path, monkeypatch):
-    import pathly_orchestrator.runner.hydrate as hyd
+    import sky_tower_orchestrator.runner.hydrate as hyd
 
     real_sig = inspect.signature(hyd.index_artifact_async)
     bind_errors: list[str] = []

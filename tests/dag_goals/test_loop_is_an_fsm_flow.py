@@ -28,7 +28,7 @@ import yaml
 
 from tests._paths import SRC
 
-_FLOW = SRC / "pathly_data" / "core" / "flows" / "goal-loop.flow.yaml"
+_FLOW = SRC / "sky_tower_data" / "core" / "flows" / "goal-loop.flow.yaml"
 
 
 class _FakeState:
@@ -51,8 +51,8 @@ class _FakeState:
 
 
 def _goal_on(scope: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     goal_id = post_message(
@@ -69,7 +69,7 @@ def _goal_on(scope: str) -> str:
 
 def test_a_plain_feature_run_still_drains_its_own_topic():
     """The unchanged half: for a feature pipeline, topic IS the board scope."""
-    from pathly_orchestrator.supervisor.fan_out import _frontier_scope
+    from sky_tower_orchestrator.supervisor.fan_out import _frontier_scope
 
     assert _frontier_scope(_FakeState("plain-feature")) == "plain-feature"
 
@@ -83,8 +83,8 @@ def test_a_goal_run_drains_the_BOARD_not_its_own_storage_slug():
     draining by the topic returns nothing at all and the stage "completes" having run zero
     tasks.
     """
-    from pathly_orchestrator.supervisor.fan_out import _frontier_scope
-    from pathly_orchestrator.supervisor.goal_decomposer import board_run_topic
+    from sky_tower_orchestrator.supervisor.fan_out import _frontier_scope
+    from sky_tower_orchestrator.supervisor.goal_decomposer import board_run_topic
 
     scope = "fanout-goal-scope"
     goal_id = _goal_on(scope)
@@ -96,7 +96,7 @@ def test_a_goal_run_drains_the_BOARD_not_its_own_storage_slug():
 
 def test_the_frontier_scope_degrades_to_the_topic_rather_than_raising():
     """Best-effort by design — an unresolvable board scope must not kill a stage."""
-    from pathly_orchestrator.supervisor.fan_out import _frontier_scope
+    from sky_tower_orchestrator.supervisor.fan_out import _frontier_scope
 
     assert _frontier_scope(_FakeState("no-such-goal-run", "not-a-goal-id"))
 
@@ -107,7 +107,7 @@ def test_the_frontier_and_the_join_agree_for_a_goal_run():
     """
     import inspect
 
-    from pathly_orchestrator.fsm.gates import tasks as _tasks
+    from sky_tower_orchestrator.fsm.gates import tasks as _tasks
 
     src = inspect.getsource(_tasks._count_incomplete)
     assert "if goal_id:" in src, "the join must prefer goal_id over the scope"
@@ -117,7 +117,7 @@ def test_the_frontier_and_the_join_agree_for_a_goal_run():
 
 
 def _task_prompt() -> str:
-    from pathly_orchestrator.supervisor.task_prompt import build_task_prompt
+    from sky_tower_orchestrator.supervisor.task_prompt import build_task_prompt
 
     return build_task_prompt(
         {"id": "t1", "text": "do the thing"},
@@ -163,7 +163,7 @@ def test_a_dag_task_is_stamped_as_a_loop_run_not_a_flow_run():
 
 def test_a_dag_task_prompt_still_carries_the_runner_contract():
     """Phase A's guarantee survives the extraction into task_prompt.py."""
-    from pathly_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
+    from sky_tower_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
 
     assert RUNNER_CONTRACT_BLOCK in _task_prompt()
 
@@ -172,7 +172,7 @@ def test_the_scheduler_no_longer_builds_the_prompt_itself():
     """One assembly, in one module — not a copy in the scheduler's worker."""
     import inspect
 
-    from pathly_orchestrator.supervisor import scheduler
+    from sky_tower_orchestrator.supervisor import scheduler
 
     src = inspect.getsource(scheduler)
     assert "build_task_prompt(" in src
@@ -183,14 +183,14 @@ def test_the_scheduler_no_longer_builds_the_prompt_itself():
 
 
 def test_the_loop_executor_names_the_goal_loop_flow():
-    from pathly_orchestrator.supervisor.goal_executor import _LOOP_FLOW, _TEAM_FLOW
+    from sky_tower_orchestrator.supervisor.goal_executor import _LOOP_FLOW, _TEAM_FLOW
 
     assert _LOOP_FLOW == "goal-loop"
     assert _LOOP_FLOW != _TEAM_FLOW, "loop must not collapse into the reviewed pipeline"
 
 
 def test_the_goal_loop_flow_validates_and_declares_its_fan_out():
-    from pathly_orchestrator.fsm.state import validate_flow_dict
+    from sky_tower_orchestrator.fsm.state import validate_flow_dict
 
     flow = yaml.safe_load(_FLOW.read_text(encoding="utf-8"))
     errors, _ = validate_flow_dict(flow)
@@ -207,12 +207,12 @@ def test_the_flow_name_matches_what_the_read_model_calls_a_loop_parent():
     to FLOW_NAMES, as a flow explicitly), and its per-task `sched-*` rows would stop folding
     into one run in GET /runs.
     """
-    from pathly_orchestrator.db.queries.run_history_read import (
+    from sky_tower_orchestrator.db.queries.run_history_read import (
         FLOW_NAMES,
         _classify_kind,
         _is_parent,
     )
-    from pathly_orchestrator.supervisor.goal_executor import _LOOP_FLOW
+    from sky_tower_orchestrator.supervisor.goal_executor import _LOOP_FLOW
 
     # A FIXED uuid, never uuid4() — matching the constant in tests/db/
     # test_run_history_flow_kind.py, and for the same reason. `_classify_kind` checks the
@@ -234,7 +234,7 @@ def test_a_goal_loop_run_nests_its_storage_under_goals():
     Any flow it does not recognise gets its OWN name as the storage kind — self-describing
     for a user-created flow, wrong for this one, which is a goal run.
     """
-    from pathly_orchestrator.supervisor.goal_executor import _flow_kind, _LOOP_FLOW
+    from sky_tower_orchestrator.supervisor.goal_executor import _flow_kind, _LOOP_FLOW
 
     assert _flow_kind(_LOOP_FLOW) == "goals"
 
@@ -249,7 +249,7 @@ def test_goal_executor_no_longer_imports_a_drain_at_all():
     import ast
     import inspect
 
-    from pathly_orchestrator.supervisor import goal_executor
+    from sky_tower_orchestrator.supervisor import goal_executor
 
     tree = ast.parse(inspect.getsource(goal_executor))
     referenced = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
@@ -277,8 +277,8 @@ def test_a_goal_run_is_found_by_its_goal_id_not_by_the_board_scope():
     under its board-nested topic, so that lookup returned None and the route reported
     "not_running" — leaving the run going. This also fixes the same gap for `executor: team`.
     """
-    from pathly_orchestrator.supervisor import registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     topic = "features/stopme/goals/g-abc"
     state = RunnerState(
@@ -304,8 +304,8 @@ def test_a_goal_run_is_found_by_its_goal_id_not_by_the_board_scope():
 
 
 def test_a_finished_goal_run_is_not_reported_as_stoppable():
-    from pathly_orchestrator.supervisor import registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     topic = "features/donefeat/goals/g-done"
     state = RunnerState(
@@ -329,8 +329,8 @@ def test_a_finished_goal_run_is_not_reported_as_stoppable():
 
 def test_the_scope_keyed_lookup_still_works_for_a_run_with_no_goal():
     """The fallback keeps the pre-Phase-E behaviour for a plain, non-goal run."""
-    from pathly_orchestrator.supervisor import registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="plainfeat", flow="team", project_root="", model="m", timeout=600
@@ -357,9 +357,9 @@ def test_the_comms_broadcaster_reaches_the_run_so_the_board_still_sees_per_task_
     """
     import types
 
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.supervisor.goal_executor import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
 
     conn = get_db()
     goal_id = post_message(
@@ -397,9 +397,9 @@ def test_the_fan_out_reads_the_broadcaster_off_the_run():
     """The other half of the thread: start_run stores it, the drain uses it."""
     import inspect
 
-    from pathly_orchestrator.supervisor import fan_out
-    from pathly_orchestrator.supervisor.api import start_run
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor import fan_out
+    from sky_tower_orchestrator.supervisor.api import start_run
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     assert "event_broadcast_fn" in inspect.signature(start_run).parameters
     assert "_comms_broadcast_fn" in RunnerState.__dataclass_fields__

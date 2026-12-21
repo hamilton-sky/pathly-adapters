@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.supervisor import consult_run, consult_window
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.supervisor import consult_run, consult_window
 
 BOARD, SCOPE = "feature", "feat-consult-robust"
 TASK_TEXT = "Build the export button. Files: export.py. Done when: it exports."
@@ -26,7 +26,7 @@ QUESTION_TEXT = "Should the export stream rows or buffer the whole file?"
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -38,7 +38,7 @@ def conn():
 
 @pytest.fixture()
 def project(tmp_path: Path) -> Path:
-    (tmp_path / "pathly" / "features" / SCOPE).mkdir(parents=True)
+    (tmp_path / "tower" / "features" / SCOPE).mkdir(parents=True)
     return tmp_path
 
 
@@ -77,10 +77,10 @@ class FakeSpawn:
         self.summary = summary
 
     def __call__(self, **kwargs) -> dict:
-        from pathly_orchestrator.eventlog import append_event
+        from sky_tower_orchestrator.eventlog import append_event
 
         append_event(
-            str(self.project / "pathly" / "features" / SCOPE),
+            str(self.project / "tower" / "features" / SCOPE),
             {
                 "type": "AGENT_DONE",
                 "agent": kwargs["agent"],
@@ -140,7 +140,7 @@ def test_an_exception_after_the_claim_ends_the_route_failed(conn, project, monke
 
 
 def test_a_long_answer_is_cut_to_the_cap_with_a_cut_line(conn, project):
-    from pathly_orchestrator.supervisor import consult_deliver
+    from sky_tower_orchestrator.supervisor import consult_deliver
 
     qid = _routed(conn)
     _start(qid, project, "ANSWER: " + "x" * 5000)

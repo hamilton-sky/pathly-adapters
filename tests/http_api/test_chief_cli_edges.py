@@ -1,10 +1,10 @@
-"""chief-agent 17: the edges of `pathly api`.
+"""chief-agent 17: the edges of `tower api`.
 
-* A usage error is exit 2 and sends nothing: the token goes to this machine's Pathly server and
+* A usage error is exit 2 and sends nothing: the token goes to this machine's Sky Tower server and
   to no other address, and a body that is not JSON is stopped before it can burn a citation.
 * Every status is a number: 2xx is exit 0, anything else exit 1, and the body is printed as the
   server sent it either way, so the chief reads the gate's refusal and does not guess.
-* ``pathly help`` lists only routes that exist and that a chief may call.
+* ``tower help`` lists only routes that exist and that a chief may call.
 * The command is the chief's only door (curl is denied to it): a cited answer goes through it
   end to end, and it runs as a process with the token in its environment only.
 """
@@ -25,7 +25,7 @@ from chief_cli_support import (
     NO_TOKEN,
     fragment_text,
     host,
-    pathly,
+    tower,
     released_port,
     server,
     stub,
@@ -33,7 +33,7 @@ from chief_cli_support import (
 from chief_cli_support import _no_watcher_outlives_its_test
 from chief_gate_support import _chief, app, project
 
-USAGE = "usage: pathly"
+USAGE = "usage: tower"
 
 BAD_USAGE = [
     pytest.param((), id="nothing"),
@@ -56,50 +56,50 @@ BAD_USAGE = [
 
 @pytest.mark.parametrize("args", BAD_USAGE)
 def test_a_usage_error_exits_2_with_the_usage_on_stderr_and_sends_nothing(
-    server, pathly, project, args
+    server, tower, project, args
 ):
     chief = _chief("operator", project)
 
-    ran = pathly(*args, token=chief.token)
+    ran = tower(*args, token=chief.token)
 
     assert ran.code == 2, ran
     assert ran.out == ""
-    assert "pathly" in ran.err
+    assert "tower" in ran.err
     assert server.requests == []
     # The token is in this process's environment for every one of these, and in none of its output.
     assert chief.token not in ran.out + ran.err, ran
 
 
 def test_an_empty_standard_input_for_a_dash_body_is_a_usage_error(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("operator", project)
 
-    ran = pathly("api", "POST", "/comms/post", "-", token=chief.token, stdin="  \n")
+    ran = tower("api", "POST", "/comms/post", "-", token=chief.token, stdin="  \n")
 
     assert ran.code == 2
     assert server.requests == []
 
 
 def test_a_space_or_a_non_ascii_character_in_the_path_is_sent_percent_encoded(
-    stub, pathly
+    stub, tower
 ):
-    ran = pathly("api", "GET", "/runs?project_root=/home/zo\u00eb/my proj", token="tok")
+    ran = tower("api", "GET", "/runs?project_root=/home/zo\u00eb/my proj", token="tok")
 
     assert ran.code == 0
     assert stub.got[0]["target"] == "/runs?project_root=/home/zo%C3%AB/my%20proj"
 
 
-def test_a_lowercase_method_is_accepted(server, pathly, project):
+def test_a_lowercase_method_is_accepted(server, tower, project):
     chief = _chief("operator", project)
 
-    ran = pathly("api", "get", "/runs", token=chief.token)
+    ran = tower("api", "get", "/runs", token=chief.token)
 
     assert ran.code == 0, ran
     assert server.requests[0].method == "GET"
 
 
-# --- pathly help ----------------------------------------------------------------------------
+# --- tower help ----------------------------------------------------------------------------
 
 LISTED_ROUTES = [
     ("GET", "/comms"),
@@ -123,13 +123,13 @@ def _routes_in(text: str) -> list[tuple[str, str]]:
 
 @pytest.mark.parametrize("args", [("help",), ("--help",), ("-h",)])
 def test_help_lists_the_commands_and_the_main_routes_without_a_token_or_a_request(
-    server, pathly, args
+    server, tower, args
 ):
-    ran = pathly(*args, token=NO_TOKEN)
+    ran = tower(*args, token=NO_TOKEN)
 
     assert ran.code == 0, ran
     assert ran.err == ""
-    assert "pathly api" in ran.out and "pathly help" in ran.out
+    assert "tower api" in ran.out and "tower help" in ran.out
     routes = _routes_in(ran.out)
     for route in LISTED_ROUTES:
         assert route in routes, route
@@ -137,10 +137,10 @@ def test_help_lists_the_commands_and_the_main_routes_without_a_token_or_a_reques
     assert server.requests == []
 
 
-def test_every_route_help_lists_exists_and_a_chief_may_call_it(pathly, app):
-    from pathly_orchestrator.http_server.chief_routes import action_for
+def test_every_route_help_lists_exists_and_a_chief_may_call_it(tower, app):
+    from sky_tower_orchestrator.http_server.chief_routes import action_for
 
-    ran = pathly("help", token=NO_TOKEN)
+    ran = tower("help", token=NO_TOKEN)
 
     rules = {
         (rule.rule, method)
@@ -156,14 +156,12 @@ def test_every_route_help_lists_exists_and_a_chief_may_call_it(pathly, app):
 
 
 def test_a_body_comes_from_the_argument_or_from_standard_input_and_is_sent_as_given(
-    stub, pathly
+    stub, tower
 ):
     given = '{"text": "café \\"quoted\\" and it\'s fine"}'
 
-    by_argument = pathly("api", "POST", "/comms/post", given, token="tok")
-    by_stdin = pathly(
-        "api", "POST", "/comms/post", "-", token="tok", stdin=given + "\n"
-    )
+    by_argument = tower("api", "POST", "/comms/post", given, token="tok")
+    by_stdin = tower("api", "POST", "/comms/post", "-", token="tok", stdin=given + "\n")
 
     assert (by_argument.code, by_stdin.code) == (0, 0)
     first, second = stub.got
@@ -172,11 +170,11 @@ def test_a_body_comes_from_the_argument_or_from_standard_input_and_is_sent_as_gi
     for got in (first, second):
         assert got["method"] == "POST" and got["target"] == "/comms/post"
         assert got["headers"]["content-type"] == "application/json"
-        assert got["headers"]["x-pathly-run-token"] == "tok"
+        assert got["headers"]["x-tower-run-token"] == "tok"
 
 
 def test_an_apostrophe_is_written_as_u0027_inside_the_quoted_body_and_stored_as_one(
-    server, pathly, project
+    server, tower, project
 ):
     # The shell ends a single-quoted argument at the first apostrophe, so the fragment tells the
     # chief to write the JSON escape; the command sends it as given and the server decodes it.
@@ -195,8 +193,8 @@ def test_an_apostrophe_is_written_as_u0027_inside_the_quoted_body_and_stored_as_
     ).replace("'", "\\u0027")
     assert "\\u0027" in body and "'" not in body
 
-    posted = pathly("api", "POST", "/comms/post", body, token=chief.token)
-    listed = pathly(
+    posted = tower("api", "POST", "/comms/post", body, token=chief.token)
+    listed = tower(
         "api",
         "GET",
         f"/comms?board=project&scope={quote(str(project))}&feature=project&type=goal",
@@ -207,8 +205,8 @@ def test_an_apostrophe_is_written_as_u0027_inside_the_quoted_body_and_stored_as_
     assert [row["text"] for row in json.loads(listed.out)] == ["make it's way"]
 
 
-def test_a_post_without_a_body_sends_none(stub, pathly):
-    ran = pathly("api", "POST", "/runs/abc/pause", token="tok")
+def test_a_post_without_a_body_sends_none(stub, tower):
+    ran = tower("api", "POST", "/runs/abc/pause", token="tok")
 
     assert ran.code == 0
     assert stub.got[0]["body"] == b""
@@ -229,31 +227,31 @@ def test_a_post_without_a_body_sends_none(stub, pathly):
         (500, 1),
     ],
 )
-def test_a_status_is_exit_0_for_2xx_and_1_for_any_other(stub, pathly, status, code):
+def test_a_status_is_exit_0_for_2xx_and_1_for_any_other(stub, tower, status, code):
     stub.status = status
     stub.body = b"" if status == 204 else b'{"why": "because"}'
 
-    ran = pathly("api", "GET", "/comms", token="tok")
+    ran = tower("api", "GET", "/comms", token="tok")
 
     assert ran.code == code, ran
     assert ran.out.strip() == ("" if status == 204 else '{"why": "because"}')
 
 
-def test_a_body_that_is_not_json_is_printed_as_it_came(stub, pathly):
+def test_a_body_that_is_not_json_is_printed_as_it_came(stub, tower):
     stub.status = 502
     stub.body = "Bad gateway — try later\n".encode("utf-8")
 
-    ran = pathly("api", "GET", "/comms", token="tok")
+    ran = tower("api", "GET", "/comms", token="tok")
 
     assert ran.code == 1
     assert ran.out == "Bad gateway — try later\n"
     assert "502" in ran.err
 
 
-def test_a_response_that_holds_the_token_is_printed_without_it(stub, pathly):
+def test_a_response_that_holds_the_token_is_printed_without_it(stub, tower):
     stub.echo_token = True
 
-    ran = pathly("api", "GET", "/comms", token="tok-very-secret-1234")
+    ran = tower("api", "GET", "/comms", token="tok-very-secret-1234")
 
     assert ran.code == 0
     assert "tok-very-secret-1234" not in ran.out + ran.err
@@ -264,25 +262,25 @@ def test_a_response_that_holds_the_token_is_printed_without_it(stub, pathly):
 
 
 def test_the_server_secret_is_sent_when_one_is_set_and_not_otherwise(
-    server, pathly, project, monkeypatch
+    server, tower, project, monkeypatch
 ):
     chief = _chief("operator", project)
 
-    pathly("api", "GET", "/comms", token=chief.token)
-    monkeypatch.setenv("PATHLY_API_SECRET", "the-secret")
-    pathly("api", "GET", "/comms", token=chief.token)
+    tower("api", "GET", "/comms", token=chief.token)
+    monkeypatch.setenv("SKY_TOWER_API_SECRET", "the-secret")
+    tower("api", "GET", "/comms", token=chief.token)
 
     assert [s.secret for s in server.requests] == [None, "the-secret"]
     assert [s.run_token for s in server.requests] == [chief.token, chief.token]
 
 
 def test_a_server_that_is_not_there_is_exit_1_with_a_message_not_a_traceback(
-    pathly, monkeypatch
+    tower, monkeypatch
 ):
     port = released_port()
-    monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", str(port))
+    monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", str(port))
 
-    ran = pathly("api", "GET", "/comms", token="tok-not-printed")
+    ran = tower("api", "GET", "/comms", token="tok-not-printed")
 
     assert ran.code == 1, ran
     assert ran.out == ""
@@ -292,11 +290,11 @@ def test_a_server_that_is_not_there_is_exit_1_with_a_message_not_a_traceback(
 
 
 def test_the_token_goes_to_this_machine_and_to_no_other_address(
-    stub, pathly, monkeypatch
+    stub, tower, monkeypatch
 ):
     import http.client
 
-    from pathly_orchestrator import chief_cli, fsm_http_client
+    from sky_tower_orchestrator import chief_cli, fsm_http_client
 
     hosts: list[str] = []
     real = http.client.HTTPConnection
@@ -308,24 +306,24 @@ def test_the_token_goes_to_this_machine_and_to_no_other_address(
 
     monkeypatch.setattr(http.client, "HTTPConnection", Connection)
 
-    ran = pathly("api", "GET", "/comms", token="tok")
+    ran = tower("api", "GET", "/comms", token="tok")
 
     assert ran.code == 0, ran
     assert fsm_http_client.DEFAULT_HOST == "127.0.0.1"
     assert chief_cli.DEFAULT_HOST == "127.0.0.1"
     assert hosts == ["127.0.0.1"]
-    assert stub.got[0]["headers"]["x-pathly-run-token"] == "tok"
+    assert stub.got[0]["headers"]["x-tower-run-token"] == "tok"
 
 
-def test_an_error_that_holds_the_token_is_printed_without_it(pathly, monkeypatch):
-    from pathly_orchestrator import chief_cli
+def test_an_error_that_holds_the_token_is_printed_without_it(tower, monkeypatch):
+    from sky_tower_orchestrator import chief_cli
 
     def refuse(*_args):
         raise OSError("refused for tok-in-error")
 
     monkeypatch.setattr(chief_cli, "_send", refuse)
 
-    ran = pathly("api", "GET", "/comms", token="tok-in-error")
+    ran = tower("api", "GET", "/comms", token="tok-in-error")
 
     assert ran.code == 1, ran
     assert "refused for" in ran.err
@@ -343,11 +341,11 @@ REFUSED_VERBS = [
 
 @pytest.mark.parametrize("method,path,body", REFUSED_VERBS)
 def test_put_and_delete_are_sent_as_asked_and_the_gate_refuses_a_chief_them(
-    server, pathly, project, method, path, body
+    server, tower, project, method, path, body
 ):
     chief = _chief("operator", project)
 
-    ran = pathly("api", method, path, *body, token=chief.token)
+    ran = tower("api", method, path, *body, token=chief.token)
 
     assert ran.code == 1, ran
     assert server.requests[0].method == method
@@ -357,21 +355,21 @@ def test_put_and_delete_are_sent_as_asked_and_the_gate_refuses_a_chief_them(
 
 
 def test_a_cited_answer_goes_through_the_command_and_the_agent_gets_the_persons_words(
-    server, pathly, project, ask
+    server, tower, project, ask
 ):
     session = Session("operator", project)
     asker = ask("t-1")
     said = session.type("CSV, with a header row")
     body = json.dumps({"topic": "t-1", "cite": said})
 
-    answered = pathly(
+    answered = tower(
         "api", "POST", "/runner/agent-answer", body, token=session.chief.token
     )
 
     assert answered.code == 0, answered
     assert asker.answer() == "CSV, with a header row"
 
-    again = pathly(
+    again = tower(
         "api", "POST", "/runner/agent-answer", body, token=session.chief.token
     )
     assert again.code == 1
@@ -379,14 +377,14 @@ def test_a_cited_answer_goes_through_the_command_and_the_agent_gets_the_persons_
 
 
 def test_an_answer_with_words_of_the_chiefs_own_is_refused_through_the_command(
-    server, pathly, project, ask
+    server, tower, project, ask
 ):
     session = Session("operator", project)
     asker = ask("t-1")
     said = session.type("CSV")
     body = json.dumps({"topic": "t-1", "answer": "JSON", "cite": said})
 
-    ran = pathly("api", "POST", "/runner/agent-answer", body, token=session.chief.token)
+    ran = tower("api", "POST", "/runner/agent-answer", body, token=session.chief.token)
 
     assert ran.code == 1
     assert "cite only" in json.loads(ran.out)["error"]
@@ -397,20 +395,21 @@ def test_an_answer_with_words_of_the_chiefs_own_is_refused_through_the_command(
 # --- the entry point and the process ----------------------------------------------------------
 
 
-def test_pathly_is_a_console_script_of_the_package():
+def test_tower_is_a_console_script_of_the_package():
     declared = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert (
-        declared["project"]["scripts"]["pathly"] == "pathly_orchestrator.chief_cli:main"
+        declared["project"]["scripts"]["tower"]
+        == "sky_tower_orchestrator.chief_cli:main"
     )
 
 
 def _process(args: list[str], env_more: dict, tmp_path) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PATHLY_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SKY_TOWER_")}
     env.update(PYTHONPATH=str(SRC), HOME=str(tmp_path), USERPROFILE=str(tmp_path))
     env.update(env_more)
     return subprocess.run(
-        [sys.executable, "-m", "pathly_orchestrator.chief_cli", *args],
+        [sys.executable, "-m", "sky_tower_orchestrator.chief_cli", *args],
         capture_output=True,
         text=True,
         env=env,
@@ -424,7 +423,10 @@ def test_the_command_runs_as_a_process_with_the_token_in_its_environment(
 ):
     chief = _chief("operator", project)
     target = f"/chief/session?project_root={quote(str(project))}"
-    env = {"PATHLY_FSM_HTTP_PORT": str(server.port), "PATHLY_RUN_TOKEN": chief.token}
+    env = {
+        "SKY_TOWER_FSM_HTTP_PORT": str(server.port),
+        "SKY_TOWER_RUN_TOKEN": chief.token,
+    }
 
     done = _process(["api", "GET", target], env, tmp_path)
 
@@ -434,8 +436,8 @@ def test_the_command_runs_as_a_process_with_the_token_in_its_environment(
     assert server.requests[0].run_token == chief.token
 
     missing = _process(
-        ["api", "GET", target], {"PATHLY_FSM_HTTP_PORT": str(server.port)}, tmp_path
+        ["api", "GET", target], {"SKY_TOWER_FSM_HTTP_PORT": str(server.port)}, tmp_path
     )
     assert missing.returncode == 2
-    assert "PATHLY_RUN_TOKEN" in missing.stderr
+    assert "SKY_TOWER_RUN_TOKEN" in missing.stderr
     assert len(server.requests) == 1

@@ -22,7 +22,7 @@ _ABS = "D:/work/repo" if os.name == "nt" else "/work/repo"
 # --- LspProvider ----------------------------------------------------------
 def test_warmup_returns_empty(monkeypatch):
     """No ready session yet (boot in flight) → "" so the caller degrades to Grep."""
-    import pathly_orchestrator.runner.code_context_lsp as lsp
+    import sky_tower_orchestrator.runner.code_context_lsp as lsp
 
     monkeypatch.setattr(lsp, "_get_ready_session", lambda root: None)
     assert (
@@ -31,7 +31,7 @@ def test_warmup_returns_empty(monkeypatch):
 
 
 def test_ready_renders_block(monkeypatch):
-    import pathly_orchestrator.runner.code_context_lsp as lsp
+    import sky_tower_orchestrator.runner.code_context_lsp as lsp
 
     class FakeSession:
         def call_tool(self, name, arguments):
@@ -49,7 +49,7 @@ def test_ready_renders_block(monkeypatch):
 
 
 def test_never_raises_on_session_error(monkeypatch):
-    import pathly_orchestrator.runner.code_context_lsp as lsp
+    import sky_tower_orchestrator.runner.code_context_lsp as lsp
 
     class BoomSession:
         def call_tool(self, name, arguments):
@@ -62,7 +62,7 @@ def test_never_raises_on_session_error(monkeypatch):
 
 
 def test_empty_files_is_noop(monkeypatch):
-    import pathly_orchestrator.runner.code_context_lsp as lsp
+    import sky_tower_orchestrator.runner.code_context_lsp as lsp
 
     called = {"n": 0}
     monkeypatch.setattr(
@@ -73,7 +73,7 @@ def test_empty_files_is_noop(monkeypatch):
 
 
 def test_budget_truncates(monkeypatch):
-    import pathly_orchestrator.runner.code_context_lsp as lsp
+    import sky_tower_orchestrator.runner.code_context_lsp as lsp
 
     class FakeSession:
         def call_tool(self, name, arguments):
@@ -86,7 +86,7 @@ def test_budget_truncates(monkeypatch):
 
 # --- render / relativize helpers -----------------------------------------
 def test_render_overview_tolerates_shapes():
-    from pathly_orchestrator.runner.code_context_lsp import _render_overview
+    from sky_tower_orchestrator.runner.code_context_lsp import _render_overview
 
     assert "- a" in _render_overview("f.py", json.dumps([{"name": "a"}]), 12)
     assert "- b" in _render_overview(
@@ -107,7 +107,7 @@ def test_render_overview_real_serena_shape():
     list-of-name-strings, not just list-of-dicts (the shape that silently rendered
     "" and made the first live run come back empty despite a healthy session).
     """
-    from pathly_orchestrator.runner.code_context_lsp import _render_overview
+    from sky_tower_orchestrator.runner.code_context_lsp import _render_overview
 
     out = _render_overview(
         "app.py",
@@ -120,7 +120,7 @@ def test_render_overview_real_serena_shape():
 
 
 def test_relativize():
-    from pathly_orchestrator.runner.code_context_lsp import _relativize
+    from sky_tower_orchestrator.runner.code_context_lsp import _relativize
 
     assert _relativize(_ABS + "/src/x.py", _ABS) == "src/x.py"
     assert _relativize("src/x.py", _ABS) == "src/x.py"  # already relative → unchanged
@@ -128,7 +128,7 @@ def test_relativize():
 
 # --- CompositeProvider (both) --------------------------------------------
 def test_composite_merges_nonempty_blocks():
-    from pathly_orchestrator.runner.code_context import CompositeProvider
+    from sky_tower_orchestrator.runner.code_context import CompositeProvider
 
     class P:
         def __init__(self, blk):
@@ -144,7 +144,7 @@ def test_composite_merges_nonempty_blocks():
 
 
 def test_composite_skips_failing_child():
-    from pathly_orchestrator.runner.code_context import CompositeProvider
+    from sky_tower_orchestrator.runner.code_context import CompositeProvider
 
     class Boom:
         def build_block(self, *a, **k):
@@ -162,7 +162,7 @@ def test_composite_skips_failing_child():
 
 # --- dispatch: get_provider / _resolve_backend / build_block override -----
 def test_get_provider_lsp_and_both():
-    from pathly_orchestrator.runner import code_context as cc
+    from sky_tower_orchestrator.runner import code_context as cc
 
     assert cc.get_provider("lsp").name == "lsp"
     assert cc.get_provider("both").name == "both"
@@ -170,7 +170,7 @@ def test_get_provider_lsp_and_both():
 
 
 def test_resolve_backend_allows_lsp_and_both(monkeypatch):
-    from pathly_orchestrator.runner import code_context as cc
+    from sky_tower_orchestrator.runner import code_context as cc
 
     monkeypatch.setattr(cc, "_get_setting", lambda k, d: "lsp")
     assert cc._resolve_backend() == "lsp"
@@ -182,7 +182,7 @@ def test_resolve_backend_allows_lsp_and_both(monkeypatch):
 
 def test_build_block_backend_override_wins(monkeypatch):
     """An explicit backend arg overrides the configured one."""
-    from pathly_orchestrator.runner import code_context as cc
+    from sky_tower_orchestrator.runner import code_context as cc
 
     seen = {}
 
@@ -204,7 +204,7 @@ def test_build_block_backend_override_wins(monkeypatch):
 # --- proxy: engine routing + per-backend cache separation -----------------
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server.blueprints.code.query import bp
+    from sky_tower_orchestrator.http_server.blueprints.code.query import bp
 
     app = Flask(__name__)
     app.register_blueprint(bp)
@@ -212,8 +212,8 @@ def client():
 
 
 def test_engine_lsp_routes_backend(client, monkeypatch):
-    import pathly_orchestrator.runner.code_context as cc
-    from pathly_orchestrator.http_server.blueprints.code import query as q
+    import sky_tower_orchestrator.runner.code_context as cc
+    from sky_tower_orchestrator.http_server.blueprints.code import query as q
 
     q._QUERY_CACHE.clear()
     monkeypatch.setattr(cc, "maybe_reindex", lambda *a, **k: None)
@@ -241,8 +241,8 @@ def test_engine_lsp_routes_backend(client, monkeypatch):
 
 
 def test_cache_separates_by_backend(client, monkeypatch):
-    import pathly_orchestrator.runner.code_context as cc
-    from pathly_orchestrator.http_server.blueprints.code import query as q
+    import sky_tower_orchestrator.runner.code_context as cc
+    from sky_tower_orchestrator.http_server.blueprints.code import query as q
 
     q._QUERY_CACHE.clear()
     monkeypatch.setattr(cc, "maybe_reindex", lambda *a, **k: None)
@@ -271,8 +271,8 @@ def test_null_result_not_cached(client, monkeypatch, tmp_path):
     """A warming-up/not-yet-indexed null must NOT be pinned — it re-queries so the
     block appears once the async index lands (regression for the auto-onboard race).
     The target is a real file: a target with no content hash is never cached."""
-    import pathly_orchestrator.runner.code_context as cc
-    from pathly_orchestrator.http_server.blueprints.code import query as q
+    import sky_tower_orchestrator.runner.code_context as cc
+    from sky_tower_orchestrator.http_server.blueprints.code import query as q
 
     q._QUERY_CACHE.clear()
     monkeypatch.setattr(cc, "maybe_reindex", lambda *a, **k: None)
@@ -303,8 +303,8 @@ def test_null_result_not_cached(client, monkeypatch, tmp_path):
 
 
 def test_unknown_engine_falls_through_to_config(client, monkeypatch):
-    import pathly_orchestrator.runner.code_context as cc
-    from pathly_orchestrator.http_server.blueprints.code import query as q
+    import sky_tower_orchestrator.runner.code_context as cc
+    from sky_tower_orchestrator.http_server.blueprints.code import query as q
 
     q._QUERY_CACHE.clear()
     monkeypatch.setattr(cc, "maybe_reindex", lambda *a, **k: None)

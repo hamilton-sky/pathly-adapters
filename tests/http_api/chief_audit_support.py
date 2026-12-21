@@ -220,13 +220,13 @@ def _install() -> None:
 
 
 def zones(project: Path, other: Path, server: Path, home: Path) -> Audit:
-    """The audit of a sandbox: the chief's ``project`` and ``~/.pathly`` are its own; another
+    """The audit of a sandbox: the chief's ``project`` and ``~/.sky-tower`` are its own; another
     project, the server's working directory and the home directory are not.
 
     ``home`` is what ``Path.home()`` answers in the test (the product code reads no other: the
     only ``expanduser`` in the package is on a route no chief reaches). The user's real home is
     not a zone, because the repository and the Python install may lie inside it.
     """
-    allowed = (str(project.resolve()), str((home / ".pathly").resolve()))
+    allowed = (str(project.resolve()), str((home / ".sky-tower").resolve()))
     forbidden = tuple(str(p.resolve()) for p in (other, server, home))
     return Audit(allowed=allowed, forbidden=forbidden)

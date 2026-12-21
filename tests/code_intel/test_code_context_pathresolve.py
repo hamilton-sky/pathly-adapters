@@ -31,7 +31,7 @@ _FAKE_PROJECTS = json.dumps(
 
 @pytest.fixture()
 def provider(monkeypatch):
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     p = CliProvider()
     # Mock the binary call so the test needs no installed codebase-memory-mcp / index.
@@ -66,7 +66,7 @@ def test_relative_without_root_from_unrelated_cwd_misses(
 
 def test_build_block_passes_project_root(monkeypatch):
     """build_block forwards project_root to _project (the whole point of the fix)."""
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     p = CliProvider()
     seen = {}

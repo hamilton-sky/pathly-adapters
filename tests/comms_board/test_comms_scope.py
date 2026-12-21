@@ -22,7 +22,7 @@ import pytest
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -217,8 +217,8 @@ def test_get_board_scope_role_default_is_todays_behavior():
     Pinned directly (not through the route) because this is the guarantee that makes the
     role parameter safe to add to every call site at once.
     """
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import (
         get_board_scope,
         set_board_scope,
     )

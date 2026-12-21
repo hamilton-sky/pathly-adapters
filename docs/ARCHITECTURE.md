@@ -1,27 +1,27 @@
-# Pathly Adapters Architecture
+# Sky Tower Adapters Architecture
 
-> **New here? Read [WHAT_IS_PATHLY.md](WHAT_IS_PATHLY.md) first** — it states Pathly's primary goal (board-driven *headless* multi-agent orchestration) and the board concept, with diagrams. This document covers only the **install/adapter surface**, which is one layer of the product, not its purpose.
+> **New here? Read [WHAT_IS_SKY_TOWER.md](WHAT_IS_SKY_TOWER.md) first** — it states Sky Tower's primary goal (board-driven *headless* multi-agent orchestration) and the board concept, with diagrams. This document covers only the **install/adapter surface**, which is one layer of the product, not its purpose.
 >
-> Scope: runtime adapter surfaces and install pipeline. For package layout and install/publish details see `PATHLY_ARCHITECTURE.md`. Version: **2.24.1**.
+> Scope: runtime adapter surfaces and install pipeline. For package layout and install/publish details see `SKY_TOWER_ARCHITECTURE.md`. Version: **3.0.0**.
 
-pathly-adapters installs Pathly agent and skill files into AI host tools (Claude
+sky-tower installs Sky Tower agent and skill files into AI host tools (Claude
 Code, Codex, Copilot, Antigravity). It owns the stitch pipeline, host detection,
-resource loading, the `pathly-setup` CLI, and the local Pathly Studio desktop UI.
+resource loading, the `tower-setup` CLI, and the local Sky Tower desktop UI.
 
 ## Package Layout
 
 ```text
-pathly-adapters/                 ← pip package: pathly-adapters (CLI: pathly-setup)
+sky-tower/                 ← pip package: sky-tower (CLI: tower-setup)
 │
 ├── src/
 │   ├── install_cli/             ← Python CLI: detects host tools, stitches + deploys files
 │   │   ├── detect.py            ← Discovers installed AI tools
 │   │   ├── stitch.py            ← Combines core/ + adapter _meta/ into deployable files
 │   │   ├── materialize.py       ← Writes output files to ~/.claude/, ~/.codex/, etc.
-│   │   ├── setup_command.py     ← Entry point for pathly-setup command
+│   │   ├── setup_command.py     ← Entry point for tower-setup command
 │   │   ├── resources.py
 │   │   └── __main__.py
-│   └── pathly_data/
+│   └── sky_tower_data/
 │       ├── core/                ← SINGLE SOURCE OF TRUTH (tool-agnostic)
 │       │   ├── agents/          ← Agent behavior contracts (.md — no spawning syntax), grouped by function
 │       │   │   ├── building/    ← builder.md, designer.md
@@ -32,7 +32,7 @@ pathly-adapters/                 ← pip package: pathly-adapters (CLI: pathly-s
 │       │   │   ├── director.md  ← top-level router (not grouped)
 │       │   │   └── README_routing.md  ← routing guide (not deployed)
 │       │   ├── skills/          ← Skill logic in natural language, grouped by category
-│       │   │   ├── controls/    ← start, go, ff, back, pause, end, status, pathly
+│       │   │   ├── controls/    ← start, go, ff, back, pause, end, status, tower
 │       │   │   ├── development/ ← build, review, test, design, debug, explore, fix, quick-fix, …
 │       │   │   ├── planning/    ← plan, po, prd-import, storm, retro, evaluate, consolidate,
 │       │   │   │                   feature-decompose, project-decompose, goalize, …
@@ -45,7 +45,7 @@ pathly-adapters/                 ← pip package: pathly-adapters (CLI: pathly-s
 │       │   ├── flows/           ← Flow YAML definitions (team.flow.yaml, team-build.flow.yaml,
 │       │   │                       consultation/feature-consultation/project-consultation.flow.yaml,
 │       │   │                       debug.flow.yaml, explore.flow.yaml, test.flow.yaml, quick-fix.flow.yaml)
-│       │   ├── design/          ← UI/UX design subsystem (data/ CSVs, scripts/, cli.py) — powers `pathly-design`
+│       │   ├── design/          ← UI/UX design subsystem (data/ CSVs, scripts/, cli.py) — powers `tower-design`
 │       │   └── templates/       ← Plan file templates (PROGRESS, USER_STORIES, etc.)
 │       │       └── plan/
 │       └── adapters/            ← Thin tool-specific wrappers
@@ -54,19 +54,19 @@ pathly-adapters/                 ← pip package: pathly-adapters (CLI: pathly-s
 │           ├── copilot/         ← _meta/*.yaml per agent/skill
 │           └── antigravity/     ← _meta/*.yaml per agent/skill (Gemini models)
 │
-└── src/pathly_orchestrator/     ← FSM event-log module (internal, src-layout package)
+└── src/sky_tower_orchestrator/     ← FSM event-log module (internal, src-layout package)
 ```
 
 ## Adapter Surfaces Per Host
 
 | Host | User surface | Source files | Installed destination |
 |---|---|---|---|
-| Claude Code | `/pathly ...`, `/go ...` | `src/pathly_data/adapters/claude/_meta/` | `~/.claude/agents/`, `~/.claude/skills/` |
-| Codex | `Use Pathly ...` natural-language plugin skills | `src/pathly_data/adapters/codex/_meta/` | `~/.codex/agents/`, `~/.agents/skills/`, plugin bundle/cache |
-| Copilot | Copilot-native skill invocation | `src/pathly_data/adapters/copilot/_meta/` | VS Code agents folder |
-| Antigravity | `/pathly ...` slash commands (Gemini CLI layout) | `src/pathly_data/adapters/antigravity/_meta/` | `~/.gemini/antigravity-cli/agents/`, `~/.gemini/antigravity-cli/skills/` |
+| Claude Code | `/tower ...`, `/go ...` | `src/sky_tower_data/adapters/claude/_meta/` | `~/.claude/agents/`, `~/.claude/skills/` |
+| Codex | `Use Sky Tower ...` natural-language plugin skills | `src/sky_tower_data/adapters/codex/_meta/` | `~/.codex/agents/`, `~/.agents/skills/`, plugin bundle/cache |
+| Copilot | Copilot-native skill invocation | `src/sky_tower_data/adapters/copilot/_meta/` | VS Code agents folder |
+| Antigravity | `/tower ...` slash commands (Gemini CLI layout) | `src/sky_tower_data/adapters/antigravity/_meta/` | `~/.gemini/antigravity-cli/agents/`, `~/.gemini/antigravity-cli/skills/` |
 
-Current Codex builds do not expose Pathly as `/pathly`. Use natural-language
+Current Codex builds do not expose Sky Tower as `/tower`. Use natural-language
 skill prompts in Codex. Antigravity model names (`gemini-2.5-pro`, `gemini-2.5-flash`)
 are placeholders until live model availability is verified against the installed binary.
 
@@ -87,9 +87,9 @@ How a skill's prompt reaches the CLI depends on which runtime drives it:
 | Mode | Trigger | How the prompt reaches the CLI | Skill files on disk? |
 |---|---|---|---|
 | **Runner (primary)** | Studio **Start** / a goal run | the supervisor assembles the full composed prompt (skill body + fragments) and injects it via `-p` argv | No — assembled in Python at runtime |
-| **Interactive (secondary)** | user types `/pathly build` | the host reads the installed `~/.claude/skills/pathly-*.md` | Yes — `pathly-setup claude --apply` |
+| **Interactive (secondary)** | user types `/tower build` | the host reads the installed `~/.claude/skills/tower-*.md` | Yes — `tower-setup claude --apply` |
 
-In runner mode Pathly is the single source of truth for skill content; the CLI receives the complete prompt as an argument and exits when done.
+In runner mode Sky Tower is the single source of truth for skill content; the CLI receives the complete prompt as an argument and exits when done.
 
 ## Stitch Pipeline
 
@@ -98,7 +98,7 @@ with adapter `_meta/*.yaml` files at install time and deploys the result to the
 host tool's config directory.
 
 ```
-pathly-setup
+tower-setup
         │
         ├── detect.py detects which tools are installed
         │
@@ -106,12 +106,12 @@ pathly-setup
         │       into deployable agent and skill files
         │
         ├── materialize.py writes stitched files:
-        │   ├── src/pathly_data/adapters/claude/_meta/**       ──► ~/.claude/agents/ + ~/.claude/skills/
-        │   ├── src/pathly_data/adapters/codex/_meta/**        ──► ~/.codex/agents/ + ~/.agents/skills/
-        │   ├── src/pathly_data/adapters/copilot/_meta/**      ──► Copilot workspace config
-        │   └── src/pathly_data/adapters/antigravity/_meta/**  ──► ~/.gemini/antigravity-cli/agents/ + skills/
+        │   ├── src/sky_tower_data/adapters/claude/_meta/**       ──► ~/.claude/agents/ + ~/.claude/skills/
+        │   ├── src/sky_tower_data/adapters/codex/_meta/**        ──► ~/.codex/agents/ + ~/.agents/skills/
+        │   ├── src/sky_tower_data/adapters/copilot/_meta/**      ──► Copilot workspace config
+        │   └── src/sky_tower_data/adapters/antigravity/_meta/**  ──► ~/.gemini/antigravity-cli/agents/ + skills/
         │
-        └── setup_command.py is the CLI entry point (registered as `pathly-setup`)
+        └── setup_command.py is the CLI entry point (registered as `tower-setup`)
 ```
 
 For Claude Code: stitched files include Agent() spawn calls, deployed to `~/.claude/`.
@@ -124,14 +124,14 @@ For Copilot: stitched files use Copilot-compatible format, deployed to workspace
 |---|---|
 | `src/install_cli/detect.py` | Discovers which AI tools (Claude Code, Codex, Copilot) are installed |
 | `src/install_cli/stitch.py` | Merges `core/` content with adapter `_meta/*.yaml` into deployable files |
-| `src/install_cli/materialize.py` | Writes stitched output to `~/.claude/`, `~/.codex/`, etc. A manifest tracks Pathly-owned files; `--repair` overwrites owned files, `--force` overwrites everything. Install is atomic — if anything fails, already-written files are rolled back. |
-| `src/install_cli/setup_command.py` | CLI entry point registered as `pathly-setup` |
+| `src/install_cli/materialize.py` | Writes stitched output to `~/.claude/`, `~/.codex/`, etc. A manifest tracks Sky Tower-owned files; `--repair` overwrites owned files, `--force` overwrites everything. Install is atomic — if anything fails, already-written files are rolled back. |
+| `src/install_cli/setup_command.py` | CLI entry point registered as `tower-setup` |
 | `src/install_cli/codex_plugin_config.py` | Codex local marketplace registration and plugin config |
-| `src/pathly_studio_cli/` | `pathly-studio` launcher and local Studio install helpers |
-| `src/pathly_data/core/` | Source-of-truth agent contracts, skill logic, plan templates — never edited by install |
-| `src/pathly_data/adapters/` | Per-tool YAML metadata (`_meta/`) and plugin manifests |
-| `src/pathly_orchestrator/` | FSM engine package. `http_server/` (blueprint package) exposes `/next_action`, `/complete_stage`, `/record_activity`, `/events/stream` over HTTP (port 8765). Also implements `pathly-events`, `pathly-state`, and `pathly-validate-flow` CLI entry points. |
-| `src/pathly_hooks/` | Hook scripts, run as `python -m pathly_hooks.<name>`. `stop_telemetry.py` is the one install wires into a host's settings (the Claude `Stop` hook, `adapters/claude/_meta/install.yaml`). `classify_feedback.py` and `inject_feedback_ttl.py` ship with the package and read `PATHLY_PROJECT_ROOT`; no `install.yaml` wires them. `chief_prompt.py` is not installed: the server writes its command into the `settings.json` of each chief session's own folder. |
+| `src/sky_tower_studio_cli/` | `tower-studio` launcher and local Studio install helpers |
+| `src/sky_tower_data/core/` | Source-of-truth agent contracts, skill logic, plan templates — never edited by install |
+| `src/sky_tower_data/adapters/` | Per-tool YAML metadata (`_meta/`) and plugin manifests |
+| `src/sky_tower_orchestrator/` | FSM engine package. `http_server/` (blueprint package) exposes `/next_action`, `/complete_stage`, `/record_activity`, `/events/stream` over HTTP (port 8765). Also implements `tower-events`, `tower-state`, and `tower-validate-flow` CLI entry points. |
+| `src/sky_tower_hooks/` | Hook scripts, run as `python -m sky_tower_hooks.<name>`. `stop_telemetry.py` is the one install wires into a host's settings (the Claude `Stop` hook, `adapters/claude/_meta/install.yaml`). `classify_feedback.py` and `inject_feedback_ttl.py` ship with the package and read `SKY_TOWER_PROJECT_ROOT`; no `install.yaml` wires them. `chief_prompt.py` is not installed: the server writes its command into the `settings.json` of each chief session's own folder. |
 
 ## Host Detection
 
@@ -151,48 +151,48 @@ For Copilot: stitched files use Copilot-compatible format, deployed to workspace
 | Agent behavior contracts | ✓ via ~/.claude/agents/ | ✓ via ~/.codex/agents/ | ✓ via AGENTS.md standard | ✓ via ~/.gemini/antigravity-cli/agents/ |
 | Skills (SKILL.md) | ✓ native | ✓ native | ✓ native (Aug 2025) | ✓ via slash commands |
 | Subagent spawning | Agent() tool | Named role when exposed; otherwise current-agent execution | /fleet, /delegate | role delegation (Gemini layout) |
-| Natural language activation | /go skill + director | natural language | natural language | /pathly + director |
+| Natural language activation | /go skill + director | natural language | natural language | /tower + director |
 
 **Key constraint:** Subagent spawning syntax is tool-specific. There is no universal standard.
 
-**Solution (thin adapters):** `src/pathly_data/core/skills/` contains the skill *logic* in natural language.
+**Solution (thin adapters):** `src/sky_tower_data/core/skills/` contains the skill *logic* in natural language.
 Each adapter renders that intent into behavior supported by its host. For Codex,
 the generated skill prepends `adapters/codex/SKILL_EXECUTION.md`, which treats
 named role invocation as optional and falls back to executing the lifecycle
 role in the current agent:
 
 ```
-# src/pathly_data/core/skills/team.md
+# src/sky_tower_data/core/skills/team.md
 Delegate implementation to the builder agent.
 Then delegate review to the reviewer agent.
 
-# src/pathly_data/adapters/claude/_meta/go_skill.yaml  (adds Agent() spawn calls for Claude Code)
+# src/sky_tower_data/adapters/claude/_meta/go_skill.yaml  (adds Agent() spawn calls for Claude Code)
 Spawn Agent(subagent_type="builder") for implementation.
 Spawn Agent(subagent_type="reviewer") for review.
 ```
 
 ## Installed Manifests
 
-- Claude plugin manifest: `src/pathly_data/adapters/claude/.claude-plugin/plugin.json`
-- Claude marketplace metadata: `src/pathly_data/adapters/claude/.claude-plugin/marketplace.json`
-- Codex plugin manifest: `src/pathly_data/adapters/codex/.codex-plugin/plugin.json`
+- Claude plugin manifest: `src/sky_tower_data/adapters/claude/.claude-plugin/plugin.json`
+- Claude marketplace metadata: `src/sky_tower_data/adapters/claude/.claude-plugin/marketplace.json`
+- Codex plugin manifest: `src/sky_tower_data/adapters/codex/.codex-plugin/plugin.json`
 
 There is no repository-root `.codex-plugin/` directory. Repository-root
 `.agents/` is empty (reserved); installed Codex skills are written to
 the user-level `~/.agents/skills/` directory.
 
-## pathly-setup Commands
+## tower-setup Commands
 
 ```bash
-pathly-setup                        # detect hosts; launch interactive menu
-pathly-setup --dry-run              # preview what would be written
-pathly-setup --apply                # install into all detected hosts
-pathly-setup claude --apply         # install for Claude Code only
-pathly-setup codex --apply          # install for Codex only
-pathly-setup copilot --apply        # install for Copilot / VS Code only
-pathly-setup --repair               # overwrite Pathly-owned files
-pathly-setup --force                # overwrite all files, even non-Pathly-owned
-pathly-setup --uninstall            # remove all Pathly-owned files
+tower-setup                        # detect hosts; launch interactive menu
+tower-setup --dry-run              # preview what would be written
+tower-setup --apply                # install into all detected hosts
+tower-setup claude --apply         # install for Claude Code only
+tower-setup codex --apply          # install for Codex only
+tower-setup copilot --apply        # install for Copilot / VS Code only
+tower-setup --repair               # overwrite Sky Tower-owned files
+tower-setup --force                # overwrite all files, even non-Sky Tower-owned
+tower-setup --uninstall            # remove all Sky Tower-owned files
 ```
 
 `--dry-run` never writes. `--apply` is required for any writes.
@@ -205,15 +205,15 @@ For Claude Code:
 ~/.claude/
 ├── agents/          ← behavioral contracts (.md files)
 ├── skills/          ← skill directories (one folder per sub-skill, each with SKILL.md)
-└── plugins/pathly/
-    └── templates/pathly plan/
+└── plugins/tower/
+    └── templates/tower plan/
 ```
 
 See [FLOW_DIAGRAM.md](FLOW_DIAGRAM.md) for the full command reference and deployed file details.
 
-## Pathly Studio Runtime Surface
+## Sky Tower Runtime Surface
 
-`studio/` is the local desktop UI for the same project-local Pathly artifacts
+`studio/` is the local desktop UI for the same project-local Sky Tower artifacts
 that the host skills use. It does not replace the adapters; it reads and writes
 the same plan files, flow YAMLs, and FSM event streams.
 
@@ -221,12 +221,12 @@ Current major panes:
 
 | Pane | Runtime source |
 |---|---|
-| Flow Editor | visual canvas + raw YAML tab; save via `PUT /flows/<name>`; export to `pathly-package`, `claude-code`, or `codex` targets |
-| Canvas | bundled `src/pathly_data/core/flows/*.flow.yaml` plus editable user flow files |
-| Plan | project-local `pathly/features/**` artifacts (legacy `pathly/plans/**` still resolved) |
-| Monitor | `pathly-fsm-http` SSE stream from `/events/stream` |
+| Flow Editor | visual canvas + raw YAML tab; save via `PUT /flows/<name>`; export to `tower-package`, `claude-code`, or `codex` targets |
+| Canvas | bundled `src/sky_tower_data/core/flows/*.flow.yaml` plus editable user flow files |
+| Plan | project-local `tower/features/**` artifacts (legacy `tower/plans/**` still resolved) |
+| Monitor | `tower-fsm-http` SSE stream from `/events/stream` |
 | Conductor | chat target routing for Claude, Codex, and shell terminals |
-| Terminal | Electron PTY IPC exposed through `window.pathly.terminal` |
+| Terminal | Electron PTY IPC exposed through `window.tower.terminal` |
 | Runner / HQ | FlowControlBar **Start** → `POST /runner/start` → the supervisor drives the FSM headlessly, spawning each stage as a **visible PTY tab** (the primary runtime surface) |
 | Command Center / Board | the supervisory board — goals → per-goal task-DAG → pluggable executors (`single`/`loop`/`team`); a human sets goals and adjudicates while the app drives agents headlessly |
 
@@ -239,15 +239,15 @@ instance rail for focusing, hiding, and killing terminal instances.
 
 ## User-Level Data Locations
 
-| Platform | User-level Pathly data |
+| Platform | User-level Sky Tower data |
 |---|---|
-| Windows | `%LOCALAPPDATA%\Pathly\` or `%APPDATA%\Pathly\` |
+| Windows | `%LOCALAPPDATA%\Sky Tower\` or `%APPDATA%\Sky Tower\` |
 | macOS/Linux | XDG-compatible data directory |
-| Project state | Always under the active project `pathly/` directory (feature files under `pathly/features/<name>/`; legacy `pathly/plans/<name>/` still resolved) |
+| Project state | Always under the active project `tower/` directory (feature files under `tower/features/<name>/`; legacy `tower/plans/<name>/` still resolved) |
 
 ## Flow YAMLs
 
-Flows are fully user-definable. `src/pathly_data/core/flows/` ships nine reference flows, but users can create any number of custom flows with any stages in any order.
+Flows are fully user-definable. `src/sky_tower_data/core/flows/` ships nine reference flows, but users can create any number of custom flows with any stages in any order.
 
 | Flow | File | States | Used for |
 |---|---|---|---|
@@ -265,11 +265,11 @@ Each flow YAML specifies: `states`, `transitions`, `agent_map`, `role_map`, `fee
 
 `transition_actions` are skills the orchestrator spawns automatically at specific state transitions (e.g., `commit` on `BUILDING->REVIEWING`, `archive-artifacts` on `RETRO->DONE`). These are transparent to the user.
 
-**Creating custom flows:** write a `.flow.yaml` file and place it in `src/pathly_data/core/flows/` (bundled) or export it from Studio to `.claude/pathly-flows/` / `.codex/pathly-flows/` (project-local). The FSM server loads flows from the DB on startup and falls back to disk files if not found.
+**Creating custom flows:** write a `.flow.yaml` file and place it in `src/sky_tower_data/core/flows/` (bundled) or export it from Studio to `.claude/tower-flows/` / `.codex/tower-flows/` (project-local). The FSM server loads flows from the DB on startup and falls back to disk files if not found.
 
 ## Database
 
-The FSM server persists state in SQLite at `~/.pathly/pathly.db`.
+The FSM server persists state in SQLite at `~/.sky-tower/tower.db`.
 
 | Table | Purpose |
 |---|---|
@@ -296,10 +296,10 @@ The runtime orchestration layer now extends beyond `transition_actions` auto-spa
 
 ## Source of Truth
 
-- Shared workflow behavior belongs in `src/pathly_data/core/skills/`.
-- Shared role behavior belongs in `src/pathly_data/core/agents/`.
-- Plan file structure belongs in `src/pathly_data/core/templates/plan/`.
-- Host metadata belongs under the matching adapter in `src/pathly_data/adapters/<tool>/_meta/`.
+- Shared workflow behavior belongs in `src/sky_tower_data/core/skills/`.
+- Shared role behavior belongs in `src/sky_tower_data/core/agents/`.
+- Plan file structure belongs in `src/sky_tower_data/core/templates/plan/`.
+- Host metadata belongs under the matching adapter in `src/sky_tower_data/adapters/<tool>/_meta/`.
 - Python runtime code belongs in `src/install_cli/`, not in `core/`.
 
 Adapters should stay thin. They load or wrap core content, add host-specific
@@ -312,7 +312,7 @@ planned work. Add them only when there is real demand, keeping the same rule:
 core owns reusable behavior, adapters own packaging.
 
 ```text
-src/pathly_data/adapters/
+src/sky_tower_data/adapters/
 |-- cursor/
 |-- windsurf/
 |-- bmad/

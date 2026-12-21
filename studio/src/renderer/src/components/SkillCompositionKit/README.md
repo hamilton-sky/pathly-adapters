@@ -1,6 +1,6 @@
 # Skill Composition Kit
 
-Redesigned Skill Composition panel for Pathly Studio (React + TypeScript). Dark-first, dense,
+Redesigned Skill Composition panel for Sky Tower (React + TypeScript). Dark-first, dense,
 Geist + Geist Mono, sky-blue accent, token/cost as a first-class citizen. Each component sits
 in its own folder with its own CSS module. Drop-in replacement for components/SkillComposition;
 it reuses the same server API and project store, wired in ONE file: integration.ts.
@@ -8,7 +8,7 @@ it reuses the same server API and project store, wired in ONE file: integration.
 ## Structure
 
     index.ts            barrel (exports SkillComposition)
-    integration.ts      the only Pathly wiring point (services + store)
+    integration.ts      the only Sky Tower wiring point (services + store)
     types.ts            view-model types
     data/               fragmentMeta, abilities, systemPrompt (curated stand-in data)
     hooks/              catalog, fragment-toggles, composed-preview, expanded-rows, inspector
@@ -29,7 +29,7 @@ it reuses the same server API and project store, wired in ONE file: integration.
 2. Edit integration.ts: fix its two import paths to your services/skillComposition and
    store/projectStore. It expects fetchSkillComposition, previewComposedSkill,
    saveSkillCompositionOverride, resetSkillComposition, and a useProjectPath() hook.
-3. Render the SkillComposition component in your workspace. It styles purely with Pathly CSS
+3. Render the SkillComposition component in your workspace. It styles purely with Sky Tower CSS
    variables, so it needs only the tokens the app already loads via styles.css (no provider).
 
 ## State

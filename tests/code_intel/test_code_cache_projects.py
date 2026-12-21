@@ -39,8 +39,8 @@ def projects(tmp_path: Path):
 @pytest.fixture()
 def gateway(monkeypatch):
     """The ``/code/query`` route with a backend that names the project it answered for."""
-    import pathly_orchestrator.runner.code_context as cc
-    from pathly_orchestrator.http_server.blueprints.code import query
+    import sky_tower_orchestrator.runner.code_context as cc
+    from sky_tower_orchestrator.http_server.blueprints.code import query
 
     monkeypatch.setattr(query, "_QUERY_CACHE", {})
     monkeypatch.setattr(cc, "maybe_reindex", lambda *a, **k: None)
@@ -139,8 +139,8 @@ def test_a_target_with_no_content_hash_is_never_cached(gateway, projects, target
 @pytest.fixture()
 def graph(monkeypatch):
     """A ``cli`` provider whose graph names the indexed project it answered for."""
-    from pathly_orchestrator.runner import code_context_cli
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner import code_context_cli
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     queries: list[str] = []
 
@@ -155,7 +155,7 @@ def graph(monkeypatch):
 
 
 def _section(project_name: str, path: str, root: Path) -> str:
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     return CliProvider()._file_section(
         "exe", project_name, path, project_root=str(root)

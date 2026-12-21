@@ -15,7 +15,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -23,7 +23,7 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture(autouse=True)
 def _clear_file_claims():
     """Isolate the module-level file-claim registry between tests."""
-    from pathly_orchestrator.supervisor import file_claims
+    from sky_tower_orchestrator.supervisor import file_claims
 
     file_claims._claims.clear()
     yield
@@ -32,7 +32,7 @@ def _clear_file_claims():
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -40,7 +40,7 @@ def client():
 
 
 def _make_goal(conn, scope, executor="single", text="Goal: x"):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         conn,
@@ -54,7 +54,7 @@ def _make_goal(conn, scope, executor="single", text="Goal: x"):
 
 
 def _make_task(conn, scope, text, goal_id, depends_on=None):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         conn,
@@ -75,8 +75,8 @@ def _make_task(conn, scope, text, goal_id, depends_on=None):
 
 def test_dispatch_single_routes_to_board_run():
     """executor='single' delegates to board_run with the drain-dag skill."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     scope = "gr_single"
@@ -112,8 +112,8 @@ def test_dispatch_loop_launches_the_goal_loop_fsm_flow():
     the team flow would hand a user who chose `loop` for speed a fully reviewed pipeline.
     """
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     goal = _make_goal(conn, "gr_loop", executor="loop")
@@ -147,13 +147,13 @@ def test_the_goal_loop_flow_is_flat_not_a_reviewed_pipeline():
     """
     import yaml
 
-    from pathly_orchestrator.supervisor.goal_executor import _LOOP_FLOW
+    from sky_tower_orchestrator.supervisor.goal_executor import _LOOP_FLOW
     from tests._paths import SRC
 
     flow = yaml.safe_load(
-        (SRC / "pathly_data" / "core" / "flows" / f"{_LOOP_FLOW}.flow.yaml").read_text(
-            encoding="utf-8"
-        )
+        (
+            SRC / "sky_tower_data" / "core" / "flows" / f"{_LOOP_FLOW}.flow.yaml"
+        ).read_text(encoding="utf-8")
     )
     assert flow["flow"] == _LOOP_FLOW
     assert flow["states"] == ["DRAINING", "DONE"], "one working state, then done"
@@ -170,12 +170,12 @@ def test_the_goal_loop_flow_is_flat_not_a_reviewed_pipeline():
 
 def test_dispatch_loop_creates_nested_goal_dir(tmp_path):
     """T6: the loop executor materializes its goal dir at the board-scoped nested home
-    (pathly/features/<feature>/goals/<slug>) via _goal_storage_dir — never the flat
-    pathly/goals/<slug> it used to hardcode. Every other goal path already nests; the loop
+    (tower/features/<feature>/goals/<slug>) via _goal_storage_dir — never the flat
+    tower/goals/<slug> it used to hardcode. Every other goal path already nests; the loop
     was the one straggler. project_root must be set for the dir to be created at all (the
     existing loop tests pass '' and so never exercised this)."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     scope = "gr_loop_dir"
@@ -201,16 +201,16 @@ def test_dispatch_loop_creates_nested_goal_dir(tmp_path):
     assert result["ok"] is True
     assert len(started) == 1
 
-    nested = tmp_path / "pathly" / "features" / scope / "goals"
+    nested = tmp_path / "tower" / "features" / scope / "goals"
     assert (
         nested.is_dir()
-    ), "loop goal dir must nest under pathly/features/<feature>/goals/"
+    ), "loop goal dir must nest under tower/features/<feature>/goals/"
     assert list(
         nested.iterdir()
     ), "the goal-slug dir must exist under features/<f>/goals/"
     assert not (
-        tmp_path / "pathly" / "goals"
-    ).exists(), "the flat pathly/goals/ home must not be created"
+        tmp_path / "tower" / "goals"
+    ).exists(), "the flat tower/goals/ home must not be created"
 
 
 def test_dispatch_loop_scopes_the_run_to_its_own_goal():
@@ -222,8 +222,8 @@ def test_dispatch_loop_scopes_the_run_to_its_own_goal():
     run, and the per-goal storage topic that keeps two goals on one board apart.
     """
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     scope = "gr_loop_scoped"
@@ -247,8 +247,8 @@ def test_dispatch_loop_scopes_the_run_to_its_own_goal():
 def test_dispatch_executor_override_wins_and_persists():
     """executor_override beats the goal's stored executor and is persisted back."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     scope = "gr_override"
@@ -281,8 +281,8 @@ def test_dispatch_executor_override_wins_and_persists():
 def test_dispatch_team_routes_to_team_build_flow():
     """executor='team' launches the team-build FSM flow via start_run."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     goal = _make_goal(conn, "gr_team", executor="team")
@@ -315,8 +315,8 @@ def test_dispatch_team_routes_to_team_build_flow():
 def test_dispatch_team_custom_flow():
     """executor='team' with flow=… runs that flow on the goal, not just team-build."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     goal = _make_goal(conn, "gr_team_flow", executor="team")
@@ -340,8 +340,8 @@ def test_dispatch_debug_flow_nests_under_debugs(tmp_path):
     """board-scoped-storage: a flow run ON a board nests under that board by the flow's KIND —
     a debug flow lands at features/<f>/debugs/<slug>, NOT goals/<slug>."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     goal = _make_goal(conn, "gr_dbg_nest", executor="team")
@@ -363,7 +363,7 @@ def test_dispatch_debug_flow_nests_under_debugs(tmp_path):
     assert topic.startswith("features/gr_dbg_nest/debugs/"), topic
     assert "/goals/" not in topic
     # the nested board dir is materialized so _resolve_storage_path lands the run there
-    assert (tmp_path / "pathly" / "features" / "gr_dbg_nest" / "debugs").is_dir()
+    assert (tmp_path / "tower" / "features" / "gr_dbg_nest" / "debugs").is_dir()
 
 
 def test_dispatch_custom_flow_nests_under_flow_name(tmp_path):
@@ -371,8 +371,8 @@ def test_dispatch_custom_flow_nests_under_flow_name(tmp_path):
     features/<f>/<flow>/<slug>. New flows are self-describing on disk — no code change to add one.
     """
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     goal = _make_goal(conn, "gr_custom", executor="team")
@@ -391,14 +391,14 @@ def test_dispatch_custom_flow_nests_under_flow_name(tmp_path):
     )
     assert result["ok"] is True
     assert captured["topic"].startswith("features/gr_custom/audit/"), captured["topic"]
-    assert (tmp_path / "pathly" / "features" / "gr_custom" / "audit").is_dir()
+    assert (tmp_path / "tower" / "features" / "gr_custom" / "audit").is_dir()
 
 
 def test_dispatch_team_board_busy():
     """team refuses when a run already holds the board lock (serial)."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor import board_lock
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     scope = "gr_team_busy"
@@ -414,9 +414,9 @@ def test_dispatch_team_board_busy():
 
 def test_dispatch_gate_serializes_on_file_overlap():
     """A feature whose files overlap an ACTIVE feature's claim is refused (project_busy)."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor import file_claims
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor import file_claims
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     goal = _make_goal(conn, "gr_overlap", executor="single")
@@ -432,10 +432,10 @@ def test_dispatch_gate_serializes_on_file_overlap():
 
 def test_dispatch_gate_allows_disjoint_files_in_parallel():
     """Two features touching DISJOINT files (e.g. backend vs frontend) run in parallel."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.supervisor import file_claims
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.supervisor import file_claims
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     goal = _make_goal(conn, "gr_frontend", executor="single")
@@ -450,7 +450,7 @@ def test_dispatch_gate_allows_disjoint_files_in_parallel():
         files=["studio/src/app.tsx"],
     )
     file_claims.try_claim(
-        "feature-backend", {"src/pathly_orchestrator/x.py"}
+        "feature-backend", {"src/sky_tower_orchestrator/x.py"}
     )  # disjoint
     result = start_goal_run(goal, project_root="", spawn_fn=lambda **k: {}, block=True)
     assert result["ok"] is True  # disjoint -> runs in parallel, not refused
@@ -459,10 +459,10 @@ def test_dispatch_gate_allows_disjoint_files_in_parallel():
 
 def test_dispatch_gate_off_allows_overlap(monkeypatch):
     """serialize_feature_builds=false drops the gate entirely (overlap allowed)."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
-    from pathly_orchestrator.supervisor import file_claims
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.supervisor import file_claims
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     set_setting(conn, "serialize_feature_builds", "false")
@@ -481,7 +481,7 @@ def test_dispatch_gate_off_allows_overlap(monkeypatch):
 
 
 def test_dispatch_goal_not_found():
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     result = start_goal_run("no-such-goal-id", block=True)
     assert result["ok"] is False
@@ -490,8 +490,8 @@ def test_dispatch_goal_not_found():
 
 def test_dispatch_non_goal_rejected():
     """Pointing the dispatcher at a task (not a goal) is rejected."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_run
 
     conn = get_db()
     scope = "gr_nongoal"
@@ -521,8 +521,8 @@ def test_http_goals_run_not_found(client):
 def test_http_goals_run_team(client, monkeypatch):
     """POST a team goal → 200; start_run is stubbed so no real pipeline spawns."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    import pathly_orchestrator.supervisor.api as _api
+    from sky_tower_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.api as _api
 
     conn = get_db()
     goal = _make_goal(conn, "gr_http_team", executor="team")
@@ -543,9 +543,9 @@ def test_http_goals_run_parked_status_posts_paused_not_failed(client, monkeypatc
     checkpoints section. It must not fold into the generic 'goal run failed' text/phase
     the way any other res["error"] does."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    import pathly_orchestrator.http_server.blueprints.comms.goals as _goals_mod
-    import pathly_orchestrator.supervisor.api as _api
+    from sky_tower_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.http_server.blueprints.comms.goals as _goals_mod
+    import sky_tower_orchestrator.supervisor.api as _api
 
     conn = get_db()
     scope = "gr_http_parked"
@@ -589,8 +589,8 @@ def test_http_goals_run_stage_overrides_validated_against_the_chosen_flow(
     not a hardcoded "team-build" — a debug-flow goal run's FIXING override was
     previously silently dropped because FIXING isn't a team-build.flow.yaml state."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    import pathly_orchestrator.supervisor.api as _api
+    from sky_tower_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.api as _api
 
     conn = get_db()
     goal = _make_goal(conn, "gr_http_stage_override", executor="team")
@@ -616,7 +616,7 @@ def test_http_goals_run_stage_overrides_validated_against_the_chosen_flow(
 
 
 def test_http_goals_run_non_goal(client):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "gr_http_nongoal"
@@ -629,7 +629,7 @@ def test_http_goals_run_non_goal(client):
 
 def test_http_tasks_ready_goal_id_filter(client):
     """GET /comms/tasks?ready=true&goal_id=… returns only that goal's ready tasks."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "gr_http_filter"
@@ -654,8 +654,8 @@ def test_http_tasks_ready_goal_id_filter(client):
 
 def test_decompose_planner_routes_to_board_run():
     """mode='planner' runs the planner on the goal's scope to seed the DAG."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_decompose
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_decompose
 
     conn = get_db()
     scope = "dec_planner"
@@ -678,8 +678,8 @@ def test_decompose_planner_routes_to_board_run():
 
 def test_decompose_plan_routes_to_planning_plan():
     """mode='plan' runs the planning/plan skill as ONE board agent → a context_refs DAG."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_decompose
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_decompose
 
     conn = get_db()
     goal = _make_goal(conn, "dec_plan")
@@ -703,8 +703,8 @@ def test_decompose_plan_routes_to_planning_plan():
 def test_decompose_consultation_routes_to_consultation_flow():
     """mode='consultation' launches the consultation FSM flow."""
     import types
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_decompose
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_decompose
 
     conn = get_db()
     goal = _make_goal(conn, "dec_consult")
@@ -739,7 +739,7 @@ def test_decompose_consultation_routes_to_consultation_flow():
 
 def test_decompose_directive_targets_only_the_dag_seeder():
     """The 'seed THIS goal' suffix fires only for planning/plan with a goal_id set."""
-    from pathly_orchestrator.supervisor.orchestrator import _decompose_directive
+    from sky_tower_orchestrator.supervisor.orchestrator import _decompose_directive
 
     d = _decompose_directive("planning/plan", "g-123")
     assert "g-123" in d and "Decompose target" in d and "do NOT post a new goal" in d
@@ -760,8 +760,8 @@ def test_start_run_fires_on_done_on_terminal_status(tmp_path, monkeypatch):
     """
     import threading
 
-    from pathly_orchestrator import fsm_http_client as fhc
-    from pathly_orchestrator.supervisor.api import start_run
+    from sky_tower_orchestrator import fsm_http_client as fhc
+    from sky_tower_orchestrator.supervisor.api import start_run
 
     # FSM reports done on the first poll → _loop returns at once with status='done'.
     monkeypatch.setattr(fhc, "next_action", lambda args: {"done": True})
@@ -792,8 +792,8 @@ def test_start_run_fires_on_done_on_terminal_status(tmp_path, monkeypatch):
 
 def test_decompose_already_decomposed():
     """Refuse to decompose a goal that already has tasks."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_decompose
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_decompose
 
     conn = get_db()
     scope = "dec_already"
@@ -805,8 +805,8 @@ def test_decompose_already_decomposed():
 
 
 def test_decompose_unknown_mode():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_decompose
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_decompose
 
     conn = get_db()
     goal = _make_goal(conn, "dec_badmode")
@@ -816,8 +816,8 @@ def test_decompose_unknown_mode():
 
 
 def test_decompose_not_a_goal():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.goal_run import start_goal_decompose
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.goal_run import start_goal_decompose
 
     conn = get_db()
     scope = "dec_nongoal"
@@ -839,7 +839,7 @@ def test_http_decompose_not_found(client):
 
 
 def test_http_decompose_already(client):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "dec_http_already"
@@ -861,7 +861,7 @@ def test_http_decompose_already(client):
 def _consultation_storage(root: str, scope: str):
     from pathlib import Path
 
-    from pathly_orchestrator.fsm_ops import _load_flow, _resolve_storage_path
+    from sky_tower_orchestrator.fsm_ops import _load_flow, _resolve_storage_path
 
     flow_cfg = _load_flow("consultation", root)
     storage = Path(str(_resolve_storage_path(flow_cfg, root, scope)))
@@ -871,9 +871,11 @@ def _consultation_storage(root: str, scope: str):
 
 def test_reset_unsticks_done_consultation_real_fsm(tmp_path):
     """A scope parked at DONE makes next_action short-circuit; reset re-seeds the PO stage."""
-    from pathly_orchestrator import eventlog
-    from pathly_orchestrator.fsm_ops import next_action
-    from pathly_orchestrator.supervisor.goal_executor import _reset_fsm_state_for_flow
+    from sky_tower_orchestrator import eventlog
+    from sky_tower_orchestrator.fsm_ops import next_action
+    from sky_tower_orchestrator.supervisor.goal_executor import (
+        _reset_fsm_state_for_flow,
+    )
 
     scope = "reset_done"
     root = str(tmp_path)
@@ -893,9 +895,11 @@ def test_reset_unsticks_done_consultation_real_fsm(tmp_path):
 
 def test_reset_unsticks_foreign_state_real_fsm(tmp_path):
     """A scope left in another flow's state (team's BUILDING) is re-seeded to this flow's start."""
-    from pathly_orchestrator import eventlog
-    from pathly_orchestrator.fsm_ops import next_action
-    from pathly_orchestrator.supervisor.goal_executor import _reset_fsm_state_for_flow
+    from sky_tower_orchestrator import eventlog
+    from sky_tower_orchestrator.fsm_ops import next_action
+    from sky_tower_orchestrator.supervisor.goal_executor import (
+        _reset_fsm_state_for_flow,
+    )
 
     scope = "reset_foreign"
     root = str(tmp_path)
@@ -911,8 +915,10 @@ def test_reset_unsticks_foreign_state_real_fsm(tmp_path):
 
 def test_reset_preserves_valid_midflow(tmp_path):
     """A valid, non-terminal state for THIS flow is left untouched so the run can resume."""
-    from pathly_orchestrator import eventlog
-    from pathly_orchestrator.supervisor.goal_executor import _reset_fsm_state_for_flow
+    from sky_tower_orchestrator import eventlog
+    from sky_tower_orchestrator.supervisor.goal_executor import (
+        _reset_fsm_state_for_flow,
+    )
 
     scope = "reset_midflow"
     root = str(tmp_path)

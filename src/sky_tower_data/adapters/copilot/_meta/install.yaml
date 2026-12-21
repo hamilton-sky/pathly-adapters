@@ -1,0 +1,9 @@
+﻿host: copilot
+destination: ~/.vscode/extensions/tower/agents/
+files:
+  - source: agents/
+skills:
+  destination: ~/.vscode/extensions/tower/skills/
+  structure: flat
+templates:
+  destination: ~/.vscode/extensions/tower/templates

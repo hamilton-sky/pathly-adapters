@@ -34,7 +34,7 @@ export function useOneShotReconcile(mdEditorPath: string | null, action: MdEdito
     let cancelled = false
     let graceTimer: number | undefined
 
-    void window.pathly.terminal.getEngines().then((live) => {
+    void window.tower.terminal.getEngines().then((live) => {
       if (cancelled) return
       if (live.some((e) => e.tabId === tabId)) return // still alive → keep the pill running
       // Engine gone. Give a normal onExit (success/error, on its own IPC tick) time to land;

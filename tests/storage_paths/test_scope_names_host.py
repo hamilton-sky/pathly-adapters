@@ -16,14 +16,14 @@ import pytest
 
 def _host(monkeypatch, windows: bool) -> None:
     monkeypatch.setattr(
-        "pathly_orchestrator.scope_names.host_is_windows",
+        "sky_tower_orchestrator.scope_names.host_is_windows",
         lambda: windows,
         raising=False,
     )
 
 
 def test_the_host_switch_follows_the_platform():
-    from pathly_orchestrator import scope_names
+    from sky_tower_orchestrator import scope_names
 
     assert scope_names.host_is_windows() is (os.name == "nt")
 
@@ -56,7 +56,7 @@ def test_the_host_switch_follows_the_platform():
     ],
 )
 def test_a_root_is_spelled_by_what_a_posix_host_opens(monkeypatch, value, spelling):
-    from pathly_orchestrator.scope_names import root_spelling
+    from sky_tower_orchestrator.scope_names import root_spelling
 
     _host(monkeypatch, False)
 
@@ -83,7 +83,7 @@ def test_a_root_is_spelled_by_what_a_posix_host_opens(monkeypatch, value, spelli
     ],
 )
 def test_a_root_is_spelled_by_what_a_windows_host_opens(monkeypatch, value, spelling):
-    from pathly_orchestrator.scope_names import root_spelling
+    from sky_tower_orchestrator.scope_names import root_spelling
 
     _host(monkeypatch, True)
 
@@ -93,7 +93,7 @@ def test_a_root_is_spelled_by_what_a_windows_host_opens(monkeypatch, value, spel
 def test_two_spellings_with_one_key_name_one_folder(tmp_path, monkeypatch):
     """The property the gate relies on: if the gate calls two strings the same root, the file
     system opens the same folder with either."""
-    from pathly_orchestrator.scope_names import root_spelling
+    from sky_tower_orchestrator.scope_names import root_spelling
 
     _host(monkeypatch, False)
     folder = tmp_path / "a b" / "proj"
@@ -153,7 +153,7 @@ def test_two_spellings_with_one_key_name_one_folder(tmp_path, monkeypatch):
     ],
 )
 def test_a_path_lies_under_a_root_on_a_posix_host(monkeypatch, path, anchored, inside):
-    from pathly_orchestrator.scope_names import lies_under
+    from sky_tower_orchestrator.scope_names import lies_under
 
     _host(monkeypatch, False)
 
@@ -177,7 +177,7 @@ def test_a_path_lies_under_a_root_on_a_posix_host(monkeypatch, path, anchored, i
 def test_a_path_lies_under_a_root_on_a_windows_host(
     monkeypatch, path, anchored, inside
 ):
-    from pathly_orchestrator.scope_names import lies_under
+    from sky_tower_orchestrator.scope_names import lies_under
 
     _host(monkeypatch, True)
 
@@ -185,7 +185,7 @@ def test_a_path_lies_under_a_root_on_a_windows_host(
 
 
 def test_no_root_means_no_path_is_inside(monkeypatch):
-    from pathly_orchestrator.scope_names import lies_under
+    from sky_tower_orchestrator.scope_names import lies_under
 
     _host(monkeypatch, False)
 

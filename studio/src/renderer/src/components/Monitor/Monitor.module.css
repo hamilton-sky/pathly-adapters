@@ -136,7 +136,7 @@
 }
 
 /* Flow shown as a subtle badge next to the feature name (replaces the old `plan/<topic>`
-   label that read like the retired pathly/plans/ folder path). */
+   label that read like the retired tower/plans/ folder path). */
 .tabFlowBadge {
   font-size: 9px;
   text-transform: uppercase;

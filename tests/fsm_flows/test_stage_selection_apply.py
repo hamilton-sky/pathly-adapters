@@ -7,7 +7,7 @@ empty selection is byte-identical (the guard that keeps every existing flow run 
 
 from __future__ import annotations
 
-from pathly_orchestrator.fsm_compose import _apply_stage_selection, _drop_sections
+from sky_tower_orchestrator.fsm_compose import _apply_stage_selection, _drop_sections
 
 SAMPLE = """# Build skill
 
@@ -61,7 +61,7 @@ def test_apply_selection_drops_excluded_sections():
 
 
 def test_apply_selection_appends_selected_ability(tmp_path):
-    from pathly_orchestrator.skills.abilities import write_ability
+    from sky_tower_orchestrator.skills.abilities import write_ability
 
     write_ability(
         "build",

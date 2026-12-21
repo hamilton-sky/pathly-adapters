@@ -6,6 +6,7 @@ import './styles/tokens.css'
 import './styles/buttons.css'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import './upgrade'
 import App from './App'
 import { registerElementResolver } from './lib/elementResolver'
 

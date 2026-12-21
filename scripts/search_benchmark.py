@@ -23,14 +23,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from pathly_orchestrator.db.connection import get_db  # noqa: E402
-from pathly_orchestrator.db.queries.comms_embeddings import (  # noqa: E402
+from sky_tower_orchestrator.db.connection import get_db  # noqa: E402
+from sky_tower_orchestrator.db.queries.comms_embeddings import (  # noqa: E402
     SEMANTIC_DISTANCE_CEILING as FLOOR,
     search_by_embedding,
     search_by_hybrid,
     search_by_keyword,
 )
-from pathly_orchestrator.runner.embeddings import embed  # noqa: E402
+from sky_tower_orchestrator.runner.embeddings import embed  # noqa: E402
 
 BOARD = sys.argv[1] if len(sys.argv) > 1 else "feature"
 SCOPE = sys.argv[2] if len(sys.argv) > 2 else "planner-hierarchy"

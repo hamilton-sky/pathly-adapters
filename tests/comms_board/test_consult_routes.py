@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.migrations_consult import add_consult_routes
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.task_waits import park_task
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.migrations_consult import add_consult_routes
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.task_waits import park_task
 
 BOARD, SCOPE = "feature", "feat-consult"
 
@@ -414,7 +414,7 @@ def test_hand_to_person_updates_an_existing_route(conn):
     qid = _question(conn, "run-1")
     cr.record_route(conn, cr.route_decision(conn, qid), qid)
     cr.set_route_status(conn, qid, "running", consult_run_id="consult-cccccccccccc")
-    assert cr.hand_to_person(conn, qid, "withheld", by="pathly")
+    assert cr.hand_to_person(conn, qid, "withheld", by="tower")
     rows = cr.routes_for_questions(conn, [qid])
     assert len(rows) == 1
     assert rows[0]["status"] == "to_person" and rows[0]["reason"] == "withheld"
@@ -422,7 +422,7 @@ def test_hand_to_person_updates_an_existing_route(conn):
 
 
 def test_hand_to_person_of_a_missing_question_does_nothing(conn):
-    assert cr.hand_to_person(conn, "no-such-id", "why", by="pathly") is False
+    assert cr.hand_to_person(conn, "no-such-id", "why", by="tower") is False
     assert cr.routes_for_questions(conn, ["no-such-id"]) == []
 
 
@@ -502,12 +502,11 @@ def test_unknown_role_reason_is_one_short_line(conn):
 
 def test_hand_to_person_status_reply_is_one_line(conn):
     qid = _question(conn, "run-1", to="wizard\nforged")
-    assert cr.hand_to_person(conn, qid, "line one\nline two", by="pathly\nx")
+    assert cr.hand_to_person(conn, qid, "line one\nline two", by="tower\nx")
     reply = _status_replies(conn, qid)[0]
     assert "\n" not in reply["text"]
     assert (
-        reply["text"]
-        == "pathly x handed this question to the person: line one line two"
+        reply["text"] == "tower x handed this question to the person: line one line two"
     )
     route = cr.routes_for_questions(conn, [qid])[0]
     assert "\n" not in route["role"]
@@ -519,7 +518,7 @@ def test_hand_to_person_skips_a_deleted_question(conn):
     conn.execute("UPDATE comms_messages SET deleted_at=1 WHERE id=?", (qid,))
     conn.commit()
 
-    assert cr.hand_to_person(conn, qid, "why", by="pathly") is False
+    assert cr.hand_to_person(conn, qid, "why", by="tower") is False
     assert cr.end_stale_routes(conn) == [qid]
 
     row = conn.execute(
@@ -536,7 +535,7 @@ def test_hand_to_person_keeps_an_ended_route_status(conn, end):
     qid = _question(conn, "run-1")
     cr.record_route(conn, cr.route_decision(conn, qid), qid)
     cr.set_route_status(conn, qid, end, reason="the consult's reason")
-    assert cr.hand_to_person(conn, qid, "handed on", by="pathly")
+    assert cr.hand_to_person(conn, qid, "handed on", by="tower")
     route = cr.routes_for_questions(conn, [qid])[0]
     assert route["status"] == end
     assert route["reason"] == "the consult's reason"

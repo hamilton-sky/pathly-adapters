@@ -59,7 +59,7 @@ const toast = (msg: string, variant: 'info' | 'success' | 'error', category: 'ph
 async function pollForFile(path: string): Promise<string | null> {
   for (let i = 0; i < 5; i++) {
     if (i > 0) await new Promise<void>((r) => setTimeout(r, 600))
-    const content = await window.pathly.fs.read(path)
+    const content = await window.tower.fs.read(path)
     if (content != null && content !== '') return content
   }
   return null
@@ -118,7 +118,7 @@ export function useEditorAgentActions(
     // attachProgress drives only the milestone toasts now; the pill's timer is derived from
     // tab.startedAt in the header, so we discard the per-tick progress payload.
     const stopProgress = attachProgress(tabId, () => {}, (line) => toast(`Split: ${line}`, 'info', 'phase_summary'))
-    const unsubscribe = window.pathly.terminal.onExit((exitedTabId: string, exitCode?: number, tail?: string) => {
+    const unsubscribe = window.tower.terminal.onExit((exitedTabId: string, exitCode?: number, tail?: string) => {
       if (exitedTabId !== tabId) return
       unsubscribe()
       stopProgress()
@@ -132,12 +132,12 @@ export function useEditorAgentActions(
           // unchanged. Registering it would light the Diff pill onto an empty diff that opens and
           // instantly closes (nothing to review — the "flicker and vanish"); instead delete the
           // stale draft, leave the pill dark, and report the no-op honestly.
-          const original = await window.pathly.fs.read(forFile)
+          const original = await window.tower.fs.read(forFile)
           const noChanges = original != null && original === content
           useTerminalStore.getState().updateTabStatus(tabId, 'done')
           useTerminalStore.getState().closeTab(tabId)
           if (noChanges) {
-            void window.pathly.fs.delete(draftPath)
+            void window.tower.fs.delete(draftPath)
             setMdEditorSplitDraftPath(null, forFile)
             setMdEditorAction(forFile, 'split', { status: 'success', tabId, stopping: false })
             toast(`AI Split made no changes · ${fileName}`, 'info', 'agent_done')
@@ -163,7 +163,7 @@ export function useEditorAgentActions(
     })
     try {
       const feature = featureFromPath(forFile)
-      await window.pathly.terminal.spawn(tabId, getSpawnCwd(forFile), undefined, buildCliArgv(splitCli, prompt, effectiveModel('split', splitCli)), undefined, {
+      await window.tower.terminal.spawn(tabId, getSpawnCwd(forFile), undefined, buildCliArgv(splitCli, prompt, effectiveModel('split', splitCli)), undefined, {
         telemetry: { scopeTier: feature ? 'feature' : 'project', label: 'ai-split', role: 'splitter', ...(feature ? { feature } : {}) },
       })
       onSplitOnceUsed()
@@ -193,7 +193,7 @@ export function useEditorAgentActions(
     if (!forFile) return
     const tabId = useUiStore.getState().mdEditorActions[forFile]?.split?.tabId
     if (!tabId) return
-    void window.pathly.terminal.kill(tabId)
+    void window.tower.terminal.kill(tabId)
     useTerminalStore.getState().updateTabStatus(tabId, 'done')
     useTerminalStore.getState().closeTab(tabId)
     setMdEditorAction(forFile, 'split', null)

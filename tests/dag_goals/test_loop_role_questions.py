@@ -28,13 +28,13 @@ ANSWER_HEADING = "## Answers to your questions"
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 def _conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
@@ -45,7 +45,7 @@ def _row(tid: str) -> dict:
 
 
 def _task(scope: str, text: str, goal_id=None) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = _conn()
     tid = post_message(
@@ -67,7 +67,7 @@ def _task(scope: str, text: str, goal_id=None) -> str:
 
 def _ask(scope: str, run_id: str, text: str, to: str = "architect") -> str:
     """The task's agent posts a question, stamped with its spawn's run id."""
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         _conn(),
@@ -83,7 +83,7 @@ def _ask(scope: str, run_id: str, text: str, to: str = "architect") -> str:
 
 def _route(qid: str, task_id: str, run_id: str, status: str) -> None:
     """Fake the router's route row for the question (ticket 04 records it on the post)."""
-    from pathly_orchestrator.db.queries import consult_routes as cr
+    from sky_tower_orchestrator.db.queries import consult_routes as cr
 
     decision = cr.Decision(
         kind="route",
@@ -98,8 +98,8 @@ def _route(qid: str, task_id: str, run_id: str, status: str) -> None:
 
 def _consult_answers(scope: str, qid: str, text: str) -> None:
     """What a consult's delivery does: the route ends ``answered``, then the answer row."""
-    from pathly_orchestrator.db.queries import consult_routes as cr
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries import consult_routes as cr
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     cr.set_route_status(_conn(), qid, "answered")
     post_message(
@@ -122,7 +122,7 @@ class _Waits:
     when the wait began, and how long it took; ``started`` is set on the first call."""
 
     def __init__(self, monkeypatch, watched: dict):
-        from pathly_orchestrator.supervisor import consult_wait
+        from sky_tower_orchestrator.supervisor import consult_wait
 
         self.calls: list = []
         self.started = threading.Event()
@@ -150,23 +150,23 @@ class _Waits:
 def _run_goal_loop(tmp_path, monkeypatch, topic: str, on_spawn):
     """Run a real goal-loop over one task with a fake spawn; ``on_spawn(task_id, run_id)`` is the
     agent. Returns (state, results, spawns as (run_id, prompt), task id)."""
-    from pathly_orchestrator import fsm_http_client as fhc
-    from pathly_orchestrator import supervisor
-    from pathly_orchestrator.db.queries.app_settings import set_setting
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.fsm_ops import next_action
-    from pathly_orchestrator.fsm_ops_complete import complete_stage
+    from sky_tower_orchestrator import fsm_http_client as fhc
+    from sky_tower_orchestrator import supervisor
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.fsm_ops import next_action
+    from sky_tower_orchestrator.fsm_ops_complete import complete_stage
 
     root = tmp_path / "proj"
     (root / "src").mkdir(parents=True)
     (root / "src" / "app.py").write_text("X = 1\n", encoding="utf-8")
-    (root / ".gitignore").write_text("pathly/**/BOARD.json\nEVENTS.jsonl\n*.tmp\n")
+    (root / ".gitignore").write_text("tower/**/BOARD.json\nEVENTS.jsonl\n*.tmp\n")
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "test")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "initial")
-    (root / "pathly" / "features" / topic).mkdir(parents=True)
+    (root / "tower" / "features" / topic).mkdir(parents=True)
 
     set_setting(_conn(), "code_context.backend", "off")
     monkeypatch.setattr(fhc, "next_action", next_action)
@@ -219,7 +219,7 @@ def _run_goal_loop(tmp_path, monkeypatch, topic: str, on_spawn):
 
 
 def _fast_polls(monkeypatch, timeout: float) -> None:
-    from pathly_orchestrator.supervisor import consult_wait
+    from sky_tower_orchestrator.supervisor import consult_wait
 
     monkeypatch.setattr(consult_wait, "POLL_INTERVAL", 0.05)
     monkeypatch.setattr(consult_wait, "WAIT_TIMEOUT", timeout)
@@ -335,7 +335,7 @@ def test_a_route_still_running_past_the_wait_timeout_ends_the_run_waiting(
 def test_a_question_handed_to_the_person_ends_the_run_waiting_with_no_wait(
     tmp_path, monkeypatch
 ):
-    from pathly_orchestrator.db.queries import consult_routes as cr
+    from sky_tower_orchestrator.db.queries import consult_routes as cr
 
     topic = "feat-role-q-person"
     # A long timeout: a wait on a question the person holds would show in the seconds.
@@ -383,8 +383,8 @@ def test_an_attempt_with_no_question_is_unchanged(tmp_path, monkeypatch):
 
 
 def test_asked_questions_by_run_lists_open_and_role_questions_once_oldest_first():
-    from pathly_orchestrator.db.queries import consult_routes as cr
-    from pathly_orchestrator.db.queries.task_waits import (
+    from sky_tower_orchestrator.db.queries import consult_routes as cr
+    from sky_tower_orchestrator.db.queries.task_waits import (
         asked_questions_by_run,
         open_questions_by_run,
     )
@@ -419,7 +419,7 @@ def test_asked_questions_by_run_lists_open_and_role_questions_once_oldest_first(
 def test_a_role_question_the_asking_run_answered_itself_is_not_a_wait(
     tmp_path, monkeypatch
 ):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     topic = "feat-role-q-self"
     _fast_polls(monkeypatch, 5.0)
@@ -447,9 +447,9 @@ def test_a_role_question_the_asking_run_answered_itself_is_not_a_wait(
 
 
 def test_a_task_past_the_wait_ceiling_is_held_for_the_person(tmp_path, monkeypatch):
-    from pathly_orchestrator.db.queries.app_settings import set_setting
-    from pathly_orchestrator.db.queries.comms import answer_question
-    from pathly_orchestrator.db.queries.task_waits import WAIT_MARGIN
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.comms import answer_question
+    from sky_tower_orchestrator.db.queries.task_waits import WAIT_MARGIN
 
     topic = "feat-role-q-ceiling"
     _fast_polls(monkeypatch, 5.0)
@@ -474,8 +474,8 @@ def test_a_task_past_the_wait_ceiling_is_held_for_the_person(tmp_path, monkeypat
 
 
 def test_an_answered_route_with_no_answer_row_is_waited_on_only_briefly(monkeypatch):
-    from pathly_orchestrator.db.queries import consult_routes as cr
-    from pathly_orchestrator.supervisor import consult_wait
+    from sky_tower_orchestrator.db.queries import consult_routes as cr
+    from sky_tower_orchestrator.supervisor import consult_wait
 
     scope = "feat-role-q-gap"
     monkeypatch.setattr(consult_wait, "POLL_INTERVAL", 0.05)
@@ -500,9 +500,9 @@ def test_an_answered_route_with_no_answer_row_is_waited_on_only_briefly(monkeypa
 def test_an_answer_whose_release_has_not_committed_yet_is_waited_for(monkeypatch):
     """``post_message`` commits the answer row before ``release_on_answer`` frees the task; a
     wait that polls in between must not give up on a task about to be freed."""
-    from pathly_orchestrator.db.queries import consult_routes as cr
-    from pathly_orchestrator.db.queries.task_waits import release_waiting_tasks
-    from pathly_orchestrator.supervisor import consult_wait
+    from sky_tower_orchestrator.db.queries import consult_routes as cr
+    from sky_tower_orchestrator.db.queries.task_waits import release_waiting_tasks
+    from sky_tower_orchestrator.supervisor import consult_wait
 
     scope = "feat-role-q-release-gap"
     monkeypatch.setattr(consult_wait, "POLL_INTERVAL", 0.05)

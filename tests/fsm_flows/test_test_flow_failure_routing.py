@@ -11,12 +11,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pathly_data
+import sky_tower_data
 import yaml
 
-from pathly_orchestrator.fsm.engine_transitions import evaluate_transition_rules
+from sky_tower_orchestrator.fsm.engine_transitions import evaluate_transition_rules
 
-_FLOWS_DIR = Path(pathly_data.__file__).parent / "core" / "flows"
+_FLOWS_DIR = Path(sky_tower_data.__file__).parent / "core" / "flows"
 
 
 def _load(name: str) -> dict:
@@ -70,7 +70,7 @@ def test_test_flow_review_failures_escalates_through_the_tiers():
     """Round 1-2 stays with the base agent (builder); round 3 hands off to planner
     (the upstream specialist); round 4+ escalates to human — exercised against
     test.flow.yaml's own escalation_routing via the real resolver."""
-    from pathly_orchestrator.fsm.engine_transitions import _resolve_feedback_target
+    from sky_tower_orchestrator.fsm.engine_transitions import _resolve_feedback_target
 
     esc = _load("test.flow.yaml")["escalation_routing"]
     assert (

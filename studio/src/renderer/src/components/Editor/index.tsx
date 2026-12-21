@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import { useUiStore, selectMdEditorSplitDraftPath } from '../../store/uiStore'
 import { useTerminalStore } from '../../store/terminalStore'
 import { useMarkdownEditorStore } from '../../store/markdownEditorStore'
-import { readFile, writeFile } from '../../services/pathlyApi'
+import { readFile, writeFile } from '../../services/towerApi'
 import { buildCliArgv } from '../MarkdownEditor/EditorHeader/editorCli'
 import type { EditorCli } from '../MarkdownEditor/EditorHeader/editorCli'
 import type { FrontmatterValues } from '../../types'
@@ -177,12 +177,12 @@ export function Editor({ path: pathOverride, embedded }: { path?: string | null;
     setSaveError(null)
     // Restore any drafts left on disk so a pending review survives reloads.
     const commentDraft = effectivePath + '.comments.draft'
-    void window.pathly.fs.read(commentDraft).then((d) => {
+    void window.tower.fs.read(commentDraft).then((d) => {
       if (d != null && d !== '') setCommentDraftPath(commentDraft)
     })
     if (embedded) {
       const splitDraft = effectivePath + '.split.draft'
-      void window.pathly.fs.read(splitDraft).then((d) => {
+      void window.tower.fs.read(splitDraft).then((d) => {
         if (d != null && d !== '') setMdEditorSplitDraftPath(splitDraft, effectivePath)
       })
     }
@@ -316,20 +316,20 @@ export function Editor({ path: pathOverride, embedded }: { path?: string | null;
     openTab(tabId)
     // Surface the revision draft once the engine exits, so the comments panel's Diff lights up.
     const draftFile = norm + '.comments.draft'
-    const unsub = window.pathly.terminal.onExit((exitedTabId) => {
+    const unsub = window.tower.terminal.onExit((exitedTabId) => {
       if (exitedTabId !== tabId) return
       unsub()
       let attempt = 0
       const check = (): void => {
         attempt++
-        void window.pathly.fs.read(draftFile).then((content) => {
+        void window.tower.fs.read(draftFile).then((content) => {
           if (content !== null && content.trim().length > 0) setCommentDraftPath(draftFile)
           else if (attempt < 5) setTimeout(check, 600)
         })
       }
       check()
     })
-    await window.pathly.terminal.spawn(tabId, getSpawnCwd(effectivePath), undefined, buildCliArgv(cli, prompt), undefined, {
+    await window.tower.terminal.spawn(tabId, getSpawnCwd(effectivePath), undefined, buildCliArgv(cli, prompt), undefined, {
       telemetry: { scopeTier: 'project', label: 'ai-editor', role: 'editor' },
     })
   }
@@ -349,8 +349,8 @@ export function Editor({ path: pathOverride, embedded }: { path?: string | null;
 
   async function handleDiffApply(newContent: string): Promise<void> {
     if (!effectivePath) return
-    await window.pathly.fs.write(effectivePath, newContent)
-    await window.pathly.fs.delete(draftFileFor(diffSource))
+    await window.tower.fs.write(effectivePath, newContent)
+    await window.tower.fs.delete(draftFileFor(diffSource))
     clearDraftSlot(diffSource)
     setDiffOpen(false)
     const parsed = parseFrontmatter(newContent)
@@ -361,7 +361,7 @@ export function Editor({ path: pathOverride, embedded }: { path?: string | null;
 
   async function handleDiffDiscard(): Promise<void> {
     if (!effectivePath) return
-    await window.pathly.fs.delete(draftFileFor(diffSource))
+    await window.tower.fs.delete(draftFileFor(diffSource))
     clearDraftSlot(diffSource)
     setDiffOpen(false)
   }

@@ -31,7 +31,7 @@ def _turn(client, message: str, enabled: list[str]) -> dict:
 
 
 def test_zero_actions_is_the_read_only_copilot(client):  # noqa: F811
-    from pathly_orchestrator.hq_prompt import HQ_READONLY_REDIRECT, HQ_SYSTEM_PROMPT
+    from sky_tower_orchestrator.hq_prompt import HQ_READONLY_REDIRECT, HQ_SYSTEM_PROMPT
 
     turn = _turn(client, "what needs my attention?", [])
     assert turn["system_prompt"] == HQ_SYSTEM_PROMPT and turn["tools"] == []
@@ -40,7 +40,7 @@ def test_zero_actions_is_the_read_only_copilot(client):  # noqa: F811
 
 
 def test_operator_turn_offers_only_enabled_and_available(client):  # noqa: F811
-    from pathly_orchestrator.hq_operator import OPERATOR_SYSTEM_PROMPT
+    from sky_tower_orchestrator.hq_operator import OPERATOR_SYSTEM_PROMPT
 
     # run_goal is in the catalog but not available by default: ticking it does nothing.
     turn = _turn(client, "pause the builder", ["pause_run", "run_goal", "post_note"])

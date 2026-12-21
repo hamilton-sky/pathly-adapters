@@ -62,7 +62,7 @@
   color: var(--accent);
   border-color: var(--accent);
 }
-.scopeChip[data-scope='pathly'] {
+.scopeChip[data-scope='tower'] {
   color: var(--accent);
   border-color: var(--accent);
   background: var(--accent-bg);
@@ -144,7 +144,7 @@
   color: var(--accent);
 }
 
-/* Pinned pathly/ section (rendered above the project root) */
+/* Pinned tower/ section (rendered above the project root) */
 .pinnedLabel {
   padding: 4px 10px 2px;
   font: 600 10px 'Geist', system-ui, sans-serif;

@@ -5,7 +5,7 @@ One reader of ``adapters/<host>/_meta/*_skill.yaml`` shared by the installer
 skill, what is its file, is it a default" is answered in exactly one place.
 
 Skills are addressed by their ``skill:`` key (``build``, ``fsm-call``, ``team/build``) —
-what ``--export`` takes — which is *not* the directory name (``pathly-team-build``).
+what ``--export`` takes — which is *not* the directory name (``tower-team-build``).
 ``resolve_skill_args`` accepts either spelling.
 """
 
@@ -22,10 +22,10 @@ from .resources import adapter_meta_path
 # Tier-1 — the only skills installed by default (`--apply`). These are the interactive board
 # on-ramps (create-feature, post), the dispatcher/help that make them discoverable, and the
 # two operational utilities people actually reach for (status, fsm-call). Every other skill is
-# export-on-demand: `pathly-setup <host> --export <skill>` (or `--all-skills` for the lot).
+# export-on-demand: `tower-setup <host> --export <skill>` (or `--all-skills` for the lot).
 # Keyed by the core skill name (the `skill:` field of each *_skill.yaml meta).
 DEFAULT_EXPOSED_SKILLS = frozenset(
-    {"pathly", "help", "create-feature", "post", "status", "fsm-call"}
+    {"tower", "help", "create-feature", "post", "status", "fsm-call"}
 )
 
 
@@ -33,7 +33,7 @@ DEFAULT_EXPOSED_SKILLS = frozenset(
 class SkillInfo:
     key: str  # the `skill:` field — what --export / --remove take
     name: str  # meta file stem minus "_skill" (the default directory name stem)
-    filename: str  # path under the skills dest, e.g. "pathly-build/SKILL.md"
+    filename: str  # path under the skills dest, e.g. "tower-build/SKILL.md"
     meta_file: Path
     meta: dict
     requires: tuple[
@@ -127,7 +127,7 @@ def resolve_skill_args(
     """Map user-typed names to catalogue keys. Returns ``(keys, unknown)``.
 
     Accepts the ``skill:`` key (``team/build``), the on-disk directory name
-    (``pathly-team-build``) or the meta stem (``team-build``). Keys win a clash.
+    (``tower-team-build``) or the meta stem (``team-build``). Keys win a clash.
     """
     by_alias: dict[str, str] = {}
     for key, info in catalog.items():

@@ -233,7 +233,7 @@ def test_readings_of_the_body_that_disagree_are_refused(app, project, ask):
     with two readings, as it would be called if one did: it cites nothing unless they agree on
     the message and on what it answers.
     """
-    from pathly_orchestrator.http_server.chief_cite import cite_refusal
+    from sky_tower_orchestrator.http_server.chief_cite import cite_refusal
 
     chief = Session("operator", project)
     row = db().execute("SELECT * FROM chief_sessions WHERE run_id = ?", (chief.run_id,))
@@ -260,8 +260,8 @@ def test_readings_of_the_body_that_disagree_are_refused(app, project, ask):
 
 
 def test_every_answer_route_names_what_its_answer_is_for():
-    from pathly_orchestrator.http_server.chief_cite import TARGET_KEYS
-    from pathly_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
+    from sky_tower_orchestrator.http_server.chief_cite import TARGET_KEYS
+    from sky_tower_orchestrator.http_server.chief_routes import ROUTE_ACTIONS
 
     answers = {
         rule for (rule, _), action in ROUTE_ACTIONS.items() if action == "answer"
@@ -358,7 +358,7 @@ def test_a_chief_can_still_cite_an_unrelated_later_message(client, project, ask)
 def test_answer_text_is_the_cited_text_for_a_chief_and_the_body_for_anyone_else(app):
     from flask import g
 
-    from pathly_orchestrator.http_server.chief_cite import answer_text
+    from sky_tower_orchestrator.http_server.chief_cite import answer_text
 
     with app.test_request_context("/runner/agent-answer", method="POST"):
         assert answer_text({"answer": "from the body"}) == "from the body"
@@ -371,7 +371,7 @@ def test_answer_text_is_the_cited_text_for_a_chief_and_the_body_for_anyone_else(
 def test_the_human_gate_opens_for_the_one_message_the_gate_cited(app, project):
     from flask import g, request
 
-    from pathly_orchestrator.http_server.blueprints.comms._helpers import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._helpers import (
         refuse_agent_on_human_gate,
     )
 

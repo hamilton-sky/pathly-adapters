@@ -26,9 +26,9 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.fsm.gates import floor
-from pathly_orchestrator.proof import tree
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.fsm.gates import floor
+from sky_tower_orchestrator.proof import tree
 
 TESTS = "tests/test_calc.py"
 CLEAN = "def test_calc():\n    assert 1 + 1 == 2\n"
@@ -38,8 +38,8 @@ FEEDBACK = "FLOOR_FAILURES.md"
 _REAL_RUN = subprocess.run
 
 _VANISHED = (
-    b'error: open("pathly/features/demo/EVENTS.tmp"): No such file or directory\n'
-    b"fatal: unable to stat 'pathly/features/demo/EVENTS.tmp': No such file or directory\n"
+    b'error: open("tower/features/demo/EVENTS.tmp"): No such file or directory\n'
+    b"fatal: unable to stat 'tower/features/demo/EVENTS.tmp': No such file or directory\n"
 )
 
 

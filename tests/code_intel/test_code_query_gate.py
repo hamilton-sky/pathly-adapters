@@ -1,13 +1,13 @@
 """Unit tests for the /code/query role gate (_gate).
 
-The gate must let Pathly's HEADLESS agents through. The FSM/loop emit host-neutral
+The gate must let Sky Tower's HEADLESS agents through. The FSM/loop emit host-neutral
 roles ('worker'/'explorer'), and a loop task agent may not name a role at all — so an
 unrecognized/empty role must degrade to a usable, board-LOGGED tier, NOT a silent
 'disabled' no-op. Silent-off was the reason code-query never fired in loop runs even
 when the agent called it. Explicitly-excluded roles stay denied.
 """
 
-from pathly_orchestrator.http_server.blueprints.code.query import _gate
+from sky_tower_orchestrator.http_server.blueprints.code.query import _gate
 
 
 def test_worker_role_gets_full_tier():

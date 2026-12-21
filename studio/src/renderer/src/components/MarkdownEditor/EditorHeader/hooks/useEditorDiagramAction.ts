@@ -38,7 +38,7 @@ export function useEditorDiagramAction(
     if (!forFile) return
     const tabId = useUiStore.getState().mdEditorActions[forFile]?.diagram?.tabId
     if (!tabId) return
-    void window.pathly.terminal.kill(tabId)
+    void window.tower.terminal.kill(tabId)
     useTerminalStore.getState().updateTabStatus(tabId, 'done')
     useTerminalStore.getState().closeTab(tabId)
     setMdEditorAction(forFile, 'diagram', null)

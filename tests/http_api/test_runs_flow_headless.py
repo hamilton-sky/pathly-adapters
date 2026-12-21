@@ -25,7 +25,7 @@ NO_TOKEN = type("NoToken", (), {"headers": {}})()
 def _packaged_flows() -> list[str]:
     """The ``flow:`` key of every packaged ``*.flow.yaml``."""
     names = []
-    for path in sorted((SRC / "pathly_data" / "core" / "flows").glob("*.flow.yaml")):
+    for path in sorted((SRC / "sky_tower_data" / "core" / "flows").glob("*.flow.yaml")):
         found = re.search(r"^flow:\s*(\S+)", path.read_text("utf-8"), re.MULTILINE)
         assert found, path
         names.append(found.group(1))
@@ -92,8 +92,8 @@ def test_a_chief_cannot_send_interactive(client, project, flow_runs, value):
 
 
 def test_every_packaged_flow_but_goal_loop_lists_as_flow(client, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     flows = _packaged_flows()
     assert "goal-loop" in flows and "explore" in flows

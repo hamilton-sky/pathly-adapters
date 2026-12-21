@@ -4,8 +4,8 @@ The autouse conftest fixture points get_db() at a per-test temp DB with migratio
 applied, so each test starts from an empty prompt_library table.
 """
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.prompt_library import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.prompt_library import (
     create_prompt,
     delete_prompt,
     get_prompt,

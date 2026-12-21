@@ -36,9 +36,9 @@ def graph(monkeypatch, project, other_project):
     """Two indexed projects and a ``codebase-memory-mcp`` that answers one row, named after the
     graph project it was asked about. Returns the list of graph projects it was asked about.
     """
-    from pathly_orchestrator.http_server.blueprints.code import query
-    from pathly_orchestrator.runner import code_context_cli
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.http_server.blueprints.code import query
+    from sky_tower_orchestrator.runner import code_context_cli
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     for root, own in ((project, "only_a.py"), (other_project, "only_b.py")):
         (root / "src").mkdir()
@@ -70,7 +70,7 @@ def graph(monkeypatch, project, other_project):
         return json.dumps({"rows": [[f"sym_of_{name}", 7, 9]]})
 
     monkeypatch.setattr(
-        "pathly_orchestrator.runner.code_context._resolve_backend", lambda: "cli"
+        "sky_tower_orchestrator.runner.code_context._resolve_backend", lambda: "cli"
     )
     monkeypatch.setattr(shutil, "which", which)
     monkeypatch.setattr(CliProvider, "_run", run)
@@ -127,8 +127,8 @@ def test_each_cache_keeps_the_projects_apart_on_its_own(
     two calls leaves the other holding project B's block: each must keep the projects apart
     without the other's help.
     """
-    from pathly_orchestrator.http_server.blueprints.code import query
-    from pathly_orchestrator.runner import code_context_cli
+    from sky_tower_orchestrator.http_server.blueprints.code import query
+    from sky_tower_orchestrator.runner import code_context_cli
 
     _query(client, other_project, "src/a.py")
     (

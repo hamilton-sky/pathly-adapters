@@ -17,7 +17,7 @@ import pytest
 @pytest.fixture()
 def client(tmp_path):
     """Flask test client. DB is isolated per-test by conftest._isolate_db."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -28,10 +28,10 @@ def client(tmp_path):
 
 
 def test_project_agent_done_writes_tagged_invocation_and_span(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import read_agent_invocations
-    from pathly_orchestrator.db.queries.otel_spans import read_otel_spans
-    from pathly_orchestrator.runner.telemetry import project_agent_done
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import read_agent_invocations
+    from sky_tower_orchestrator.db.queries.otel_spans import read_otel_spans
+    from sky_tower_orchestrator.runner.telemetry import project_agent_done
 
     pr, feat = str(tmp_path), "telem-feat"
     project_agent_done(
@@ -63,9 +63,9 @@ def test_project_agent_done_estimates_codex_cost_from_tokens(tmp_path):
     """A codex one-shot reports tokens but no dollar cost (and carries no explicit model, just the
     adapter slug). The projector must estimate the cost from tokens rather than record $0.
     """
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import read_agent_invocations
-    from pathly_orchestrator.runner.telemetry import project_agent_done
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import read_agent_invocations
+    from sky_tower_orchestrator.runner.telemetry import project_agent_done
 
     pr, feat = str(tmp_path), "codex-oneshot"
     project_agent_done(
@@ -91,9 +91,9 @@ def test_project_agent_done_estimates_codex_cost_from_tokens(tmp_path):
 def test_project_agent_done_marks_agy_unavailable_not_zero(tmp_path):
     """agy emits no usage telemetry at all — a token-less row is 'unavailable', not a $0 that
     reads as a free run."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import read_agent_invocations
-    from pathly_orchestrator.runner.telemetry import project_agent_done
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import read_agent_invocations
+    from sky_tower_orchestrator.runner.telemetry import project_agent_done
 
     pr, feat = str(tmp_path), "agy-oneshot"
     project_agent_done(
@@ -117,7 +117,7 @@ def test_project_agent_done_marks_agy_unavailable_not_zero(tmp_path):
 
 
 def test_scope_tier_for_maps_board_to_tier():
-    from pathly_orchestrator.runner.telemetry import scope_tier_for
+    from sky_tower_orchestrator.runner.telemetry import scope_tier_for
 
     assert scope_tier_for("feature") == "feature"
     assert scope_tier_for("project") == "project"
@@ -130,9 +130,9 @@ def test_scope_tier_for_maps_board_to_tier():
 
 
 def test_goal_root_and_task_span_share_trace(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.otel_spans import read_otel_spans
-    from pathly_orchestrator.runner.telemetry import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.otel_spans import read_otel_spans
+    from sky_tower_orchestrator.runner.telemetry import (
         new_trace_id,
         project_agent_done,
         write_goal_root_span,
@@ -172,8 +172,8 @@ def test_goal_root_and_task_span_share_trace(tmp_path):
 
 def test_db_rollup_aggregates_without_double_count(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import write_agent_invocation
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import write_agent_invocation
 
     conn = get_db()
     pr_a = str(tmp_path / "proj-a").replace("\\", "/")
@@ -231,9 +231,9 @@ def test_db_rollup_aggregates_without_double_count(client):
 
 def test_post_db_invocation_writes_one_invocation_and_span(client):
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import read_agent_invocations
-    from pathly_orchestrator.db.queries.otel_spans import read_otel_spans
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import read_agent_invocations
+    from sky_tower_orchestrator.db.queries.otel_spans import read_otel_spans
 
     pr = str(tmp_path / "proj-inv").replace("\\", "/")
 
@@ -274,8 +274,8 @@ def test_post_db_invocation_parses_stdout_tail_server_side(client):
     client parser bailed on a truncated envelope (recorded $0) is recovered server-side.
     """
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import read_agent_invocations
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import read_agent_invocations
 
     pr = str(tmp_path / "proj-oneshot").replace("\\", "/")
     # A truncated claude envelope: the opening brace + "type":"result" are gone; only the tail with
@@ -367,9 +367,9 @@ def test_db_invocation_run_record_write_is_best_effort(client, monkeypatch):
     c, tmp_path = client
     from unittest.mock import MagicMock
 
-    import pathly_orchestrator.db.queries.run_history as run_history_mod
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.invocations import read_agent_invocations
+    import sky_tower_orchestrator.db.queries.run_history as run_history_mod
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.invocations import read_agent_invocations
 
     monkeypatch.setattr(
         run_history_mod,

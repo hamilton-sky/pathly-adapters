@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { GripVertical, MoreHorizontal, ChevronLeft } from 'lucide-react'
 import { Tooltip } from '../../../ui'
-import { PATHLY_DRAG_MIME } from '../../../../types'
-import type { PathlyCanvasDragItem, PathlySection } from '../../../../types'
+import { SKY_TOWER_DRAG_MIME } from '../../../../types'
+import type { SkyTowerCanvasDragItem, SkyTowerSection } from '../../../../types'
 import type { CatalogItemData, CatalogGroup } from '../useCatalogData'
 import { GroupIcon, leafName, FIXED_CATEGORIES } from '../utils'
 import { PromptViewModal } from '../PromptViewModal/PromptViewModal'
 import styles from './ItemRow.module.css'
 
-const SECTION_MAP: Record<string, PathlySection> = {
+const SECTION_MAP: Record<string, SkyTowerSection> = {
   skill: 'skills', agent: 'agents', template: 'templates', fragment: 'skills',
 }
 
@@ -66,13 +66,13 @@ export function ItemRow({
   }, [renaming])
 
   function handleDragStart(e: React.DragEvent) {
-    const payload: PathlyCanvasDragItem = {
+    const payload: SkyTowerCanvasDragItem = {
       dragType: 'canvas',
       name: item.name,
       section: SECTION_MAP[type] ?? 'skills',
       path: item.path ? [item.path] : [],
     }
-    e.dataTransfer.setData(PATHLY_DRAG_MIME, JSON.stringify(payload))
+    e.dataTransfer.setData(SKY_TOWER_DRAG_MIME, JSON.stringify(payload))
     e.dataTransfer.effectAllowed = 'copy'
   }
 

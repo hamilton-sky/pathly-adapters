@@ -69,7 +69,7 @@ export const useAutomationStore = create<AutomationState>()(
       reset: () => set({ steps: [], currentStepIndex: 0, status: 'idle' }),
     }),
     {
-      name: 'pathly-automation-mode',
+      name: 'tower-automation-mode',
       partialize: (state): PersistedSlice => ({ mode: state.mode }),
     }
   )

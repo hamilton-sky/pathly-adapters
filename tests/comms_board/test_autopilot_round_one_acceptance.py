@@ -9,7 +9,7 @@ its calls with its own run token and reports its exit through ``/runner/terminal
 chief's claude is never started, so what the person types reaches the server through the chief
 hook's own route. The story, in the ticket's order:
 
-1. an Operator chief opens in ``dontAsk`` mode, unable to read ``~/.pathly`` or outside its project;
+1. an Operator chief opens in ``dontAsk`` mode, unable to read ``~/.sky-tower`` or outside its project;
 2. through its token it posts a goal and a task and starts the goal (``single``); the agent claims
    with drain-dag's literal body, asks its human, prints its token and exits unfinished;
 3. the claim named the run, the run failed ``waiting_for_answer``, the task is ``blocked`` and no
@@ -85,7 +85,7 @@ def _answer_with_cite(client, chief, question_id: str) -> None:
 # -- 1. an Operator chief that cannot be talked past its settings ----------------------------------
 
 
-def test_an_operator_chief_opens_in_dont_ask_mode_and_cannot_read_the_pathly_home(
+def test_an_operator_chief_opens_in_dont_ask_mode_and_cannot_read_the_tower_home(
     client, agent_host, project
 ):
     chief = open_chief(client, agent_host, project, "operator")
@@ -96,9 +96,9 @@ def test_an_operator_chief_opens_in_dont_ask_mode_and_cannot_read_the_pathly_hom
     with open(settings_path, encoding="utf-8") as fh:
         permissions = json.load(fh)["permissions"]
     for tool in ("Read", "Grep", "Glob"):
-        assert f"{tool}(~/.pathly/**)" in permissions["deny"], tool
+        assert f"{tool}(~/.sky-tower/**)" in permissions["deny"], tool
     assert permissions["blockReadsOutsideWorkingDirectories"] is True
-    assert permissions["allow"] == ["Bash(pathly *)"]
+    assert permissions["allow"] == ["Bash(tower *)"]
 
 
 # -- 2 to 5. a single goal asks, parks, is answered and finishes -----------------------------------
@@ -133,7 +133,7 @@ def test_a_single_goal_parks_on_its_question_and_finishes_after_the_cited_answer
     assert row["fail_reason"] == f"{WAITING}:{asked['question']}"
     assert rows_holding(asked["token"]) == []
     # The token reached the store and was redacted there, not lost on the way.
-    assert rows_holding("PATHLY_RUN_TOKEN: [run token]")
+    assert rows_holding("SKY_TOWER_RUN_TOKEN: [run token]")
 
     # 4. The chief's notices list the run with its one question.
     notices = {n["run_id"]: n for n in _notices(client, chief, root)}
@@ -166,7 +166,7 @@ def test_a_single_goal_parks_on_its_question_and_finishes_after_the_cited_answer
 def test_a_loop_goal_parks_on_its_question_and_resumes_with_the_answer(
     client, agent_host, project
 ):
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     root = str(project)
     git_project(project)
@@ -217,7 +217,7 @@ def test_a_loop_goal_parks_on_its_question_and_resumes_with_the_answer(
 def test_a_secret_body_is_400_a_revoked_token_401_and_a_chief_flow_runs_headless(
     client, agent_host, project
 ):
-    from pathly_orchestrator.db.queries.run_tokens import lookup_run_token
+    from sky_tower_orchestrator.db.queries.run_tokens import lookup_run_token
 
     root = str(project)
     chief = open_chief(client, agent_host, project, "operator")

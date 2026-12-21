@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.skills.compose import compose_skill
+from sky_tower_orchestrator.skills.compose import compose_skill
 
 _HEADING = "## Searching the board"
 
@@ -66,7 +66,7 @@ def test_fragment_only_uses_substituted_placeholders():
     """`<feature>`/`<board>`/`<search_tiers>` are injected by the runner; the rest ships literally."""
     from tests._paths import SRC
 
-    text = (SRC / "pathly_data/core/skills/fragments/board-search.md").read_text(
+    text = (SRC / "sky_tower_data/core/skills/fragments/board-search.md").read_text(
         encoding="utf-8"
     )
     import re
@@ -85,9 +85,9 @@ def test_fragment_only_uses_substituted_placeholders():
 
 def test_search_tiers_substituted_on_the_flow_path(tmp_path):
     """build_prompt leaves no literal `<search_tiers>` and names each tier's own scope."""
-    from pathly_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.fsm_compose import build_prompt
 
-    storage = tmp_path / "pathly" / "features" / "demo-feature"
+    storage = tmp_path / "tower" / "features" / "demo-feature"
     storage.mkdir(parents=True, exist_ok=True)
     prompt = build_prompt(
         {"agent_map": {"BUILDING": "team/build"}, "composition": {}},
@@ -105,7 +105,7 @@ def test_search_tiers_substituted_on_the_flow_path(tmp_path):
 
 def test_search_tiers_substituted_on_the_board_run_path(tmp_path):
     """The board-run mirror substitutes it too — board runs bypass build_prompt entirely."""
-    from pathly_orchestrator.supervisor.board_run import _inject_board_prompt_vars
+    from sky_tower_orchestrator.supervisor.board_run import _inject_board_prompt_vars
 
     out = _inject_board_prompt_vars(
         "search here: <search_tiers>",
@@ -114,7 +114,7 @@ def test_search_tiers_substituted_on_the_board_run_path(tmp_path):
         agent="builder",
         skill="development/build",
         project_root=str(tmp_path),
-        storage_path=str(tmp_path / "pathly" / "features" / "demo-feature"),
+        storage_path=str(tmp_path / "tower" / "features" / "demo-feature"),
     )
 
     assert "<search_tiers>" not in out
@@ -124,11 +124,11 @@ def test_search_tiers_substituted_on_the_board_run_path(tmp_path):
 def test_search_tiers_follows_the_board_scope_setting(tmp_path):
     """A disabled tier is not offered for search — the fragment extends the governance,
     it does not route around it."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_board_scope
-    from pathly_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_board_scope
+    from sky_tower_orchestrator.fsm_compose import build_prompt
 
-    storage = tmp_path / "pathly" / "features" / "demo-feature"
+    storage = tmp_path / "tower" / "features" / "demo-feature"
     storage.mkdir(parents=True, exist_ok=True)
     set_board_scope(
         get_db(),

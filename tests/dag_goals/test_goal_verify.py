@@ -17,7 +17,7 @@ import json
 import sys
 from pathlib import Path
 
-from pathly_orchestrator.supervisor.goal_verify import (
+from sky_tower_orchestrator.supervisor.goal_verify import (
     post_gate_failure_escalation,
     verify_clean_drain,
     verify_goal_completion,
@@ -29,14 +29,14 @@ def _py(code: str) -> str:
 
 
 def _set_verify(key: str, command: str) -> None:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), f"verify.{key}", command)
 
 
 def _goal_dir(tmp_path: Path) -> Path:
-    d = tmp_path / "pathly" / "features" / "f" / "goals" / "g"
+    d = tmp_path / "tower" / "features" / "f" / "goals" / "g"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -170,8 +170,8 @@ def test_a_lying_task_cannot_pass_the_goal_gate(tmp_path):
 
 
 def test_gate_failure_posts_an_answerable_escalation(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_active_escalations
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_active_escalations
 
     _set_verify("test", _py("print('assertion failed'); raise SystemExit(1)"))
     goal_dir = _goal_dir(tmp_path)
@@ -191,7 +191,7 @@ def test_gate_failure_posts_an_answerable_escalation(tmp_path):
 
 def test_escalation_posting_never_raises_on_a_bad_db(monkeypatch):
     """Best-effort: a broken escalation post must not break the goal-run result."""
-    import pathly_orchestrator.db.connection as conn_mod
+    import sky_tower_orchestrator.db.connection as conn_mod
 
     def _boom():
         raise RuntimeError("db is down")

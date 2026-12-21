@@ -42,6 +42,6 @@ export const useNotificationStore = create<NotificationState>()(
       setCategoryColor: (cat, color) =>
         set((s) => ({ categories: { ...s.categories, [cat]: { ...s.categories[cat], color } } })),
     }),
-    { name: 'pathly-studio-notifications' }
+    { name: 'tower-studio-notifications' }
   )
 )

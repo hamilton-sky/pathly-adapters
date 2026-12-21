@@ -61,7 +61,7 @@ def _propose(client, message: str) -> dict:  # noqa: F811
 
 @pytest.fixture()
 def retry_calls(monkeypatch):
-    import pathly_orchestrator.supervisor.api as api
+    import sky_tower_orchestrator.supervisor.api as api
 
     calls: list[dict] = []
 

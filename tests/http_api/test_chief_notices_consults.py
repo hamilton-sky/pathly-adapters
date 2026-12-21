@@ -22,13 +22,13 @@ LIMIT_ERROR = {"error": "limit must be an integer from 1 to 200"}
 
 
 def db():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 def seed_run(root, run_id, adapter="claude", status="done", start="10:00", end="10:30"):
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     upsert_run(
         db(),
@@ -66,7 +66,7 @@ def invocation(root, run_id, usd, at="10:10", category=None):
 
 
 def question(to_agent="architect") -> str:
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     return post_message(
         db(),
@@ -80,7 +80,7 @@ def question(to_agent="architect") -> str:
 
 
 def answer(question_id: str) -> None:
-    from pathly_orchestrator.db.queries.comms_messages import answer_question
+    from sky_tower_orchestrator.db.queries.comms_messages import answer_question
 
     answer_question(db(), question_id, "this way")
 
@@ -215,7 +215,7 @@ def test_a_run_without_routes_has_none(client, project):
 
 
 def test_a_notice_carries_the_runs_consults(client, project):
-    from pathly_orchestrator.db.queries.chief_session_runs import record_session_run
+    from sky_tower_orchestrator.db.queries.chief_session_runs import record_session_run
 
     chief = _chief("operator", project)
     answered, handed = single_with_two_routes(project)
@@ -231,7 +231,7 @@ def test_a_notice_carries_the_runs_consults(client, project):
 
 
 def test_notices_take_a_limit(client, project):
-    from pathly_orchestrator.db.queries.chief_session_runs import record_session_run
+    from sky_tower_orchestrator.db.queries.chief_session_runs import record_session_run
 
     chief = _chief("operator", project)
     for n in range(3):
@@ -255,7 +255,7 @@ def test_notices_take_a_limit(client, project):
 
 
 def test_recording_a_run_deletes_the_projects_rows_read_over_30_days_ago(project):
-    from pathly_orchestrator.db.queries.chief_session_runs import record_session_run
+    from sky_tower_orchestrator.db.queries.chief_session_runs import record_session_run
 
     conn = db()
     for run_id, root in (

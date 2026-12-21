@@ -24,13 +24,13 @@ import pytest
 def _no_embed_async(monkeypatch):
     """Stub embed_async and index_artifact_async so tests are synchronous."""
     try:
-        import pathly_orchestrator.runner.embeddings as _emb_mod
+        import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
         monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
     except Exception:
         pass
     try:
-        import pathly_orchestrator.runner.hydrate as _hyd_mod
+        import sky_tower_orchestrator.runner.hydrate as _hyd_mod
 
         monkeypatch.setattr(_hyd_mod, "index_artifact_async", lambda *a, **k: None)
     except Exception:
@@ -39,7 +39,7 @@ def _no_embed_async(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -48,16 +48,16 @@ def client():
 
 @pytest.fixture()
 def conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 @pytest.fixture()
 def plan_dir(tmp_path):
-    """Create a pathly/plans/<scope>/ directory and return (base, scope)."""
+    """Create a tower/plans/<scope>/ directory and return (base, scope)."""
     scope = "test-feature"
-    plan_root = tmp_path / "pathly" / "plans" / scope
+    plan_root = tmp_path / "tower" / "plans" / scope
     plan_root.mkdir(parents=True)
     return tmp_path, scope, plan_root
 
@@ -68,33 +68,33 @@ def plan_dir(tmp_path):
 
 
 def test_slug_phase_n_suffix():
-    from pathly_orchestrator.runner.sections import slugify_heading
+    from sky_tower_orchestrator.runner.sections import slugify_heading
 
     assert slugify_heading("Phase 3 — Fix path prefixes") == "phase-3"
 
 
 def test_slug_phase_n_bare():
-    from pathly_orchestrator.runner.sections import slugify_heading
+    from sky_tower_orchestrator.runner.sections import slugify_heading
 
     assert slugify_heading("Phase 3") == "phase-3"
 
 
 def test_slug_generic():
-    from pathly_orchestrator.runner.sections import slugify_heading
+    from sky_tower_orchestrator.runner.sections import slugify_heading
 
     assert slugify_heading("Data layer") == "data-layer"
 
 
 def test_slug_phase_n_in_edge_cases():
-    from pathly_orchestrator.runner.sections import slugify_heading
+    from sky_tower_orchestrator.runner.sections import slugify_heading
 
     assert slugify_heading("Edge Cases: Phase 1") == "phase-1"
 
 
 def test_slug_explicit_anchor():
-    from pathly_orchestrator.runner.sections import slugify_heading
+    from sky_tower_orchestrator.runner.sections import slugify_heading
 
-    heading = '<!-- pathly:anchor id="x" --> My heading'
+    heading = '<!-- tower:anchor id="x" --> My heading'
     assert slugify_heading(heading) == "x"
 
 
@@ -104,7 +104,7 @@ def test_slug_explicit_anchor():
 
 
 def test_parse_sections_basic_ranges():
-    from pathly_orchestrator.runner.sections import parse_sections
+    from sky_tower_orchestrator.runner.sections import parse_sections
 
     text = "## Phase 1\nline2\nline3\n## Phase 2\nline5\n"
     sections = parse_sections(text)
@@ -120,20 +120,20 @@ def test_parse_sections_basic_ranges():
 
 
 def test_parse_sections_empty():
-    from pathly_orchestrator.runner.sections import parse_sections
+    from sky_tower_orchestrator.runner.sections import parse_sections
 
     assert parse_sections("") == []
     assert parse_sections(None) == []  # type: ignore[arg-type]
 
 
 def test_parse_sections_no_headings():
-    from pathly_orchestrator.runner.sections import parse_sections
+    from sky_tower_orchestrator.runner.sections import parse_sections
 
     assert parse_sections("just some text\nno headings here\n") == []
 
 
 def test_parse_sections_collision_suffix():
-    from pathly_orchestrator.runner.sections import parse_sections
+    from sky_tower_orchestrator.runner.sections import parse_sections
 
     text = "## Phase 1\ncontent a\n## Phase 1\ncontent b\n"
     sections = parse_sections(text)
@@ -143,9 +143,9 @@ def test_parse_sections_collision_suffix():
 
 
 def test_parse_sections_explicit_anchor():
-    from pathly_orchestrator.runner.sections import parse_sections
+    from sky_tower_orchestrator.runner.sections import parse_sections
 
-    text = '<!-- pathly:anchor id="my-anchor" -->\n## My Heading\ncontent\n'
+    text = '<!-- tower:anchor id="my-anchor" -->\n## My Heading\ncontent\n'
     sections = parse_sections(text)
     assert len(sections) == 1
     assert sections[0].anchor == "my-anchor"
@@ -157,7 +157,7 @@ def test_parse_sections_explicit_anchor():
 
 
 def test_structure_key_same_headings_any_order():
-    from pathly_orchestrator.runner.sections import parse_sections, structure_key
+    from sky_tower_orchestrator.runner.sections import parse_sections, structure_key
 
     text_a = "## Phase 1\nbody\n## Phase 2\nbody\n"
     text_b = "## Phase 2\nbody\n## Phase 1\nbody\n"
@@ -167,7 +167,7 @@ def test_structure_key_same_headings_any_order():
 
 
 def test_structure_key_body_edit_no_change():
-    from pathly_orchestrator.runner.sections import parse_sections, structure_key
+    from sky_tower_orchestrator.runner.sections import parse_sections, structure_key
 
     text_before = "## Phase 1\noriginal body\n"
     text_after = "## Phase 1\ncompletely different body\n"
@@ -177,7 +177,7 @@ def test_structure_key_body_edit_no_change():
 
 
 def test_structure_key_heading_rename_changes():
-    from pathly_orchestrator.runner.sections import parse_sections, structure_key
+    from sky_tower_orchestrator.runner.sections import parse_sections, structure_key
 
     text_before = "## Phase 1\nbody\n"
     text_after = "## Phase 2\nbody\n"
@@ -187,7 +187,7 @@ def test_structure_key_heading_rename_changes():
 
 
 def test_structure_key_add_heading_changes():
-    from pathly_orchestrator.runner.sections import parse_sections, structure_key
+    from sky_tower_orchestrator.runner.sections import parse_sections, structure_key
 
     text_before = "## Phase 1\nbody\n"
     text_after = "## Phase 1\nbody\n## Phase 2\nmore\n"
@@ -370,7 +370,7 @@ def test_section_by_path_uses_cwd_when_no_project_root(client, plan_dir, monkeyp
     _write_plan_file(
         plan_root, "EDGE_CASES.md", "## Phase 1 — setup\nedge body for phase 1\n"
     )
-    monkeypatch.chdir(base)  # server CWD = project root (where pathly/plans/ lives)
+    monkeypatch.chdir(base)  # server CWD = project root (where tower/plans/ lives)
     r = client.get(
         "/comms/artifacts/section",
         query_string={"scope": scope, "artifact": "EDGE_CASES.md", "anchor": "phase-1"},
@@ -387,7 +387,7 @@ def test_section_by_path_uses_cwd_when_no_project_root(client, plan_dir, monkeyp
 
 def test_staleness_body_edit_no_structure_key_change(tmp_path):
     """Editing only body text re-parses line-ranges but does NOT change structure_key."""
-    from pathly_orchestrator.runner.sections import parse_sections, structure_key
+    from sky_tower_orchestrator.runner.sections import parse_sections, structure_key
 
     text_before = "## Phase 1\noriginal body text\n"
     text_after = "## Phase 1\nedited body text with more content\n"
@@ -399,8 +399,8 @@ def test_staleness_body_edit_no_structure_key_change(tmp_path):
 
 def test_never_indexed_artifact_builds_index_on_first_hydrate(plan_dir):
     """A never-indexed artifact builds its section index on first hydrate call."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.runner.hydrate import hydrate_section
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.runner.hydrate import hydrate_section
 
     base, scope, plan_root = plan_dir
     content = "## Phase 1\nbody content\n"
@@ -418,8 +418,8 @@ def test_never_indexed_artifact_builds_index_on_first_hydrate(plan_dir):
 
 def test_cached_index_returned_on_unchanged_file(plan_dir):
     """Second hydrate of unchanged file should be served from cache (stale_rebuilt=False)."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.runner.hydrate import hydrate_section
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.runner.hydrate import hydrate_section
 
     base, scope, plan_root = plan_dir
     content = "## Phase 1\nbody\n"
@@ -455,7 +455,7 @@ def test_cached_index_returned_on_unchanged_file(plan_dir):
 
 def test_catalog_scoped_to_board(client, conn, plan_dir):
     """list_artifacts_catalog is board/scope-scoped (§5a.4)."""
-    from pathly_orchestrator.db.queries.comms import list_artifacts_catalog
+    from sky_tower_orchestrator.db.queries.comms import list_artifacts_catalog
 
     _, scope, plan_root = plan_dir
     path = _write_plan_file(plan_root, "DOC.md", "## Heading\ntext\n")
@@ -484,11 +484,11 @@ def test_catalog_scoped_to_board(client, conn, plan_dir):
 
 def test_catalog_null_summary_row_still_returned(conn, plan_dir):
     """A NULL summary row still appears in the catalog (§7, §5a.4)."""
-    from pathly_orchestrator.db.queries.comms import (
+    from sky_tower_orchestrator.db.queries.comms import (
         list_artifacts_catalog,
         post_message,
     )
-    from pathly_orchestrator.db.connection import _get_write_lock
+    from sky_tower_orchestrator.db.connection import _get_write_lock
 
     _, scope, plan_root = plan_dir
     path = _write_plan_file(plan_root, "NO_SUMMARY.md", "## Heading\n")
@@ -522,7 +522,7 @@ def test_catalog_null_summary_row_still_returned(conn, plan_dir):
 
 def test_catalog_find_or_create_for_legacy_plan_file(conn, plan_dir):
     """find_or_create_artifact_by_path resolves a legacy plan file with no DB row (§7)."""
-    from pathly_orchestrator.db.queries.comms import find_or_create_artifact_by_path
+    from sky_tower_orchestrator.db.queries.comms import find_or_create_artifact_by_path
 
     _, scope, plan_root = plan_dir
     path = _write_plan_file(plan_root, "LEGACY.md", "## Old heading\nlegacy content\n")
@@ -540,7 +540,7 @@ def test_catalog_find_or_create_for_legacy_plan_file(conn, plan_dir):
 
 def test_catalog_missing_path_returns_none(conn, plan_dir):
     """find_or_create_artifact_by_path returns None for a non-existent file."""
-    from pathly_orchestrator.db.queries.comms import find_or_create_artifact_by_path
+    from sky_tower_orchestrator.db.queries.comms import find_or_create_artifact_by_path
 
     _, scope, plan_root = plan_dir
     result = find_or_create_artifact_by_path(
@@ -558,7 +558,7 @@ def test_catalog_missing_path_returns_none(conn, plan_dir):
 def _stub_embed(monkeypatch):
     """Force embed() to return None (recency fallback) for all context tests."""
     try:
-        import pathly_orchestrator.runner.embeddings as _emb_mod
+        import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
         monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
     except Exception:
@@ -567,7 +567,7 @@ def _stub_embed(monkeypatch):
 
 def test_backward_compat_no_task_id_no_pinned_marker():
     """§7(b): retrieve_board_context called without task_id → Referenced marker is absent."""
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="compat-feature",
@@ -599,7 +599,7 @@ def test_backward_compat_task_id_set_but_no_context_refs(client):
     assert r.status_code == 200, r.data
     task_id = json.loads(r.data)["message_id"]
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic="compat2",
@@ -615,7 +615,7 @@ def test_backward_compat_task_id_set_but_no_context_refs(client):
 
 def test_backward_compat_task_id_none_identical_to_before(client):
     """§7(a): task_id=None produces output byte-identical (Referenced absent) on same board."""
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     # Post a decision so the board is non-empty (triggers Governance)
     r = client.post(
@@ -673,7 +673,7 @@ def test_context_refs_emits_pinned_channel(client, conn, plan_dir):
     assert r.status_code == 200, r.data
     task_id = json.loads(r.data)["message_id"]
 
-    from pathly_orchestrator.runner.comms_context import retrieve_board_context
+    from sky_tower_orchestrator.runner.comms_context import retrieve_board_context
 
     block = retrieve_board_context(
         topic=scope,

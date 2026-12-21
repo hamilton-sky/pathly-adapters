@@ -1,5 +1,5 @@
 // Frontend catalog of board-scoped flows — the flows that run on a topic, not a
-// goal/DAG. Mirrors src/pathly_data/core/flows/*.flow.yaml (states + role_map +
+// goal/DAG. Mirrors src/sky_tower_data/core/flows/*.flow.yaml (states + role_map +
 // agent_map) so the launcher can preview a flow without a backend round-trip.
 // There is no flow-list endpoint yet — keep this in sync if the YAML changes.
 

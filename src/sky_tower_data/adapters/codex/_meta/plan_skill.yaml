@@ -1,0 +1,5 @@
+skill: plan
+filename: tower-plan/SKILL.md
+natural_language: "/tower plan, plan feature, create plan, plan"
+variables:
+  TEMPLATES_DIR: ~/.codex/plugins/tower/templates

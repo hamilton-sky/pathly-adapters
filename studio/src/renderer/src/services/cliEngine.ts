@@ -1,7 +1,7 @@
 /**
  * Canonical TypeScript source for CLI spawn argv shapes.
  * All Studio-side spawners import from here — one place to update, one place to debug.
- * Python-side shapes live in src/pathly_data/core/adapters.yaml — keep them in sync.
+ * Python-side shapes live in src/sky_tower_data/core/adapters.yaml — keep them in sync.
  */
 
 import { ADAPTERS, type CliAdapter } from '../lib/adapters.gen'
@@ -49,7 +49,7 @@ export interface SpawnOpts {
  * Strip a leading YAML-frontmatter / '---' block so a prompt can never start with
  * '--'. For claude the prompt is a bare positional after -p, and an argument
  * starting with '--' is parsed as an unknown option ("error: unknown option '---...'").
- * Mirrors the Python _dash_safe_prompt in src/pathly_orchestrator/adapters.py.
+ * Mirrors the Python _dash_safe_prompt in src/sky_tower_orchestrator/adapters.py.
  */
 function dashSafePrompt(prompt: string): string {
   let s = prompt.replace(/^\s+/, '')

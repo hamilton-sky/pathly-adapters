@@ -1,4 +1,4 @@
-import type { buildPathlyContext } from '../../lib/pathlyContext'
+import type { buildSkyTowerContext } from '../../lib/towerContext'
 
 function stripAnsi(raw: string): string {
   return raw
@@ -65,7 +65,7 @@ export function feedBuffer(buf: string, data: string): { buf: string; lines: str
 }
 
 export function buildSystemPrompt(
-  context: Awaited<ReturnType<typeof buildPathlyContext>>,
+  context: Awaited<ReturnType<typeof buildSkyTowerContext>>,
   topMatch: { skill: string; confidence: number; command: string; description: string } | null
 ): string {
   const skillList = context.skills.join(', ')
@@ -74,7 +74,7 @@ export function buildSystemPrompt(
     : 'No active pipeline stage.'
 
   if (topMatch && topMatch.confidence >= 0.4) {
-    return `You are Conductor in Pathly Studio. Answer questions about Pathly skills using only the information given to you. Do not invent details.`
+    return `You are Conductor in Sky Tower. Answer questions about Sky Tower skills using only the information given to you. Do not invent details.`
   }
 
   const schemaInfo = context.studioSchema && context.studioSchema.length > 0
@@ -84,8 +84,8 @@ export function buildSystemPrompt(
     ? `\n\n## Current Menu\nState: ${context.menu.state}\nTitle: ${context.menu.title}\n${context.menu.items.map((item) => `- ${item.label}: ${item.command} (${item.description})`).join('\n')}`
     : ''
 
-  return `You are the Conductor — a helpful AI assistant built into Pathly Studio.
-Your job is to help users run Pathly pipeline skills and navigate the Studio UI.
+  return `You are the Conductor — a helpful AI assistant built into Sky Tower.
+Your job is to help users run Sky Tower pipeline skills and navigate the Studio UI.
 
 ${stageInfo}
 Available skills: ${skillList}

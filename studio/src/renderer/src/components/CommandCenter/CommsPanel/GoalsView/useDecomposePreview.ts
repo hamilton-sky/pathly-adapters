@@ -12,7 +12,7 @@ const MODE_SKILL: Record<string, string> = {
 }
 
 // The REAL prompt the server assembles for a per-goal decompose: the planner skill COMPOSED
-// with its Pathly fragments (+ any selected abilities), then the decompose task directive, then
+// with its Sky Tower fragments (+ any selected abilities), then the decompose task directive, then
 // a note that the live board context is appended at spawn.
 //
 // It COMPOSES (POST /skills/compose) so a Sections trim can be sent verbatim as prompt_override

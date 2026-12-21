@@ -53,7 +53,7 @@ export function EditorLauncher(): JSX.Element {
 
   async function openVsCode(): Promise<void> {
     try {
-      await window.pathly.shell.openVsCode(projectPath)
+      await window.tower.shell.openVsCode(projectPath)
     } catch (err) {
       pushToast(ipcErrMsg(err), 'error')
     }
@@ -62,7 +62,7 @@ export function EditorLauncher(): JSX.Element {
   async function launchInApp(appType: string): Promise<void> {
     setDropdownOpen(false)
     try {
-      await window.pathly.shell.openInApp(projectPath, appType)
+      await window.tower.shell.openInApp(projectPath, appType)
     } catch (err) {
       pushToast(ipcErrMsg(err), 'error')
     }

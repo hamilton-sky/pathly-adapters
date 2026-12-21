@@ -13,14 +13,14 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -28,7 +28,7 @@ def client():
 
 
 def _goal(conn, scope):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         conn, board="feature", scope=scope, from_agent="planner", type="goal", text="G"
@@ -43,7 +43,7 @@ def _task(
     status="pending",
     deps=None,
 ):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     tid = post_message(
         conn,
@@ -63,8 +63,8 @@ def _task(
 
 
 def test_run_task_claims_and_spawns(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
-    from pathly_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.board_run as _br
+    from sky_tower_orchestrator.db.connection import get_db
 
     seen: dict = {}
 
@@ -107,8 +107,8 @@ def test_run_task_claims_and_spawns(client, monkeypatch):
 
 def test_run_task_failed_result_reverts_not_completes(client, monkeypatch):
     """A CLI that 404s (clean exit, is_error set) must NOT mark the task done — silent-failure guard."""
-    import pathly_orchestrator.supervisor.board_run as _br
-    from pathly_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.board_run as _br
+    from sky_tower_orchestrator.db.connection import get_db
 
     def _fake(board, scope, mode, **kw):
         on_done = kw.get("on_done")
@@ -137,8 +137,8 @@ def test_run_task_failed_result_reverts_not_completes(client, monkeypatch):
 
 
 def test_run_task_success_result_completes(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
-    from pathly_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.board_run as _br
+    from sky_tower_orchestrator.db.connection import get_db
 
     def _fake(board, scope, mode, **kw):
         on_done = kw.get("on_done")
@@ -160,8 +160,8 @@ def test_run_task_success_result_completes(client, monkeypatch):
 
 def test_run_task_model_is_engine_aware(client, monkeypatch):
     """claude gets an explicit model (empty --model 404s); non-claude engines use their own default."""
-    import pathly_orchestrator.supervisor.board_run as _br
-    from pathly_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.board_run as _br
+    from sky_tower_orchestrator.db.connection import get_db
 
     seen: dict = {}
 
@@ -183,8 +183,8 @@ def test_run_task_model_is_engine_aware(client, monkeypatch):
 
 
 def test_run_task_rejects_done(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
-    from pathly_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.board_run as _br
+    from sky_tower_orchestrator.db.connection import get_db
 
     def _boom(*a, **k):  # must NOT be called
         raise AssertionError("start_board_run should not run for a done task")
@@ -205,7 +205,7 @@ def test_run_task_not_found(client):
 
 
 def test_run_task_rejects_goal_id(client):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     gid = _goal(conn, "taskrun-notatask")
@@ -215,7 +215,7 @@ def test_run_task_rejects_goal_id(client):
 
 
 def test_stop_task_reverts_to_pending(client):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     gid = _goal(conn, "taskstop")
@@ -229,8 +229,8 @@ def test_stop_task_reverts_to_pending(client):
 
 
 def test_run_task_releases_claim_on_spawn_refusal(client, monkeypatch):
-    import pathly_orchestrator.supervisor.board_run as _br
-    from pathly_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.supervisor.board_run as _br
+    from sky_tower_orchestrator.db.connection import get_db
 
     monkeypatch.setattr(
         _br, "start_board_run", lambda *a, **k: {"ok": False, "reason": "board_busy"}

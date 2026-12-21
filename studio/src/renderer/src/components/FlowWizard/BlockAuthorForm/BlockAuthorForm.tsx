@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listDir, getAppRoot } from '../../../services/pathlyApi'
+import { listDir, getAppRoot } from '../../../services/towerApi'
 import styles from './BlockAuthorForm.module.css'
 
 const CORE_BLOCK_NAMES = ['full-build', 'lite-build', 'review-strict']
@@ -36,7 +36,7 @@ export function BlockAuthorForm({ onSave, onCancel }: Props): JSX.Element {
     async function loadFragments(): Promise<void> {
       try {
         const appRoot = await getAppRoot()
-        const dir = `${appRoot}/src/pathly_data/core/skills/fragments`
+        const dir = `${appRoot}/src/sky_tower_data/core/skills/fragments`
         const files = await listDir(dir)
         if (cancelled) return
         const entries: FragmentEntry[] = files

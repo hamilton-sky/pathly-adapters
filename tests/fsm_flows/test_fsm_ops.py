@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-import pathly_orchestrator.fsm_ops as fsm_ops
-from pathly_orchestrator.fsm_ops import complete_stage, next_action
+import sky_tower_orchestrator.fsm_ops as fsm_ops
+from sky_tower_orchestrator.fsm_ops import complete_stage, next_action
 
 DECIDE_FLOW = {
     "version": 1,
     "flow": "test",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["DECIDING", "PATH_A", "PATH_B"],
     "transitions": {
         "DECIDING": ["PATH_A", "PATH_B"],
@@ -43,7 +43,7 @@ DECIDE_FLOW = {
 ROUTING_FLOW = {
     "version": 1,
     "flow": "test",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["BUILDING"],
     "transitions": {"BUILDING": []},
     "agent_map": {"BUILDING": "builder"},
@@ -54,8 +54,8 @@ ROUTING_FLOW = {
 
 
 def _storage_path(tmp_path: Path, topic: str = "test-topic") -> Path:
-    # Feature-centric layout: the team flow resolves a topic to pathly/features/<topic>/.
-    p = tmp_path / "pathly" / "features" / topic
+    # Feature-centric layout: the team flow resolves a topic to tower/features/<topic>/.
+    p = tmp_path / "tower" / "features" / topic
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -79,7 +79,7 @@ def test_next_action_initial_state(tmp_path):
     assert "agent" in result["agent_hint"]
     assert "role" in result["agent_hint"]
     assert "codex_role" in result["codex_subagent"]
-    assert "pathly_agent" in result["codex_subagent"]
+    assert "tower_agent" in result["codex_subagent"]
     assert result["stage_brief"]["state"] == "PLANNING"
     assert "open_feedback" in result["stage_brief"]
     assert "warnings" in result
@@ -102,11 +102,11 @@ def test_next_action_includes_codex_worker_hint(tmp_path, monkeypatch):
     hint = result["agent_hint"]
     assert hint["agent"] == "builder"
     assert hint["role"] == "worker"
-    assert "PATHLY AGENT: builder" in hint["instructions"]
+    assert "SKY_TOWER AGENT: builder" in hint["instructions"]
     assert "instructions for BUILDING" in hint["instructions"]
     # codex_subagent still exposes the old Codex-specific keys for backward compat
     codex = result["codex_subagent"]
-    assert codex["pathly_agent"] == "builder"
+    assert codex["tower_agent"] == "builder"
     assert codex["codex_role"] == "worker"
 
 
@@ -161,7 +161,7 @@ def test_complete_stage_after_planning(tmp_path):
     assert "agent" in result["agent_hint"]
     assert "role" in result["agent_hint"]
     assert "codex_role" in result["codex_subagent"]
-    assert "pathly_agent" in result["codex_subagent"]
+    assert "tower_agent" in result["codex_subagent"]
     assert "stage_brief" in result
     assert "storage_path" in result
 
@@ -190,7 +190,7 @@ def test_complete_stage_blocked_by_review_failures(tmp_path):
     assert result["agent_hint"]["agent"] == "builder"
     assert result["agent_hint"]["role"] == "worker"
     assert result["codex_subagent"]["codex_role"] == "worker"
-    assert result["codex_subagent"]["pathly_agent"] == "builder"
+    assert result["codex_subagent"]["tower_agent"] == "builder"
     assert "stage_brief" in result
     assert "storage_path" in result
     assert result["warnings"] == [
@@ -274,7 +274,7 @@ def test_complete_stage_with_valid_decision(tmp_path, monkeypatch):
     assert state_after["current"] == "PATH_A"
 
     # Events now in SQLite, not EVENTS.jsonl
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     _conn = _db.get_db()
     events = _db.read_events(_conn, str(tmp_path), "test-topic")
@@ -304,7 +304,7 @@ def test_complete_stage_with_invalid_decision(tmp_path, monkeypatch):
     assert result["decision"] == "continue"
 
     # Events now in SQLite, not EVENTS.jsonl
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     _conn = _db.get_db()
     events = _db.read_events(_conn, str(tmp_path), "test-topic")
@@ -333,7 +333,7 @@ def test_agent_hint_uses_neutral_keys(tmp_path, monkeypatch):
     assert "agent" in hint
     assert "role" in hint
     assert "codex_role" not in hint
-    assert "pathly_agent" not in hint
+    assert "tower_agent" not in hint
 
 
 def test_codex_subagent_retains_legacy_keys(tmp_path, monkeypatch):
@@ -350,7 +350,7 @@ def test_codex_subagent_retains_legacy_keys(tmp_path, monkeypatch):
 
     codex = result["codex_subagent"]
     assert "codex_role" in codex
-    assert "pathly_agent" in codex
+    assert "tower_agent" in codex
 
 
 def test_current_state_key_on_next_action(tmp_path):
@@ -605,14 +605,14 @@ def test_blocked_response_carries_preferred_adapter():
 def test_build_prompt_includes_pipeline_history(tmp_path):
     """build_prompt appends ## Pipeline History when EVENTS.jsonl has AGENT_DONE entries."""
     from unittest.mock import patch
-    from pathly_orchestrator.fsm_ops import build_prompt
+    from sky_tower_orchestrator.fsm_ops import build_prompt
 
-    # Set up temp project root: pathly/plans/test-feature/EVENTS.jsonl
+    # Set up temp project root: tower/plans/test-feature/EVENTS.jsonl
     feature = "test-feature"
-    plan_dir = tmp_path / "pathly" / "plans" / feature
+    plan_dir = tmp_path / "tower" / "plans" / feature
     plan_dir.mkdir(parents=True, exist_ok=True)
-    # Write event via eventlog so it goes to DB (works in both normal and PATHLY_DB_ONLY mode)
-    from pathly_orchestrator.eventlog import append_event as _ae
+    # Write event via eventlog so it goes to DB (works in both normal and SKY_TOWER_DB_ONLY mode)
+    from sky_tower_orchestrator.eventlog import append_event as _ae
 
     _ae(
         str(plan_dir),
@@ -635,7 +635,7 @@ def test_build_prompt_includes_pipeline_history(tmp_path):
     }
 
     with patch(
-        "pathly_orchestrator.fsm_compose._load_agent_text",
+        "sky_tower_orchestrator.fsm_compose._load_agent_text",
         return_value="base agent text",
     ):
         result = build_prompt(flow_config, "BUILDING", storage_path)
@@ -651,10 +651,10 @@ def test_build_prompt_threads_goal_id_into_composition(tmp_path):
     terminal planner keeps its goal_id-gated task-dag-post fragment. Before the fix,
     build_prompt passed the bare adapter string → goal_id absent → DAG-seeding dropped →
     a `decompose via consultation` run finished without ever seeding the board DAG."""
-    from pathly_orchestrator.fsm_ops import build_prompt
+    from sky_tower_orchestrator.fsm_ops import build_prompt
 
     feature = "goal-decompose-feature"
-    plan_dir = tmp_path / "pathly" / "plans" / feature
+    plan_dir = tmp_path / "tower" / "plans" / feature
     plan_dir.mkdir(parents=True, exist_ok=True)
     flow_config = {
         "agent_map": {"PLANNING": "planning/plan"},
@@ -676,15 +676,15 @@ def test_build_prompt_threads_goal_id_into_composition(tmp_path):
 
 def test_build_prompt_uses_parent_board_scope_for_goal(tmp_path):
     """A goal-decompose run's on-disk storage nests under the parent feature
-    (pathly/features/<feature>/goals/<slug>) and its dir name is the goal slug (run
+    (tower/features/<feature>/goals/<slug>) and its dir name is the goal slug (run
     isolation), but its stage agents must post to / read the PARENT board the goal lives
     on. build_prompt must inject the parent scope as <feature>, not the slug, when goal_id
     is given — otherwise the consultation's artifacts orphan onto a throwaway slug-scoped
     board instead of the feature board it was spawned from."""
     from unittest.mock import patch
-    from pathly_orchestrator.fsm_ops import build_prompt
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.fsm_ops import build_prompt
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     parent = "cli-command-center"
     slug = "studio-climonitorbar-review-3453c9bb"
@@ -700,12 +700,12 @@ def test_build_prompt_uses_parent_board_scope_for_goal(tmp_path):
     )
 
     # On-disk storage nests under the parent feature; the run's dir name is the slug (isolation).
-    slug_dir = tmp_path / "pathly" / "features" / parent / "goals" / slug
+    slug_dir = tmp_path / "tower" / "features" / parent / "goals" / slug
     slug_dir.mkdir(parents=True, exist_ok=True)
     flow_config = {"agent_map": {"ARCHITECTING": "quick"}, "composition": {}}
 
     with patch(
-        "pathly_orchestrator.fsm_compose._load_agent_text",
+        "sky_tower_orchestrator.fsm_compose._load_agent_text",
         return_value="base agent text",
     ):
         with_goal = build_prompt(flow_config, "ARCHITECTING", slug_dir, goal_id)
@@ -737,8 +737,8 @@ def test_load_flow_from_rows(flow_name, expected_first_state):
     import sqlite3 as _sqlite3
     import yaml as _yaml
     from importlib.resources import files as _files
-    from pathly_orchestrator.db.migrations import _run_migrations
-    from pathly_orchestrator.db.queries.flow_defs import upsert_flow_definition
+    from sky_tower_orchestrator.db.migrations import _run_migrations
+    from sky_tower_orchestrator.db.queries.flow_defs import upsert_flow_definition
 
     # Build an isolated in-memory DB with the flow rows populated.
     # We cannot use get_db() here (that returns the per-test DB which already has
@@ -748,7 +748,7 @@ def test_load_flow_from_rows(flow_name, expected_first_state):
     _run_migrations(conn)
 
     text = (
-        _files("pathly_data")
+        _files("sky_tower_data")
         .joinpath(f"core/flows/{flow_name}.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -756,7 +756,7 @@ def test_load_flow_from_rows(flow_name, expected_first_state):
     upsert_flow_definition(conn, None, flow_name, "", text)
 
     import json as _json
-    from pathly_orchestrator.db.queries.flow_defs import (
+    from sky_tower_orchestrator.db.queries.flow_defs import (
         _assemble_flow_dict,
         read_flow_definitions,
         read_flow_nodes,
@@ -785,29 +785,29 @@ def test_load_flow_from_rows(flow_name, expected_first_state):
 
 
 def test_resolve_storage_path_prefers_new_style(tmp_path):
-    """New-style pathly/<topic>/ is returned when that directory exists."""
+    """New-style tower/<topic>/ is returned when that directory exists."""
     topic = "my-feature"
-    new_dir = tmp_path / "pathly" / topic
+    new_dir = tmp_path / "tower" / topic
     new_dir.mkdir(parents=True)
-    flow = {**ROUTING_FLOW, "storage_path": "pathly/plans/{topic}/"}
+    flow = {**ROUTING_FLOW, "storage_path": "tower/plans/{topic}/"}
     result = fsm_ops._resolve_storage_path(flow, str(tmp_path), topic)
     assert result == new_dir
 
 
 def test_resolve_storage_path_falls_back_to_plans(tmp_path):
-    """Falls back to pathly/plans/<topic>/ when new-style dir does not exist."""
+    """Falls back to tower/plans/<topic>/ when new-style dir does not exist."""
     topic = "legacy-feature"
-    flow = {**ROUTING_FLOW, "storage_path": "pathly/plans/{topic}/"}
+    flow = {**ROUTING_FLOW, "storage_path": "tower/plans/{topic}/"}
     result = fsm_ops._resolve_storage_path(flow, str(tmp_path), topic)
-    assert result == tmp_path / "pathly" / "plans" / topic
+    assert result == tmp_path / "tower" / "plans" / topic
 
 
 def test_resolve_storage_path_legacy_not_shadowed_by_missing_new_style(tmp_path):
     """New-style dir that does NOT exist does not shadow legacy path."""
     topic = "comms-board"
-    legacy_dir = tmp_path / "pathly" / "plans" / topic
+    legacy_dir = tmp_path / "tower" / "plans" / topic
     legacy_dir.mkdir(parents=True)
-    flow = {**ROUTING_FLOW, "storage_path": "pathly/plans/{topic}/"}
+    flow = {**ROUTING_FLOW, "storage_path": "tower/plans/{topic}/"}
     result = fsm_ops._resolve_storage_path(flow, str(tmp_path), topic)
     assert result == legacy_dir
 
@@ -815,7 +815,7 @@ def test_resolve_storage_path_legacy_not_shadowed_by_missing_new_style(tmp_path)
 def test_resolve_storage_path_raises_on_absolute_topic(tmp_path):
     """Absolute topic in P1 mode: raises ValueError."""
     flow = {
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
     }
     topic = str(tmp_path / "some" / "absolute")  # an absolute path on this OS
     with pytest.raises(ValueError, match="unsafe topic"):
@@ -825,13 +825,13 @@ def test_resolve_storage_path_raises_on_absolute_topic(tmp_path):
 def test_resolve_storage_path_normal_slug_no_warning(tmp_path, caplog):
     """Plain slug must produce no storage warning and return the new-style dir."""
     flow = {
-        "storage_path": "pathly/plans/{topic}/",
+        "storage_path": "tower/plans/{topic}/",
     }
     topic = "my-feature-slug"
-    new_style = tmp_path / "pathly" / topic
+    new_style = tmp_path / "tower" / topic
     new_style.mkdir(parents=True)
-    with caplog.at_level(logging.WARNING, logger="pathly.storage"):
+    with caplog.at_level(logging.WARNING, logger="tower.storage"):
         result = fsm_ops._resolve_storage_path(flow, str(tmp_path), topic)
-    storage_warnings = [r for r in caplog.records if r.name == "pathly.storage"]
+    storage_warnings = [r for r in caplog.records if r.name == "tower.storage"]
     assert len(storage_warnings) == 0
     assert result == new_style

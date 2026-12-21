@@ -45,10 +45,10 @@ Opens anchored **below the ⚙ icon** on click. Not a full overlay — a small f
 ```
 ┌────────────────────────────────────────────┐
 │  PROMPT — Split                       ╳   │
-│  Reads: pathly-build.md                    │
+│  Reads: tower-build.md                    │
 ├────────────────────────────────────────────┤
 │                                            │
-│  You are restructuring a Pathly skill…     │   ← monospace textarea, editable
+│  You are restructuring a Sky Tower skill…     │   ← monospace textarea, editable
 │  …                                         │      auto-grows, max 260px tall
 │                                            │
 ├────────────────────────────────────────────┤
@@ -186,7 +186,7 @@ Remove the current "close = delete" behavior. Replace with a footer row:
 
 ```
 ┌─────────────────────────────────────────┐
-│  ANALYSIS — pathly-build                │
+│  ANALYSIS — tower-build                │
 │  ...rendered markdown report...         │
 │                                         │
 │  [Open in editor]       [Discard ╳]    │  ← footer

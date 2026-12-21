@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as jsYaml from 'js-yaml'
-import { fetchFlowGraph, saveFlow, saveFlowGraph } from '../../../services/pathlyApi'
+import { fetchFlowGraph, saveFlow, saveFlowGraph } from '../../../services/towerApi'
 import { normalizeFlow, serializeFlow } from '../utils/serializeFlow'
 import type { FlowYaml } from '../../../types'
 

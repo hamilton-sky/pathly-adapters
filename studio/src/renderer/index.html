@@ -4,13 +4,13 @@
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:;">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pathly Studio</title>
+    <title>Sky Tower</title>
     <style>
       *, *::before, *::after { box-sizing: border-box; }
       body { margin: 0; padding: 0; overflow: hidden; font-family: var(--font-family-base); font-size: var(--font-size-base); }
       #root { height: 100vh; }
-      .pathly-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-      .pathly-input:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+      .tower-btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+      .tower-input:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
       @media (prefers-reduced-motion: reduce) {
         :root { --transition-base: 0ms; }
       }
@@ -35,7 +35,7 @@
       (function () {
         try {
           if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
-          var KEY = 'pathly:netHealReloadAt';
+          var KEY = 'tower:netHealReloadAt';
           function recentlyHealed() {
             return Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 8000;
           }

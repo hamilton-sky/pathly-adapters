@@ -2,8 +2,8 @@
 
 ``requires:`` (in ``adapters/<host>/_meta/*_skill.yaml``) lists the skills a skill's *own
 text* tells the host to invoke. It is a skill→skill edge only: the shell command
-``pathly-fsm-call`` (a console script the skills run in bash) is not the ``fsm-call``
-skill, an agent spawn is not a skill call, and the ``pathly`` router's fan-out is a
+``tower-fsm-call`` (a console script the skills run in bash) is not the ``fsm-call``
+skill, an agent spawn is not a skill call, and the ``tower`` router's fan-out is a
 dispatcher, not a dependency (declaring it would drag 18 skills into the 6-skill default).
 """
 
@@ -26,12 +26,12 @@ from install_cli.skill_catalog import (
 )
 
 DEFAULT_DIRS = {
-    "pathly",
-    "pathly-create-feature",
-    "pathly-fsm-call",
-    "pathly-help",
-    "pathly-post",
-    "pathly-status",
+    "tower",
+    "tower-create-feature",
+    "tower-fsm-call",
+    "tower-help",
+    "tower-post",
+    "tower-status",
 }
 
 
@@ -97,7 +97,7 @@ def test_a_dangling_requirement_is_an_error_not_a_skip(tmp_path):
     info = SkillInfo(
         key="x",
         name="x",
-        filename="pathly-x/SKILL.md",
+        filename="tower-x/SKILL.md",
         meta_file=meta,
         meta={},
         requires=("ghost",),
@@ -118,7 +118,7 @@ def test_requires_must_be_a_list_of_keys(tmp_path, monkeypatch):
 # ── drift guard: skill text vs declared requires ───────────────────────────
 
 # Phrases a skill body uses to hand control to another skill. Deliberately NOT included:
-# the bare "`x` skill" mention (also used for "consumed by"), `pathly-<x>` command names
+# the bare "`x` skill" mention (also used for "consumed by"), `tower-<x>` command names
 # (console scripts), and "Spawn `x`" (an agent, not a skill).
 _INVOCATION = [
     re.compile(r"[Ii]nvoke (?:the )?`([\w/-]+)` skill"),
@@ -132,13 +132,13 @@ _NOT_DEPENDENCIES = {
     (
         "team/discover",
         "build",
-    ): "'Never route to pathly-build' — a prohibition, not a call",
+    ): "'Never route to tower-build' — a prohibition, not a call",
 }
 
 
 def _resolve(catalog: dict[str, SkillInfo], token: str) -> str | None:
     by_dir = {i.dirname: k for k, i in catalog.items()}
-    for candidate in (token, f"pathly-{token}", token.replace("/", "-")):
+    for candidate in (token, f"tower-{token}", token.replace("/", "-")):
         if candidate in catalog:
             return candidate
         if candidate in by_dir:
@@ -154,12 +154,12 @@ def test_every_skill_invocation_in_the_text_is_declared(catalog):
 
     undeclared = []
     for key, text in body.items():
-        if key == "pathly":  # the router fans out by design; see module docstring
+        if key == "tower":  # the router fans out by design; see module docstring
             continue
         for pattern in _INVOCATION:
             for match in pattern.finditer(text):
                 target = _resolve(catalog, match.group(1))
-                if target in (None, key, "pathly"):
+                if target in (None, key, "tower"):
                     continue
                 if (key, target) in _NOT_DEPENDENCIES:
                     continue
@@ -182,9 +182,9 @@ def test_build_skill_files_adds_requirements_and_says_so(capsys):
     out = capsys.readouterr().out
 
     assert {
-        "pathly-build/SKILL.md",
-        "pathly-review/SKILL.md",
-        "pathly-log-agent-done/SKILL.md",
+        "tower-build/SKILL.md",
+        "tower-review/SKILL.md",
+        "tower-log-agent-done/SKILL.md",
     } <= set(files)
     assert "Also installing required skill(s)" in out
     assert "review (for build)" in out
@@ -203,9 +203,9 @@ def test_export_installs_the_requirements_too(tmp_path):
     r = run_install_cli(["claude", "--apply", "--export", "build"], tmp_path)
     assert r.returncode == 0, r.stderr
     assert installed_skill_dirs(tmp_path) == DEFAULT_DIRS | {
-        "pathly-build",
-        "pathly-review",
-        "pathly-log-agent-done",
+        "tower-build",
+        "tower-review",
+        "tower-log-agent-done",
     }
     assert "Also installing required skill(s)" in r.stdout
 
@@ -215,9 +215,9 @@ def test_declarative_repair_keeps_requirements_then_drops_them(tmp_path):
     cmd = ["claude", "--apply", "--repair", "--export", "build"]
     assert run_install_cli(cmd, tmp_path).returncode == 0
     assert {
-        "pathly-build",
-        "pathly-review",
-        "pathly-log-agent-done",
+        "tower-build",
+        "tower-review",
+        "tower-log-agent-done",
     } <= installed_skill_dirs(tmp_path)
     # exactly {defaults ∪ requested ∪ requirements}; a bare repair is back to the defaults
     assert run_install_cli(["claude", "--apply", "--repair"], tmp_path).returncode == 0
@@ -252,7 +252,7 @@ def test_remove_refuses_an_indirect_requirement(tmp_path):
     r = run_install_cli(["claude", "--remove", "log-agent-done"], tmp_path)
     assert r.returncode == 1
     assert "build, review" in r.stderr
-    assert "pathly-log-agent-done" in installed_skill_dirs(tmp_path)
+    assert "tower-log-agent-done" in installed_skill_dirs(tmp_path)
 
 
 @pytest.mark.slow
@@ -281,8 +281,8 @@ def test_removing_a_dependent_leaves_its_requirements_installed(tmp_path):
     assert r.returncode == 0, r.stderr
     # review/log-agent-done were pulled in, but are standalone skills — not auto-removed
     assert installed_skill_dirs(tmp_path) == DEFAULT_DIRS | {
-        "pathly-review",
-        "pathly-log-agent-done",
+        "tower-review",
+        "tower-log-agent-done",
     }
 
 

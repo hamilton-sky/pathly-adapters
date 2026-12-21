@@ -1,12 +1,12 @@
 import { useProjectFiles } from '../../../../hooks/useProjectFiles'
-import type { SectionState, PathlyItem } from '../../../../types'
+import type { SectionState, SkyTowerItem } from '../../../../types'
 
 export interface BehaviorItem {
   name: string
   kind: 'skill' | 'agent'
 }
 
-function sectionAllItems(s: SectionState | undefined): PathlyItem[] {
+function sectionAllItems(s: SectionState | undefined): SkyTowerItem[] {
   if (!s) return []
   return [
     ...(s.items ?? []),

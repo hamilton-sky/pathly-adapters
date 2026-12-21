@@ -6,7 +6,7 @@ Parse `$ARGUMENTS`: `FEATURE`.
 
 ## FSM operations
 
-- **Report stage completion to the FSM:** `pathly-fsm-call complete-stage --flow team --topic <FEATURE> --project-root <project_root>`
+- **Report stage completion to the FSM:** `tower-fsm-call complete-stage --flow team --topic <FEATURE> --project-root <project_root>`
   The FSM computes the next state from transition_rules and writes the DB and STATE.json mirror itself. The skill does not pick a target state or write STATE.json.
 
 ## Subagents
@@ -26,7 +26,7 @@ Do not write files; quick is read-only. The retro skill/orchestrator writes RETR
 
 After quick completes:
 - Write `<feature_path>/RETRO.md` with the summary provided.
-- Append any extracted lessons to `pathly/lessons/LESSONS_CANDIDATE.md` (create the directory if needed).
+- Append any extracted lessons to `tower/lessons/LESSONS_CANDIDATE.md` (create the directory if needed).
 
 Parse the `<usage>` block from quick's response:
 - `total_tokens`: the number after `total_tokens:` (0 if absent)
@@ -42,14 +42,14 @@ Then invoke the `log-agent-done` skill with:
 Query events from the central DB:
 ```bash
 python3 -c "
-from pathly_orchestrator.db import get_db; import json
+from sky_tower_orchestrator.db import get_db; import json
 conn = get_db()
 rows = conn.execute(\"SELECT event_type, payload FROM fsm_events WHERE feature=? ORDER BY seq\", ('<feature>',)).fetchall()
 for etype, p in rows:
     print(json.dumps({'type': etype, **json.loads(p or '{}')}))
 "
 ```
-Fill and write the three templates from `{{TEMPLATES_DIR}}/pipeline-walkthrough/` to `pathly/pipeline-walkthrough/[feature]/`:
+Fill and write the three templates from `{{TEMPLATES_DIR}}/pipeline-walkthrough/` to `tower/pipeline-walkthrough/[feature]/`:
 
 - `01-PIPELINE-FLOW.md` — FSM state sequence, conversation traces, feedback loops.
   Replace `{{FSM_STATES}}` with ordered STATE_TRANSITION `to` values;
@@ -58,24 +58,24 @@ Fill and write the three templates from `{{TEMPLATES_DIR}}/pipeline-walkthrough/
 - `02-TOKEN-USAGE.md` — per-agent token/cost breakdown from AGENT_DONE events.
   If all `cost_usd == 0.0`: replace cost/token columns with "not captured".
   Set `{{TOTAL_SPAWNS}}` to count of AGENT_DONE events.
-- `03-ARTIFACT-MAP.md` — feedback file archive from `pathly/pipeline-walkthrough/[feature]/artifacts/`
+- `03-ARTIFACT-MAP.md` — feedback file archive from `tower/pipeline-walkthrough/[feature]/artifacts/`
   and source files changed (`git diff --name-only` against main branch).
 
 Use today's date for `{{DATE}}`, `git branch --show-current` for `{{BRANCH}}`,
 first HUMAN_RESPONSE value for `{{USER_INTENT}}` (or "not recorded").
 If no DB events exist for the feature, write all three files with placeholders → "not recorded".
 
-- Report completion to the FSM: `pathly-fsm-call complete-stage --flow team --topic <FEATURE> --project-root <project_root>` (FSM computes DONE via transition_rules).
+- Report completion to the FSM: `tower-fsm-call complete-stage --flow team --topic <FEATURE> --project-root <project_root>` (FSM computes DONE via transition_rules).
 
 Print:
 ```
 [Stage 5 — Retro complete]
 Pipeline complete. RETRO.md written to <feature_path>/.
 Pipeline walkthrough written:
-  pathly/pipeline-walkthrough/[feature]/01-PIPELINE-FLOW.md
-  pathly/pipeline-walkthrough/[feature]/02-TOKEN-USAGE.md
-  pathly/pipeline-walkthrough/[feature]/03-ARTIFACT-MAP.md
-Lessons appended to pathly/lessons/LESSONS_CANDIDATE.md (if any were extracted).
+  tower/pipeline-walkthrough/[feature]/01-PIPELINE-FLOW.md
+  tower/pipeline-walkthrough/[feature]/02-TOKEN-USAGE.md
+  tower/pipeline-walkthrough/[feature]/03-ARTIFACT-MAP.md
+Lessons appended to tower/lessons/LESSONS_CANDIDATE.md (if any were extracted).
 Feature '[feature]' is DONE.
 
 To promote lessons to active memory: route to lessons
@@ -91,7 +91,7 @@ pipeline event. When you encounter one (or an inline `Run:` bash block replacing
 Run:
 ```bash
 # On PHASE_START:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -99,7 +99,7 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 
 # On PHASE_DONE:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -107,14 +107,14 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 ```
 
-- `<feature>` — the feature slug (folder name under `pathly/features/`)
+- `<feature>` — the feature slug (folder name under `tower/features/`)
 - `<agent>` — the current agent role (`builder`, `reviewer`, `tester`, `designer`, etc.)
 - `<phase>` — one of `analyze`, `scout`, `implement`, `review`, `test`, `plan`, `design`, `storm`
 
 **Server availability — start-if-needed (same contract as log-agent-done):**
 
-If `pathly-fsm-call` fails or the server is not reachable:
-1. Start the server in the background: `pathly-fsm-http`
+If `tower-fsm-call` fails or the server is not reachable:
+1. Start the server in the background: `tower-fsm-http`
 2. Wait 2 seconds, then retry the `record-phase` call once.
 3. If the retry also fails: skip silently and continue — phase logging must never block execution.
 
@@ -137,7 +137,7 @@ skip silently — the on-disk `<out_path>` file is the source of truth, and the 
 artifact reconciliation attaches it to the board from the FSM's own record after the stage.
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"feature": "<feature>", "from": "<agent>", "type": "artifact", "board": "feature",
        "scope": "<feature>", "text": "<1-2 sentence description>",
@@ -171,7 +171,7 @@ For each finding (one post per finding — not one per file line), POST to the b
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -206,7 +206,7 @@ start the server or retry in a loop just to post.
     gloss. This is the catalog entry other agents scan, and it is embedded for **semantic
     retrieval**, so make it cover the real section topics.
   ```bash
-  curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
+  curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
     "feature": "<feature>", "from": "<your-role>", "type": "artifact", "board": "<board>",
     "run_id": "<run_id>",
     "text": "<1-2 sentence description>", "summary": "<topic map, one line per section>",
@@ -240,7 +240,7 @@ So when your decision **replaces, resolves, or reverses** an earlier one, name i
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -284,7 +284,7 @@ injected at the next `/next_action`. Never wait in a loop for the reply.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",

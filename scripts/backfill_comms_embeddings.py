@@ -25,9 +25,9 @@ _EMBED_TYPES = ("artifact", "decision", "warning", "discovery", "escalation", "c
 
 
 def main() -> int:
-    from pathly_orchestrator.db.connection import get_db, retrieval_status
-    from pathly_orchestrator.db.queries.comms_embeddings import store_embedding
-    from pathly_orchestrator.runner.embeddings import embed
+    from sky_tower_orchestrator.db.connection import get_db, retrieval_status
+    from sky_tower_orchestrator.db.queries.comms_embeddings import store_embedding
+    from sky_tower_orchestrator.runner.embeddings import embed
 
     conn = get_db()
     status = retrieval_status(conn)

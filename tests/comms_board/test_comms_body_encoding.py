@@ -19,12 +19,12 @@ import json
 
 import pytest
 
-from pathly_orchestrator.http_server.blueprints.comms._helpers import read_json_body
+from sky_tower_orchestrator.http_server.blueprints.comms._helpers import read_json_body
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -65,7 +65,7 @@ def test_every_comms_post_route_reads_a_cp1252_body(client):
     NameError/ImportError (the helper used but not imported — a wiring mistake that is easy
     to make when touching many files at once, and did happen while writing this).
     """
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     body = _cp1252_body()
     rejected: list[str] = []
@@ -88,7 +88,7 @@ def test_every_comms_post_route_reads_a_cp1252_body(client):
 
 def test_the_sweep_actually_covered_the_surface(client):
     """Guard the sweep from silently passing because it enumerated nothing."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     paths = _comms_post_paths(app)
     assert len(paths) >= 30, f"only {len(paths)} comms POST routes found"
@@ -112,7 +112,7 @@ def test_task_fail_reason_is_the_case_that_bit(client):
 
 @pytest.mark.parametrize("encoding", ["utf-8", "cp1252"])
 def test_helper_decodes_both_encodings(client, encoding):
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     payload = {"text": "smart — quote"}
     with app.test_request_context(
@@ -136,7 +136,7 @@ def test_helper_decodes_both_encodings(client, encoding):
 def test_helper_falls_back_to_its_default(client, raw, default, expected):
     """Each caller keeps the contract it already had: None for the routes that 400 on a bad
     body, {} for the ones that fall through to their own defaults."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     with app.test_request_context("/x", method="POST", data=raw):
         assert read_json_body(default) == expected
@@ -145,7 +145,7 @@ def test_helper_falls_back_to_its_default(client, raw, default, expected):
 def test_helper_ignores_a_missing_content_type(client):
     """Deliberate: an agent's curl that omits the JSON header is still understood. This is
     what /comms/post has always done, and it is why the helper reads get_data()."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     with app.test_request_context(
         "/x", method="POST", data=b'{"text": "hi"}', content_type="text/plain"

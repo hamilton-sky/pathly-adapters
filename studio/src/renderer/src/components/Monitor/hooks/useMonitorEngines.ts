@@ -29,7 +29,7 @@ export function useMonitorEngines(feature: string | null): MonitorEngine[] {
   // Mirror the live spawn state from the main process (same wiring CliMonitorBar uses) so the
   // board updates even when the floating CLI monitor is closed.
   useEffect(() => {
-    const api = window.pathly?.terminal
+    const api = window.tower?.terminal
     if (!api?.onSpawnState) return
     return api.onSpawnState((st) => useTerminalStore.getState().setSpawnQueue(st))
   }, [])

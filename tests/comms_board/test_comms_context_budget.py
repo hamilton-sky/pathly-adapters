@@ -14,7 +14,7 @@ test_board_context_settings.py.
 
 from __future__ import annotations
 
-from pathly_orchestrator.runner.context_budget import (
+from sky_tower_orchestrator.runner.context_budget import (
     CONTEXT_CHAR_BUDGET,
     allocate_budget,
     select_within_budget,
@@ -22,8 +22,8 @@ from pathly_orchestrator.runner.context_budget import (
 
 
 def _stub_common(monkeypatch):
-    import pathly_orchestrator.db.queries.comms as cq
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.db.queries.comms as cq
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(cq, "get_pending_decisions", lambda *a, **k: [])
     monkeypatch.setattr(cq, "get_active_escalations", lambda *a, **k: [])
@@ -44,7 +44,7 @@ def _row(mid: str, text: str) -> dict:
 def test_chatty_feature_board_does_not_starve_cross_tier(monkeypatch):
     """The regression: 3 long feature notes must not consume project+global slots."""
     cq = _stub_common(monkeypatch)
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     # Sized against the DEFAULT budget so the assertion tracks the configured value
     # rather than a literal: 4 notes at half the feature tier's share (0.5 * budget)

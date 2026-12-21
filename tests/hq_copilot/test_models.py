@@ -12,7 +12,7 @@ SCOPE = "hqmodels"
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -20,7 +20,7 @@ def client():
 
 
 def _seed(conn):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     post_message(
         conn,
@@ -36,15 +36,15 @@ def _seed(conn):
 def test_default_settings_resolve():
     # NOTE: ticket 01 settled hq.default_model = "qwen3-8b"; the Done-when
     # line naming phi-4-mini was written before that settlement and is stale.
-    from pathly_orchestrator import hq_models
+    from sky_tower_orchestrator import hq_models
 
     assert hq_models.hq_default_model() == "qwen3-8b"
     assert hq_models.hq_budget_tokens() == 6000
 
 
 def test_settings_overrides_and_garbage_fallback():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.hq_settings import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.hq_settings import (
         get_hq_budget_tokens,
         get_hq_default_model,
         get_hq_packet_order,
@@ -68,7 +68,7 @@ def test_settings_overrides_and_garbage_fallback():
 
 
 def test_eligibility_windows():
-    from pathly_orchestrator import hq_models
+    from sky_tower_orchestrator import hq_models
 
     # 128k window is eligible at the default budget (needs 16000).
     assert hq_models.hq_eligible("phi-4-mini", 6000) is True
@@ -80,7 +80,7 @@ def test_eligibility_windows():
 
 
 def test_small_window_ineligible(monkeypatch):
-    from pathly_orchestrator import hq_models
+    from sky_tower_orchestrator import hq_models
 
     monkeypatch.setitem(hq_models.MODEL_CONTEXT_WINDOWS, "tiny-4k", 4096)
     assert hq_models.hq_eligible("tiny-4k", 6000) is False
@@ -89,8 +89,8 @@ def test_small_window_ineligible(monkeypatch):
 
 
 def test_endpoint_reports_eligibility(client):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator import hq_models
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator import hq_models
 
     _seed(get_db())
     r = client.get(f"/hq/context?board={SCOPE}&model=phi-4-mini")

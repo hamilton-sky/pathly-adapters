@@ -2,7 +2,7 @@
 
 A ``type: answer`` post frees the tasks parked on its question the moment it is written, before
 the router measures what the consult changed, so a consult delivers its answer in its completion
-summary and Pathly posts it. ``consult_guard`` (a ``before_request``) answers 403 to a
+summary and Sky Tower posts it. ``consult_guard`` (a ``before_request``) answers 403 to a
 ``POST /comms/answer``, and to a ``POST /comms/post`` with ``"type": "answer"``, from a live run
 token whose run id starts ``consult-``. Its other posts pass, and so does an answer from anyone
 else. A revoked consult token is still ``run_token_guard``'s 401.
@@ -12,27 +12,30 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token, revoke_run_tokens
-from pathly_orchestrator.db.queries.task_waits import park_task
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.run_tokens import (
+    mint_run_token,
+    revoke_run_tokens,
+)
+from sky_tower_orchestrator.db.queries.task_waits import park_task
 
 BOARD, SCOPE, ROOT = "feature", "feat-consult-guard", "/proj"
 CONSULT_RUN = "consult-0123456789ab"
-REFUSAL = "a consult answers in its completion summary; Pathly posts the answer"
+REFUSAL = "a consult answers in its completion summary; Sky Tower posts the answer"
 
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -95,12 +98,12 @@ def _post(client, token: str | None, qid: str | None, msg_type: str, to: str = "
     }
     if qid is not None:
         body["reply_to"] = qid
-    headers = {"X-Pathly-Run-Token": token} if token else {}
+    headers = {"X-Tower-Run-Token": token} if token else {}
     return client.post("/comms/post", json=body, headers=headers)
 
 
 def _answer_route(client, token: str | None, qid: str):
-    headers = {"X-Pathly-Run-Token": token} if token else {}
+    headers = {"X-Tower-Run-Token": token} if token else {}
     return client.post(
         "/comms/answer",
         json={"question_id": qid, "answer": "use sqlite"},
@@ -186,7 +189,7 @@ def test_a_body_that_is_not_json_reaches_the_route(client):
     resp = client.post(
         "/comms/post",
         data=b"not json",
-        headers={"X-Pathly-Run-Token": token, "Content-Type": "application/json"},
+        headers={"X-Tower-Run-Token": token, "Content-Type": "application/json"},
     )
     assert resp.status_code == 400
     assert resp.get_json() == {"error": "Missing or invalid JSON body"}

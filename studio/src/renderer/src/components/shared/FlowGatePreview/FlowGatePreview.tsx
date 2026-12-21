@@ -40,12 +40,12 @@ export function FlowGatePreview({ flow, boardKey, interactive, onConfirm, onCanc
   const [splitOpen, setSplitOpen] = useState(false)
   // Stepper layout — remembered across opens so it stays how you left it.
   const [orientation, setOrientation] = useState<'vertical' | 'horizontal'>(
-    () => (localStorage.getItem('pathly:flowGateOrientation') === 'horizontal' ? 'horizontal' : 'vertical'),
+    () => (localStorage.getItem('tower:flowGateOrientation') === 'horizontal' ? 'horizontal' : 'vertical'),
   )
   function toggleOrientation(): void {
     setOrientation((o) => {
       const next = o === 'vertical' ? 'horizontal' : 'vertical'
-      try { localStorage.setItem('pathly:flowGateOrientation', next) } catch { /* localStorage may be unavailable */ }
+      try { localStorage.setItem('tower:flowGateOrientation', next) } catch { /* localStorage may be unavailable */ }
       return next
     })
   }

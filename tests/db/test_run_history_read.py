@@ -15,18 +15,18 @@ import sqlite3
 
 import pytest
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.run_history import upsert_run
-from pathly_orchestrator.db.queries.run_history_read import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.run_history import upsert_run
+from sky_tower_orchestrator.db.queries.run_history_read import (
     _classify_kind,
     get_run_detail,
     list_runs,
 )
-from pathly_orchestrator.db.queries.run_log import (
+from sky_tower_orchestrator.db.queries.run_log import (
     update_run_log_stdout,
     write_run_log_spawn,
 )
-from pathly_orchestrator.supervisor.dispatch import overlay_live_status
+from sky_tower_orchestrator.supervisor.dispatch import overlay_live_status
 
 # --- shared synthetic scenario -------------------------------------------------------------
 PR = "C:/tmp/synthproj"
@@ -319,7 +319,7 @@ def test_get_run_detail_unknown_run_id_returns_run_none() -> None:
 def test_overlay_attaches_capabilities_and_upgrades_running(monkeypatch) -> None:
     from types import SimpleNamespace
 
-    from pathly_orchestrator.supervisor import registry as reg
+    from sky_tower_orchestrator.supervisor import registry as reg
 
     runs = [
         {"run_id": "r1", "kind": "flow", "status": "done"},

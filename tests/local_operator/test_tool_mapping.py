@@ -33,8 +33,8 @@ SERVER_RUN = (
 
 @pytest.mark.parametrize("name", SERVER_RUN)
 def test_each_server_action_targets_a_registered_route(name):
-    from pathly_orchestrator.http_server import app
-    from pathly_orchestrator.http_server.blueprints.hq._action_exec import route_for
+    from sky_tower_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server.blueprints.hq._action_exec import route_for
 
     args = {
         "run_id": "r1",
@@ -49,7 +49,7 @@ def test_each_server_action_targets_a_registered_route(name):
 
 
 def test_catalog_never_offers_forbidden_actions():
-    from pathly_orchestrator.hq_actions import CATALOG, NEVER_OFFERED
+    from sky_tower_orchestrator.hq_actions import CATALOG, NEVER_OFFERED
 
     assert not {a.name for a in CATALOG} & NEVER_OFFERED
     assert {a.name for a in CATALOG} >= set(SERVER_RUN)
@@ -83,7 +83,7 @@ def test_stop_and_resume(client):  # noqa: F811
 
 
 def test_retry_restarts_a_finished_flow_run(client, monkeypatch):  # noqa: F811
-    import pathly_orchestrator.supervisor.api as api
+    import sky_tower_orchestrator.supervisor.api as api
 
     calls = []
 
@@ -103,7 +103,7 @@ def test_retry_restarts_a_finished_flow_run(client, monkeypatch):  # noqa: F811
 
 
 def test_run_goal_and_plan_goal_use_the_goal_routes(client, monkeypatch):  # noqa: F811
-    import pathly_orchestrator.supervisor.goal_run as goal_run
+    import sky_tower_orchestrator.supervisor.goal_run as goal_run
 
     started, planned = [], []
     monkeypatch.setattr(
@@ -133,7 +133,7 @@ def test_run_goal_and_plan_goal_use_the_goal_routes(client, monkeypatch):  # noq
 
 def test_a_spawn_refusal_reaches_the_card(client, monkeypatch):  # noqa: F811
     """A busy board / cost ceiling is the route's own refusal — relayed, not retried."""
-    import pathly_orchestrator.supervisor.goal_run as goal_run
+    import sky_tower_orchestrator.supervisor.goal_run as goal_run
 
     calls = []
     monkeypatch.setattr(

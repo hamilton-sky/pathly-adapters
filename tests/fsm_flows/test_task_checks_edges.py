@@ -34,14 +34,14 @@ from task_checks_support import (
     skipped,
 )
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms_tasks import complete_task
-from pathly_orchestrator.db.queries.task_proof import set_floor_allow
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms_tasks import complete_task
+from sky_tower_orchestrator.db.queries.task_proof import set_floor_allow
 
 
 def test_the_gate_is_registered():
-    from pathly_orchestrator.fsm.gates import _CHECKS
-    from pathly_orchestrator.fsm.gates.task_checks import check_task_checks
+    from sky_tower_orchestrator.fsm.gates import _CHECKS
+    from sky_tower_orchestrator.fsm.gates.task_checks import check_task_checks
 
     assert _CHECKS["task_checks"] is check_task_checks
 
@@ -85,7 +85,7 @@ def test_goal_loop_carries_the_gate_last():
 
 @pytest.mark.parametrize("name", ["team", "team-build"])
 def test_the_exit_requirement_says_the_checks_are_run_by_the_supervisor(name):
-    from pathly_orchestrator.fsm_compose_responses import _exit_requirement
+    from sky_tower_orchestrator.fsm_compose_responses import _exit_requirement
 
     text = _exit_requirement(load(name), "BUILDING") or ""
 
@@ -175,7 +175,7 @@ def test_a_run_with_no_proof_base_skips_the_gate(repo, flow):
 
 
 def test_unreadable_tasks_skip_the_gate(repo, flow, monkeypatch):
-    from pathly_orchestrator.db.queries import task_proof
+    from sky_tower_orchestrator.db.queries import task_proof
 
     def broken(*_args, **_kwargs):
         raise RuntimeError("db down")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.supervisor.isolation import (
+from sky_tower_orchestrator.supervisor.isolation import (
     LaneIsolation,
     TaskWorkspace,
     WorktreeIsolation,
@@ -17,7 +17,7 @@ class _FakeState:
     def __init__(
         self,
         project_root: str = "/repo",
-        db_path: str = "/db/pathly.db",
+        db_path: str = "/db/tower.db",
         fsm_port: int = 8765,
     ):
         self.project_root = project_root
@@ -42,7 +42,7 @@ class TestLaneIsolation:
         iso = LaneIsolation()
         state = _FakeState(
             project_root="/my/repo",
-            db_path="/home/user/.pathly/pathly.db",
+            db_path="/home/user/.sky-tower/tower.db",
             fsm_port=8765,
         )
         task = {"id": "task-abc-123", "lane": "backend"}
@@ -51,15 +51,15 @@ class TestLaneIsolation:
 
         assert isinstance(ws, TaskWorkspace)
         assert ws.cwd == "/my/repo"
-        assert ws.env["PATHLY_DB_PATH"] == "/home/user/.pathly/pathly.db"
-        assert ws.env["PATHLY_FSM_HTTP_PORT"] == "8765"
+        assert ws.env["SKY_TOWER_DB_PATH"] == "/home/user/.sky-tower/tower.db"
+        assert ws.env["SKY_TOWER_FSM_HTTP_PORT"] == "8765"
         assert ws.lease_id == "task-abc-123"
 
     def test_acquire_port_is_stringified(self):
         iso = LaneIsolation()
         state = _FakeState(fsm_port=9999)
         ws = iso.acquire({"id": "t1"}, state)
-        assert ws.env["PATHLY_FSM_HTTP_PORT"] == "9999"
+        assert ws.env["SKY_TOWER_FSM_HTTP_PORT"] == "9999"
 
     def test_release_is_noop(self):
         iso = LaneIsolation()

@@ -120,7 +120,7 @@ export function registerShellHandlers(win: BrowserWindow): void {
     const send = (d: Buffer): void => win.webContents.send('shell:output', d.toString())
 
     return new Promise<number | null>((resolve) => {
-      const pip = spawn(python, ['-m', 'pip', 'install', '--upgrade', 'pathly-adapters'], { stdio: 'pipe' })
+      const pip = spawn(python, ['-m', 'pip', 'install', '--upgrade', 'sky-tower'], { stdio: 'pipe' })
       pip.stdout?.on('data', send)
       pip.stderr?.on('data', send)
       pip.on('close', (code) => {

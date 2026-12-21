@@ -3,10 +3,10 @@ from unittest.mock import patch
 
 
 def _make_test_db(tmp_path, n_events=2):
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     feature = "test-feature"
-    feature_dir = tmp_path / "pathly" / "features" / feature
+    feature_dir = tmp_path / "tower" / "features" / feature
     feature_dir.mkdir(parents=True)
     conn = _db.get_db()
     project_root = str(tmp_path)
@@ -34,7 +34,7 @@ def _make_test_db(tmp_path, n_events=2):
 
 def _run_cli(argv):
     """Run cli_main() with the given sys.argv and return the SystemExit raised."""
-    from pathly_orchestrator.otel_export import cli_main
+    from sky_tower_orchestrator.otel_export import cli_main
 
     with patch("sys.argv", argv):
         with pytest.raises(SystemExit) as exc_info:
@@ -45,7 +45,7 @@ def _run_cli(argv):
 def test_cli_missing_db(tmp_path):
     exit_exc = _run_cli(
         [
-            "pathly-otel-export",
+            "tower-otel-export",
             "--feature",
             "nonexistent",
             "--endpoint",
@@ -61,12 +61,12 @@ def test_cli_dry_run(tmp_path, monkeypatch, capsys):
     _make_test_db(tmp_path, n_events=2)
     calls = []
     monkeypatch.setattr(
-        "pathly_orchestrator.otel_export._do_export",
+        "sky_tower_orchestrator.otel_export._do_export",
         lambda event, endpoint: calls.append((event, endpoint)),
     )
     exit_exc = _run_cli(
         [
-            "pathly-otel-export",
+            "tower-otel-export",
             "--feature",
             "test-feature",
             "--endpoint",
@@ -87,12 +87,12 @@ def test_cli_exports_spans(tmp_path, monkeypatch, capsys):
     _make_test_db(tmp_path, n_events=2)
     calls = []
     monkeypatch.setattr(
-        "pathly_orchestrator.otel_export._do_export",
+        "sky_tower_orchestrator.otel_export._do_export",
         lambda event, endpoint: calls.append((event, endpoint)),
     )
     exit_exc = _run_cli(
         [
-            "pathly-otel-export",
+            "tower-otel-export",
             "--feature",
             "test-feature",
             "--endpoint",
@@ -108,10 +108,10 @@ def test_cli_exports_spans(tmp_path, monkeypatch, capsys):
 
 
 def test_cli_zero_events(tmp_path, capsys):
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     feature = "test-feature"
-    feature_dir = tmp_path / "pathly" / "features" / feature
+    feature_dir = tmp_path / "tower" / "features" / feature
     feature_dir.mkdir(parents=True)
     conn = _db.get_db()
     _db.append_event(
@@ -127,7 +127,7 @@ def test_cli_zero_events(tmp_path, capsys):
 
     exit_exc = _run_cli(
         [
-            "pathly-otel-export",
+            "tower-otel-export",
             "--feature",
             feature,
             "--endpoint",
@@ -148,12 +148,12 @@ def test_cli_export_failure_exits_1(tmp_path, monkeypatch):
         raise OSError("network error")
 
     monkeypatch.setattr(
-        "pathly_orchestrator.otel_export._do_export",
+        "sky_tower_orchestrator.otel_export._do_export",
         _raise,
     )
     exit_exc = _run_cli(
         [
-            "pathly-otel-export",
+            "tower-otel-export",
             "--feature",
             "test-feature",
             "--endpoint",
@@ -166,10 +166,10 @@ def test_cli_export_failure_exits_1(tmp_path, monkeypatch):
 
 
 def test_cli_non_agent_done_events_skipped(tmp_path, monkeypatch):
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     feature = "test-feature"
-    feature_dir = tmp_path / "pathly" / "features" / feature
+    feature_dir = tmp_path / "tower" / "features" / feature
     feature_dir.mkdir(parents=True)
     conn = _db.get_db()
     project_root = str(tmp_path)
@@ -204,12 +204,12 @@ def test_cli_non_agent_done_events_skipped(tmp_path, monkeypatch):
 
     calls = []
     monkeypatch.setattr(
-        "pathly_orchestrator.otel_export._do_export",
+        "sky_tower_orchestrator.otel_export._do_export",
         lambda event, endpoint: calls.append((event, endpoint)),
     )
     exit_exc = _run_cli(
         [
-            "pathly-otel-export",
+            "tower-otel-export",
             "--feature",
             feature,
             "--endpoint",

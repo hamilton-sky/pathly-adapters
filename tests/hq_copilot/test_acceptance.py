@@ -33,8 +33,8 @@ def _now_iso() -> str:
 
 
 def _seed(conn):
-    from pathly_orchestrator.db.queries.comms_messages import post_message
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     g1 = post_message(
         conn,
@@ -103,7 +103,7 @@ def _seed(conn):
 
 @pytest.fixture()
 def board():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     _seed(conn)
@@ -112,7 +112,7 @@ def board():
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -143,7 +143,7 @@ def _ask(client, message: str) -> dict:
 def test_prompt_carries_board_facts(board, client):
     """The turn Studio sends the model (POST /hq/prompt) names the pending
     question with its options and goal, the run's stage, and goal progress."""
-    from pathly_orchestrator.hq_prompt import HQ_SYSTEM_PROMPT
+    from sky_tower_orchestrator.hq_prompt import HQ_SYSTEM_PROMPT
 
     turn = _ask(client, "what needs my attention?")
     assert turn["redirect"] is None
@@ -184,7 +184,7 @@ def _db_snapshot(conn) -> dict:
 
 
 def test_hq_answer_path_writes_nothing(board, client):
-    from pathly_orchestrator.hq_prompt import build_hq_prompt
+    from sky_tower_orchestrator.hq_prompt import build_hq_prompt
 
     before = _db_snapshot(board)
     # The full HQ answer path: the turn Studio fetches, the one-string form,
@@ -199,7 +199,7 @@ def test_hq_answer_path_writes_nothing(board, client):
 
 
 def test_action_redirect_zero_model_calls(board, client, monkeypatch):
-    from pathly_orchestrator import hq_prompt
+    from sky_tower_orchestrator import hq_prompt
 
     calls: list = []
 

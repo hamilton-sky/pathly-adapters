@@ -37,8 +37,8 @@ RUN_WAIT = 60.0
 
 
 def printed_token(payload: dict) -> str:
-    """What an agent prints that leaks its credential (``env | grep PATHLY``)."""
-    return f"PATHLY_RUN_TOKEN: {payload['run_token']}\n"
+    """What an agent prints that leaks its credential (``env | grep SKY_TOWER``)."""
+    return f"SKY_TOWER_RUN_TOKEN: {payload['run_token']}\n"
 
 
 class AgentHost(SpawnHost):
@@ -47,7 +47,7 @@ class AgentHost(SpawnHost):
     in a ``with`` block keeps its request context on its own thread."""
 
     def __init__(self) -> None:
-        from pathly_orchestrator.http_server import app
+        from sky_tower_orchestrator.http_server import app
 
         super().__init__()
         self.client = app.test_client()
@@ -55,8 +55,8 @@ class AgentHost(SpawnHost):
         self.spawns: list[dict] = []
 
     def _handle(self, payload: dict) -> None:
-        from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
-        from pathly_orchestrator.supervisor.registry import get_run
+        from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
+        from sky_tower_orchestrator.supervisor.registry import get_run
 
         if payload.get("type") != "TERMINAL_SPAWN" or payload.get("interactive"):
             super()._handle(payload)
@@ -310,7 +310,7 @@ def git_project(root: Path) -> None:
     def git(*args: str) -> None:
         subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
-    (root / ".gitignore").write_text("pathly/**/BOARD.json\nEVENTS.jsonl\n")
+    (root / ".gitignore").write_text("tower/**/BOARD.json\nEVENTS.jsonl\n")
     git("init", "-q")
     git("config", "user.email", "test@example.com")
     git("config", "user.name", "test")

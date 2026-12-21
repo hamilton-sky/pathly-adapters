@@ -32,8 +32,8 @@ describe('claimChiefHookSecret', () => {
     expect(init.method).toBe('POST')
     expect(JSON.parse(String(init.body))).toEqual({ run_id: CHIEF })
     const headers = init.headers as Record<string, string>
-    expect(headers['X-Pathly-Secret']).toBe('made-up-api-secret')
-    expect(Object.keys(headers).map((h) => h.toLowerCase())).not.toContain('x-pathly-run-token')
+    expect(headers['X-Tower-Secret']).toBe('made-up-api-secret')
+    expect(Object.keys(headers).map((h) => h.toLowerCase())).not.toContain('x-tower-run-token')
   })
 
   it('returns null when the claim answers 409 (a second claim: the server closed the chief)', async () => {

@@ -8,7 +8,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app, _rate_counters
+    from sky_tower_orchestrator.http_server import app, _rate_counters
 
     _rate_counters.clear()
     app.config["TESTING"] = True
@@ -100,7 +100,7 @@ def test_project_open_missing_dir_returns_empty(client):
 
 
 def test_project_open_with_plans_dir(client, tmp_path):
-    plans_dir = tmp_path / "pathly" / "plans"
+    plans_dir = tmp_path / "tower" / "plans"
     plans_dir.mkdir(parents=True)
     (plans_dir / "feature-a").mkdir()
     (plans_dir / "feature-b").mkdir()
@@ -138,7 +138,7 @@ def test_skill_override_valid_returns_200(client):
                 "feature": "my-feature",
                 "run_id": "abc123",
                 "stage": "BUILD",
-                "skill_name": "pathly-build",
+                "skill_name": "tower-build",
             }
         ),
         content_type="application/json",

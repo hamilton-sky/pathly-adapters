@@ -2,7 +2,7 @@
 
 The server stores only sha256 of each run token, so ``db/secret_scan.py`` finds a token by
 hashing every 43-character window of a URL-safe run and looking the hash up in ``run_tokens``,
-plus whatever follows ``PATHLY_RUN_TOKEN=`` / ``PATHLY_RUN_TOKEN:``.
+plus whatever follows ``SKY_TOWER_RUN_TOKEN=`` / ``SKY_TOWER_RUN_TOKEN:``.
 """
 
 from __future__ import annotations
@@ -13,9 +13,12 @@ import secrets
 
 import pytest
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token, revoke_run_tokens
-from pathly_orchestrator.db.secret_scan import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.run_tokens import (
+    mint_run_token,
+    revoke_run_tokens,
+)
+from sky_tower_orchestrator.db.secret_scan import (
     REDACTED,
     contains_secret_hash,
     find_run_tokens,
@@ -25,7 +28,7 @@ from pathly_orchestrator.db.secret_scan import (
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -76,26 +79,26 @@ def test_text_without_a_long_run_is_untouched() -> None:
 
 def test_env_patterns_are_redacted_whatever_the_value() -> None:
     conn = get_db()
-    assert find_run_tokens(conn, "PATHLY_RUN_TOKEN=abc123") == ["abc123"]
-    assert find_run_tokens(conn, "PATHLY_RUN_TOKEN: xyz") == ["xyz"]
+    assert find_run_tokens(conn, "SKY_TOWER_RUN_TOKEN=abc123") == ["abc123"]
+    assert find_run_tokens(conn, "SKY_TOWER_RUN_TOKEN: xyz") == ["xyz"]
     assert (
-        redact_run_tokens(conn, "env PATHLY_RUN_TOKEN=abc123 next")
-        == f"env PATHLY_RUN_TOKEN={REDACTED} next"
+        redact_run_tokens(conn, "env SKY_TOWER_RUN_TOKEN=abc123 next")
+        == f"env SKY_TOWER_RUN_TOKEN={REDACTED} next"
     )
     assert (
-        redact_run_tokens(conn, 'echo "PATHLY_RUN_TOKEN: xyz"')
-        == f'echo "PATHLY_RUN_TOKEN: {REDACTED}"'
+        redact_run_tokens(conn, 'echo "SKY_TOWER_RUN_TOKEN: xyz"')
+        == f'echo "SKY_TOWER_RUN_TOKEN: {REDACTED}"'
     )
 
 
 def test_shell_references_are_left_alone() -> None:
     conn = get_db()
     for text in (
-        'echo "PATHLY_RUN_TOKEN: $PATHLY_RUN_TOKEN"',
-        'PATHLY_RUN_TOKEN="$PATHLY_RUN_TOKEN" pathly api GET /health',
-        "curl -H 'X-Pathly-Run-Token: $PATHLY_RUN_TOKEN' http://x",
-        'test -n "${PATHLY_RUN_TOKEN:-}"',
-        "uses $PATHLY_RUN_TOKEN",
+        'echo "SKY_TOWER_RUN_TOKEN: $SKY_TOWER_RUN_TOKEN"',
+        'SKY_TOWER_RUN_TOKEN="$SKY_TOWER_RUN_TOKEN" tower api GET /health',
+        "curl -H 'X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN' http://x",
+        'test -n "${SKY_TOWER_RUN_TOKEN:-}"',
+        "uses $SKY_TOWER_RUN_TOKEN",
     ):
         assert find_run_tokens(conn, text) == [], text
         assert redact_run_tokens(conn, text) == text, text
@@ -103,7 +106,7 @@ def test_shell_references_are_left_alone() -> None:
 
 def test_redaction_is_idempotent() -> None:
     conn = get_db()
-    once = redact_run_tokens(conn, "PATHLY_RUN_TOKEN: abc")
+    once = redact_run_tokens(conn, "SKY_TOWER_RUN_TOKEN: abc")
     assert redact_run_tokens(conn, once) == once
 
 
@@ -118,7 +121,7 @@ def test_contains_secret_hash() -> None:
 
 
 def test_direct_fsm_events_append_is_redacted() -> None:
-    from pathly_orchestrator.db.queries.fsm_events import append_event
+    from sky_tower_orchestrator.db.queries.fsm_events import append_event
 
     conn = get_db()
     token = _mint(conn, "run-ev")
@@ -129,7 +132,7 @@ def test_direct_fsm_events_append_is_redacted() -> None:
         {
             "type": "AGENT_DONE",
             "summary": f"printed {token}",
-            "error": f"PATHLY_RUN_TOKEN: {token}",
+            "error": f"SKY_TOWER_RUN_TOKEN: {token}",
             "nested": {"result": [f"a{token}"]},
             "total_tokens": 5,
         },
@@ -140,20 +143,20 @@ def test_direct_fsm_events_append_is_redacted() -> None:
     assert token not in payload
     event = json.loads(payload)
     assert event["summary"] == f"printed {REDACTED}"
-    assert event["error"] == f"PATHLY_RUN_TOKEN: {REDACTED}"
+    assert event["error"] == f"SKY_TOWER_RUN_TOKEN: {REDACTED}"
     assert event["nested"]["result"] == [f"a{REDACTED}"]
     assert event["total_tokens"] == 5
 
 
 def test_artifact_row_is_redacted() -> None:
-    from pathly_orchestrator.db.queries.comms_artifacts import insert_artifact
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_artifacts import insert_artifact
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     conn = get_db()
     token = _mint(conn, "run-art")
     mid = post_message(conn, "feature", "feat", "builder", type="artifact", text="a")
     aid = insert_artifact(
-        conn, mid, "pathly/x.md", title=f"t {token}", summary=f"s {token}"
+        conn, mid, "tower/x.md", title=f"t {token}", summary=f"s {token}"
     )
     row = conn.execute(
         "SELECT title, summary FROM comms_artifacts WHERE id=?", (aid,)
@@ -162,7 +165,7 @@ def test_artifact_row_is_redacted() -> None:
 
 
 def test_post_and_edited_post_are_redacted() -> None:
-    from pathly_orchestrator.db.queries.comms_messages import (
+    from sky_tower_orchestrator.db.queries.comms_messages import (
         post_message,
         update_message_text,
     )
@@ -193,7 +196,7 @@ def test_post_and_edited_post_are_redacted() -> None:
 
 
 def test_run_log_writes_are_redacted() -> None:
-    from pathly_orchestrator.db.queries.run_log import (
+    from sky_tower_orchestrator.db.queries.run_log import (
         get_run_log,
         update_run_log_stdout,
         write_run_log_spawn,
@@ -205,20 +208,20 @@ def test_run_log_writes_are_redacted() -> None:
         conn,
         "run-log",
         "BUILDING",
-        'echo "PATHLY_RUN_TOKEN: $PATHLY_RUN_TOKEN"',
+        'echo "SKY_TOWER_RUN_TOKEN: $SKY_TOWER_RUN_TOKEN"',
         board_context_injected=f"ctx {token}",
         stdin=None,
     )
-    update_run_log_stdout(conn, "run-log", f"PATHLY_RUN_TOKEN: {token}\n")
+    update_run_log_stdout(conn, "run-log", f"SKY_TOWER_RUN_TOKEN: {token}\n")
     (row,) = get_run_log(conn, "run-log")
-    assert row["prompt_sent"] == 'echo "PATHLY_RUN_TOKEN: $PATHLY_RUN_TOKEN"'
+    assert row["prompt_sent"] == 'echo "SKY_TOWER_RUN_TOKEN: $SKY_TOWER_RUN_TOKEN"'
     assert row["board_context_injected"] == f"ctx {REDACTED}"
     assert row["stdin"] is None
-    assert row["stdout"] == f"PATHLY_RUN_TOKEN: {REDACTED}\n"
+    assert row["stdout"] == f"SKY_TOWER_RUN_TOKEN: {REDACTED}\n"
 
 
 def _task(conn, scope: str) -> str:
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     mid = post_message(conn, "feature", scope, "planner", type="task", text="do it")
     conn.execute(
@@ -229,11 +232,11 @@ def _task(conn, scope: str) -> str:
 
 
 def test_task_failure_reason_is_stored_redacted() -> None:
-    from pathly_orchestrator.supervisor.task_retry import resolve_task_failure
+    from sky_tower_orchestrator.supervisor.task_retry import resolve_task_failure
 
     conn = get_db()
     token = _mint(conn, "run-task")
-    reason = f"failed after printing PATHLY_RUN_TOKEN: {token}"
+    reason = f"failed after printing SKY_TOWER_RUN_TOKEN: {token}"
     kwargs = dict(board="feature", goal_id=None, text="do it", lane="default")
 
     retried = _task(conn, "feat-retry")
@@ -272,7 +275,7 @@ def test_task_failure_reason_is_stored_redacted() -> None:
 
 
 def test_fail_task_redacts_the_reason_before_its_length_cap() -> None:
-    from pathly_orchestrator.db.queries.comms import fail_task
+    from sky_tower_orchestrator.db.queries.comms import fail_task
 
     conn = get_db()
     token = _mint(conn, "run-fail-cap")
@@ -287,16 +290,16 @@ def test_fail_task_redacts_the_reason_before_its_length_cap() -> None:
 
 
 def test_update_artifact_summary_stores_the_summary_redacted() -> None:
-    from pathly_orchestrator.db.queries.comms_artifacts import (
+    from sky_tower_orchestrator.db.queries.comms_artifacts import (
         insert_artifact,
         update_artifact_summary,
     )
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     conn = get_db()
     token = _mint(conn, "run-summary")
     mid = post_message(conn, "feature", "feat-sum", "builder", text="artifact")
-    art_id = insert_artifact(conn, mid, "pathly/y.md", title="y", summary="old")
+    art_id = insert_artifact(conn, mid, "tower/y.md", title="y", summary="old")
     for count in (None, 7):
         update_artifact_summary(conn, art_id, f"s {token} e", token_count=count)
         stored = conn.execute(
@@ -308,8 +311,8 @@ def test_update_artifact_summary_stores_the_summary_redacted() -> None:
 def test_post_message_redacts_before_taking_the_write_lock(monkeypatch) -> None:
     import threading
 
-    from pathly_orchestrator.db import connection
-    from pathly_orchestrator.db.queries import comms_messages
+    from sky_tower_orchestrator.db import connection
+    from sky_tower_orchestrator.db.queries import comms_messages
 
     held: list[bool] = []
     real = comms_messages.redact_run_tokens

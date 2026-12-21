@@ -16,7 +16,7 @@ def _compose_or_read(
     if not compose_key:
         return raw
     try:
-        from pathly_orchestrator.compose import compose_skill, load_manifest
+        from sky_tower_orchestrator.compose import compose_skill, load_manifest
 
         if compose_key in (load_manifest().get("skills") or {}):
             return compose_skill(compose_key, adapter or "claude")
@@ -64,7 +64,9 @@ def stitch_skill(
         body = body.replace("{{" + key + "}}", str(val))
 
     if flows_dest is not None:
-        body = body.replace("src/pathly_data/core/flows/", flows_dest.as_posix() + "/")
+        body = body.replace(
+            "src/sky_tower_data/core/flows/", flows_dest.as_posix() + "/"
+        )
 
     # Prepend YAML frontmatter — required by hosts like Codex that identify skills
     # by reading the frontmatter block at the top of the skill file.

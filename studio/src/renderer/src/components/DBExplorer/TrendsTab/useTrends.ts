@@ -53,7 +53,7 @@ export function useTrends(
     setLoading(true)
     setError(null)
 
-    window.pathly.db.trends(featureName, 126).then((res) => {
+    window.tower.db.trends(featureName, 126).then((res) => {
       if (cancelled) return
       const trends = Array.isArray(res?.trends) ? res.trends : []
       setBuckets(trends)

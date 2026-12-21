@@ -45,7 +45,7 @@ def acknowledge(client, chief, message_id):
 
 def feature_dir(root: Path, name: str = DEMO, archived: bool = False) -> Path:
     """The folder a feature of ``root`` lives in (live, or under ``features/.archive``)."""
-    base = root / "pathly" / "features"
+    base = root / "tower" / "features"
     folder = (base / ".archive" / name) if archived else (base / name)
     folder.mkdir(parents=True)
     return folder
@@ -53,7 +53,7 @@ def feature_dir(root: Path, name: str = DEMO, archived: bool = False) -> Path:
 
 def row(board: str, scope: str, type_: str = "decision", **extra) -> str:
     """A board row posted with no token; returns its id."""
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     return post_message(
         db(),
@@ -77,7 +77,7 @@ def feature_row(scope: str = DEMO, type_: str = "decision", **extra) -> str:
 
 def record_run(root: Path | str, run_id: str, status: str = "running") -> str:
     """A run the history knows (the identity every spawn writes before its process starts)."""
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     upsert_run(db(), str(root), DEMO, run_id, status)
     return run_id
@@ -85,7 +85,7 @@ def record_run(root: Path | str, run_id: str, status: str = "running") -> str:
 
 def hold(board: str, scope: str, run_id: str) -> None:
     """Make ``run_id`` the holder of a board: a run that only the board lock knows."""
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     assert board_lock.acquire(board, scope, run_id)
 
@@ -99,7 +99,7 @@ def rows_named(text: str) -> int:
 @pytest.fixture(autouse=True)
 def _boards_are_free():
     """A board lock a test takes is given back, so no test sees another's run."""
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     with board_lock._lock:
         board_lock._held.clear()
@@ -111,7 +111,7 @@ def _boards_are_free():
 @pytest.fixture()
 def stubs(monkeypatch) -> dict[str, list]:
     """The agents the routes would start, replaced by records of the call."""
-    from pathly_orchestrator.supervisor import board_run, goal_executor, goal_run
+    from sky_tower_orchestrator.supervisor import board_run, goal_executor, goal_run
 
     started: dict[str, list] = {"goal": [], "decompose": [], "board": []}
 

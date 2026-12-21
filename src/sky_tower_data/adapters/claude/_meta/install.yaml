@@ -1,0 +1,16 @@
+﻿host: claude
+destination: ~/.claude/agents/
+files:
+  - source: agents/
+skills:
+  destination: ~/.claude/skills/
+  structure: nested
+templates:
+  destination: ~/.claude/plugins/tower/templates
+telemetry: true
+mcp:
+  destination: ~/.claude/mcp.json
+hooks:
+  settings_dest: ~/.claude/settings.json
+  Stop:
+    - "{python} -m sky_tower_hooks.stop_telemetry"

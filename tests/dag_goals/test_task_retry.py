@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.supervisor.task_retry import (
+from sky_tower_orchestrator.supervisor.task_retry import (
     build_retry_context,
     detect_deadlocks,
     resolve_max_attempts,
@@ -24,7 +24,7 @@ from pathly_orchestrator.supervisor.task_retry import (
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -32,7 +32,7 @@ def _no_async_embed(monkeypatch):
 def _make_task(
     conn, scope: str, text: str, lane: str = "default", depends_on=None, goal_id=None
 ) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -66,8 +66,8 @@ def test_unconfigured_resolves_to_default():
 
 
 def test_configured_value_resolves():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), "goal.task_max_attempts", "5")
     assert resolve_max_attempts() == 5
@@ -75,15 +75,15 @@ def test_configured_value_resolves():
 
 @pytest.mark.parametrize("bad", ["not-a-number", "0", "-2", ""])
 def test_invalid_or_non_positive_falls_back_to_default(bad):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), "goal.task_max_attempts", bad)
     assert resolve_max_attempts() == 3
 
 
 def test_a_broken_db_falls_back_to_default(monkeypatch):
-    import pathly_orchestrator.db.connection as conn_mod
+    import sky_tower_orchestrator.db.connection as conn_mod
 
     monkeypatch.setattr(
         conn_mod, "get_db", lambda: (_ for _ in ()).throw(RuntimeError("db down"))
@@ -95,7 +95,7 @@ def test_a_broken_db_falls_back_to_default(monkeypatch):
 
 
 def test_retry_task_reverts_to_pending_and_stamps_reason():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     mid = _make_task(conn, "tr-retry", "t")
@@ -114,7 +114,7 @@ def test_retry_task_reverts_to_pending_and_stamps_reason():
 
 
 def test_retry_task_does_not_touch_dependents():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     a = _make_task(conn, "tr-retry-deps", "a")
@@ -148,7 +148,7 @@ def test_attempts_without_a_stashed_reason_has_no_context():
 
 
 def test_resolve_task_failure_retries_under_the_limit():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     mid = _make_task(conn, "tr-decide-retry", "t")
@@ -179,7 +179,7 @@ def test_resolve_task_failure_retries_under_the_limit():
 
 
 def test_resolve_task_failure_escalates_at_the_limit():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     parent = _make_task(conn, "tr-decide-escalate", "p")
@@ -208,7 +208,7 @@ def test_resolve_task_failure_escalates_at_the_limit():
 
 
 def test_resolve_task_failure_posts_a_board_escalation_only_when_escalating():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "tr-decide-escbrd"
@@ -253,7 +253,7 @@ def test_resolve_task_failure_posts_a_board_escalation_only_when_escalating():
 
 
 def test_detect_deadlocks_marks_unsatisfiable_pending_tasks_blocked():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "tr-deadlock"
@@ -267,7 +267,7 @@ def test_detect_deadlocks_marks_unsatisfiable_pending_tasks_blocked():
 
 
 def test_detect_deadlocks_is_noop_when_nothing_pending():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "tr-deadlock-clean"
@@ -279,7 +279,7 @@ def test_detect_deadlocks_is_noop_when_nothing_pending():
 
 
 def test_detect_deadlocks_scoped_by_goal_id():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "tr-deadlock-goal"
@@ -310,9 +310,9 @@ def test_scheduler_retries_a_failing_task_then_succeeds():
     max_attempts=3) must end up 'done', not 'failed' — proves retry is wired
     end-to-end through the REAL scheduler_loop, not just task_retry's unit contract.
     Also proves the retry-context block reaches the next attempt's prompt."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.isolation import SerialIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     conn = get_db()
     scope = "tr-sched-retry"
@@ -353,9 +353,9 @@ def test_scheduler_gives_each_retry_attempt_a_distinct_run_id():
     (invocation_projection matches a BILLING_UPDATE to the MOST RECENT AGENT_DONE
     sharing its run_id, so attempt N+1's row wins). Each attempt must now get its own
     run_id ("sched-<task_id>#<attempt>"), so async billing can never cross attempts."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.isolation import SerialIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     conn = get_db()
     scope = "tr-sched-run-id"
@@ -389,9 +389,9 @@ def test_scheduler_escalates_after_exhausting_retries():
     """A task that ALWAYS fails must end up permanently 'failed' after exactly
     max_attempts (default 3) attempts, with its dependent cascaded to 'blocked' —
     the original no-retry behavior, just delayed until retries are exhausted."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.isolation import SerialIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     conn = get_db()
     scope = "tr-sched-escalate"
@@ -430,9 +430,9 @@ def test_scheduler_detects_deadlock_via_the_shared_extraction():
     must still terminate immediately (not hang) and mark it blocked+deadlocked, via
     the extracted task_retry.detect_deadlocks — proves the extraction out of
     scheduler.py's inline postscript didn't regress the original behavior."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.isolation import SerialIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     conn = get_db()
     scope = "tr-sched-deadlock"

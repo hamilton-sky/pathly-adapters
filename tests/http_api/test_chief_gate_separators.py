@@ -1,6 +1,6 @@
 """chief-agent 08 (round 7): the gate reads "the same directory" the way the host does.
 
-The routes use a request's ``project_root`` as the raw string: ``os.path.join(root, "pathly", ...)``,
+The routes use a request's ``project_root`` as the raw string: ``os.path.join(root, "tower", ...)``,
 ``os.makedirs``, a git working directory. On a POSIX host a backslash is an ordinary file-name
 character, so ``/work/proj\\`` is a sibling folder of ``/work/proj`` and ``\\work\\proj`` is a
 relative path under the server's working directory. The gate used to turn ``\\`` into ``/`` before
@@ -40,7 +40,7 @@ def _host(monkeypatch, windows: bool) -> None:
     that the tests fail for the behaviour, not for the missing switch, before the fix).
     """
     monkeypatch.setattr(
-        "pathly_orchestrator.scope_names.host_is_windows",
+        "sky_tower_orchestrator.scope_names.host_is_windows",
         lambda: windows,
         raising=False,
     )
@@ -163,7 +163,7 @@ def test_a_trailing_slash_is_the_same_directory_and_the_route_runs(
 
 
 def _refusal(body: dict, windows: bool, monkeypatch, rule="/comms/search"):
-    from pathly_orchestrator.http_server.chief_project import project_refusal
+    from sky_tower_orchestrator.http_server.chief_project import project_refusal
 
     _host(monkeypatch, windows)
     return project_refusal(rule, "POST", SESSION, body, MultiDict())
@@ -233,7 +233,7 @@ def test_a_session_root_with_a_backslash_on_a_posix_host_binds_nothing(monkeypat
     """A directory whose name has a backslash cannot be told apart from the spelling that turns
     the backslash into a slash, so a chief opened on one has no root the gate can match.
     """
-    from pathly_orchestrator.http_server.chief_project import project_refusal
+    from sky_tower_orchestrator.http_server.chief_project import project_refusal
 
     _host(monkeypatch, False)
     session = {"project_root": "/tmp/chief-separators/odd\\name"}

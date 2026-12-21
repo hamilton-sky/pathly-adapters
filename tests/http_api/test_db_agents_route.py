@@ -12,7 +12,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -20,8 +20,8 @@ def client():
 
 
 def _seed(role, name, model, project_root=None):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.agent_defs import upsert_agent_definition
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.agent_defs import upsert_agent_definition
 
     upsert_agent_definition(get_db(), project_root, role, name, "", model, [], [])
 

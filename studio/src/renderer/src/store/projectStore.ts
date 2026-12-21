@@ -1,14 +1,14 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { PathlyItem, ProjectEntry, FsmState, FsmEvent } from '../types'
+import type { SkyTowerItem, ProjectEntry, FsmState, FsmEvent } from '../types'
 
 export interface ProjectState {
   projectPath: string
-  pathlyRoot: string
-  pathlyUserHome: string
+  towerRoot: string
+  towerUserHome: string
   projects: ProjectEntry[]
   activeTopic: string | null
-  selectedItem: PathlyItem | null
+  selectedItem: SkyTowerItem | null
   fsmState: FsmState | null
   events: FsmEvent[]
   pipelineStates: string[]
@@ -22,10 +22,10 @@ export interface ProjectState {
   publishing: boolean
   publishLog: string[]
   setProjectPath: (p: string) => void
-  setPathlyRoot: (p: string) => void
-  setPathlyUserHome: (p: string) => void
+  setSkyTowerRoot: (p: string) => void
+  setSkyTowerUserHome: (p: string) => void
   setActiveTopic: (t: string | null) => void
-  setSelectedItem: (item: PathlyItem | null) => void
+  setSelectedItem: (item: SkyTowerItem | null) => void
   addProject: (p: ProjectEntry) => void
   removeProject: (path: string) => void
   updateProject: (path: string, patch: Partial<ProjectEntry>) => void
@@ -44,8 +44,8 @@ export const useProjectStore = create<ProjectState>()(
   persist(
     (set) => ({
       projectPath: '',
-      pathlyRoot: '',
-      pathlyUserHome: '',
+      towerRoot: '',
+      towerUserHome: '',
       projects: [],
       activeTopic: null,
       selectedItem: null,
@@ -58,8 +58,8 @@ export const useProjectStore = create<ProjectState>()(
       publishing: false,
       publishLog: [],
       setProjectPath: (p) => set({ projectPath: p }),
-      setPathlyRoot: (p) => set({ pathlyRoot: p }),
-      setPathlyUserHome: (p) => set({ pathlyUserHome: p }),
+      setSkyTowerRoot: (p) => set({ towerRoot: p }),
+      setSkyTowerUserHome: (p) => set({ towerUserHome: p }),
       setActiveTopic: (t) => set({ activeTopic: t }),
       setSelectedItem: (item) => set({ selectedItem: item }),
       addProject: (p) => set((s) => ({
@@ -83,8 +83,8 @@ export const useProjectStore = create<ProjectState>()(
       clearPublishLog: () => set({ publishLog: [] }),
     }),
     {
-      name: 'pathly-studio-project',
-      partialize: (s) => ({ projects: s.projects, pathlyRoot: s.pathlyRoot }),
+      name: 'tower-studio-project',
+      partialize: (s) => ({ projects: s.projects, towerRoot: s.towerRoot }),
     }
   )
 )

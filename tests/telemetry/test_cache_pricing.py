@@ -11,18 +11,18 @@ import json
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.pricing import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.pricing import (
     PricingRegistry,
     cache_tokens_of,
     estimate_cost,
     estimate_cost_for,
 )
-from pathly_orchestrator.db.queries.fsm_events import append_event
-from pathly_orchestrator.db.queries.invocation_projection import (
+from sky_tower_orchestrator.db.queries.fsm_events import append_event
+from sky_tower_orchestrator.db.queries.invocation_projection import (
     backfill_invocations_from_events,
 )
-from pathly_orchestrator.runner.output import extract_cache_tokens, parse_result
+from sky_tower_orchestrator.runner.output import extract_cache_tokens, parse_result
 
 PR = "C:/cache-proj"
 M = 1_000_000

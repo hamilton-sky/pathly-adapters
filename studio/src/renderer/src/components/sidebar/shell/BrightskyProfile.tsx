@@ -44,7 +44,7 @@ export function BrightskyProfile(): JSX.Element {
     <button
       type="button"
       className={styles.profileSignIn}
-      onClick={() => window.pathly?.brightsky?.login(BRIGHTSKY_BASE_URL)}
+      onClick={() => window.tower?.brightsky?.login(BRIGHTSKY_BASE_URL)}
     >
       <span className={styles.profileSignInDot} />
       Sign in with Brightsky

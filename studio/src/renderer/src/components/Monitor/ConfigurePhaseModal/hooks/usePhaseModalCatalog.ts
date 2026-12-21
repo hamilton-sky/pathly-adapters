@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { PATHLY_API_BASE } from '../../../../lib/config'
+import { SKY_TOWER_API_BASE } from '../../../../lib/config'
 
 export interface CatalogItem {
   name: string  // display key (stem for agents, "dir/stem" for skills)
@@ -7,7 +7,7 @@ export interface CatalogItem {
 }
 
 // The FSM server's installed-core registry — the REAL agent/skill set, available for ANY
-// project. The per-project FS read below only finds `core/` in the Pathly dev repo, so a user
+// project. The per-project FS read below only finds `core/` in the Sky Tower dev repo, so a user
 // project would otherwise show a tiny hardcoded fallback. This also surfaces user-created
 // agents/skills once they land in the installed core.
 //
@@ -20,7 +20,7 @@ async function fetchRegistry(kind: 'agents' | 'skills'): Promise<CatalogItem[]> 
   const cached = _registryCache[kind]
   if (cached) return cached
   try {
-    const r = await fetch(`${PATHLY_API_BASE}/registry/${kind}`)
+    const r = await fetch(`${SKY_TOWER_API_BASE}/registry/${kind}`)
     if (!r.ok) return []
     const data = await r.json()
     const items = Array.isArray(data) ? (data as CatalogItem[]) : []
@@ -37,20 +37,20 @@ export function useAgentCatalog(projectPath: string | null): CatalogItem[] {
   useEffect(() => {
     let cancelled = false
     void (async () => {
-      // 1. The open project's own core dir (Pathly dev repo — reflects uncommitted edits).
+      // 1. The open project's own core dir (Sky Tower dev repo — reflects uncommitted edits).
       const catalog: CatalogItem[] = []
       if (projectPath) {
-        const base = `${projectPath}/src/pathly_data/core/agents`
-        const rootFiles = await window.pathly.fs.list(base).catch(() => [] as string[])
+        const base = `${projectPath}/src/sky_tower_data/core/agents`
+        const rootFiles = await window.tower.fs.list(base).catch(() => [] as string[])
         for (const f of rootFiles) {
           if (f.endsWith('.md') && !f.startsWith('README')) {
             const stem = f.slice(0, -3)
             catalog.push({ name: stem, path: stem })
           }
         }
-        const dirs = await window.pathly.fs.listDirs(base).catch(() => [] as string[])
+        const dirs = await window.tower.fs.listDirs(base).catch(() => [] as string[])
         for (const dir of dirs) {
-          const files = await window.pathly.fs.list(`${base}/${dir}`).catch(() => [] as string[])
+          const files = await window.tower.fs.list(`${base}/${dir}`).catch(() => [] as string[])
           for (const f of files) {
             if (f.endsWith('.md')) {
               const stem = f.slice(0, -3)
@@ -79,11 +79,11 @@ export function useSkillCatalog(projectPath: string | null): CatalogItem[] {
     void (async () => {
       const catalog: CatalogItem[] = []
       if (projectPath) {
-        const base = `${projectPath}/src/pathly_data/core/skills`
-        const dirs = await window.pathly.fs.listDirs(base).catch(() => [] as string[])
+        const base = `${projectPath}/src/sky_tower_data/core/skills`
+        const dirs = await window.tower.fs.listDirs(base).catch(() => [] as string[])
         for (const dir of dirs) {
           if (dir === 'fragments') continue
-          const files = await window.pathly.fs.list(`${base}/${dir}`).catch(() => [] as string[])
+          const files = await window.tower.fs.list(`${base}/${dir}`).catch(() => [] as string[])
           for (const f of files) {
             if (f.endsWith('.md')) {
               const stem = f.slice(0, -3)

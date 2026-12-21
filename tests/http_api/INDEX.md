@@ -10,7 +10,7 @@ HTTP server surface — Flask app & endpoints, chat handler, Settings.from_env, 
 | --- | --- | --- |
 | `test_api.py` | Tests for the HTTP routes Blueprint (api/__init__.py). Uses Flask test client | 15 |
 | `test_caller_identity.py` | caller_identity(request): the caller is the holder of a live run token, never a body field | 9 |
-| `test_chat_agent.py` | covers pathly studio chat is plan aware; generic chat remains unchanged | 2 |
+| `test_chat_agent.py` | covers tower studio chat is plan aware; generic chat remains unchanged | 2 |
 | `test_chief_bind.py` | chief-agent 14: a chief reaches a run, a goal, a task or a message by id only inside its project | 16 |
 | `test_chief_bind_contract.py` | chief-agent 14 (contract): what ``target_in_project`` answers, and the table it reads | 4 |
 | `test_chief_bind_edges.py` | chief-agent 14 (edges): where an id is placed from, and what a malformed one does | 14 |
@@ -19,10 +19,10 @@ HTTP server surface — Flask app & endpoints, chat handler, Settings.from_env, 
 | `test_chief_cited_answers.py` | chief-agent 10: a chief answers an agent only by citing a human message of its session | 17 |
 | `test_chief_cited_edges.py` | chief-agent 10: the edges of the cite rule | 17 |
 | `test_chief_cited_escalations.py` | chief-agent 10 (review round 1): a human escalation, from the chief's side | 3 |
-| `test_chief_cli.py` | chief-agent 17: `pathly api`, the three built-in styles and the `chief-connect` fragment | 15 |
-| `test_chief_cli_edges.py` | chief-agent 17: the edges of `pathly api` | 21 |
-| `test_chief_cli_input.py` | Input to `pathly api` that is not valid text, and the server secret (chief-agent 17) | 11 |
-| `test_chief_cli_limits.py` | chief-agent 20, B3 to B5: `pathly api` never ends in a traceback, reads and prints a bounded | 22 |
+| `test_chief_cli.py` | chief-agent 17: `tower api`, the three built-in styles and the `chief-connect` fragment | 15 |
+| `test_chief_cli_edges.py` | chief-agent 17: the edges of `tower api` | 21 |
+| `test_chief_cli_input.py` | Input to `tower api` that is not valid text, and the server secret (chief-agent 17) | 11 |
+| `test_chief_cli_limits.py` | chief-agent 20, B3 to B5: `tower api` never ends in a traceback, reads and prints a bounded | 22 |
 | `test_chief_gate.py` | chief-agent 08: the chief gate refuses every call a chief token's tier does not allow | 33 |
 | `test_chief_gate_actions.py` | chief-agent 08: which action a call is, and so which tier may make it | 6 |
 | `test_chief_gate_artifact_section.py` | chief-agent 08 (round 6): the section of an artifact read by id stays inside the named project | 5 |
@@ -47,7 +47,7 @@ HTTP server surface — Flask app & endpoints, chat handler, Settings.from_env, 
 | `test_chief_gate_symlinks.py` | chief-agent 08 (round 8): a file a chief names is inside its project once symlinks are followed | 5 |
 | `test_chief_gate_tables.py` | chief-agent 08: the field table is complete and says what each route reads | 12 |
 | `test_chief_gate_unbound_reads.py` | chief-agent 08: the reads that are fleet-wide say so, and no more | 4 |
-| `test_chief_help_routes.py` | `pathly help` and the chief's texts show each route in the form that works (chief-agent 17) | 14 |
+| `test_chief_help_routes.py` | `tower help` and the chief's texts show each route in the form that works (chief-agent 17) | 14 |
 | `test_chief_notices.py` | chief-autopilot 08: a chief's runs are recorded, and the ended ones are listed for the person | 20 |
 | `test_chief_notices_consults.py` | chief-autopilot-round-two 09: consult runs and routed questions in the run views and notices | 8 |
 | `test_chief_presets_route.py` | GET /chief/presets: the styles Studio's Chief launcher lists, with the tier the server enforces | 5 |
@@ -77,4 +77,4 @@ HTTP server surface — Flask app & endpoints, chat handler, Settings.from_env, 
 | `test_spawn_policy_routes.py` | spawn-policy P1 — /comms/model-policy + /comms/logging-config routes | 4 |
 | `test_sse_run_token_strip.py` | `sse._broadcast_runner` sends a spawn's raw run token only on /events/spawn | 6 |
 | `test_token_redact_writes.py` | chief-autopilot 03: a run's token never reaches stored text through the write routes | 4 |
-| `test_unknown_run_token.py` | chief-autopilot 10: a run token Pathly does not know is refused, not treated as anonymous | 8 |
+| `test_unknown_run_token.py` | chief-autopilot 10: a run token Sky Tower does not know is refused, not treated as anonymous | 8 |

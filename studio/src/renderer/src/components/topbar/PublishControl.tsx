@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { useStore } from '../../store'
-import { upgrade, onPublishOutput } from '../../services/pathlyApi'
+import { upgrade, onPublishOutput } from '../../services/towerApi'
 import { Tooltip } from '../ui'
 import styles from './TopBar.module.css'
 
@@ -33,7 +33,7 @@ export function PublishControl({ onShowLog }: Props): JSX.Element {
   }
 
   return (
-    <Tooltip label={error ?? 'Upgrade pathly-adapters from PyPI, then sync agents/skills/templates to all adapters'} placement="bottom">
+    <Tooltip label={error ?? 'Upgrade sky-tower from PyPI, then sync agents/skills/templates to all adapters'} placement="bottom">
       <button type="button" className={styles.publishBtn} onClick={() => void handleUpgrade()} disabled={publishing}>
         {publishing ? '…' : error ? 'Retry' : 'Update'}
       </button>

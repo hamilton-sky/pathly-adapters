@@ -1,6 +1,6 @@
 """Goal-run telemetry-key unification.
 
-A GOAL team run nests on disk at ``pathly/features/<feature>/goals/<slug>``. The FSM,
+A GOAL team run nests on disk at ``tower/features/<feature>/goals/<slug>``. The FSM,
 every ``eventlog.append_event(<path>)`` write, and the DB-explorer goal panel all key
 events by the run SLUG (the storage-dir basename). But board writes must target the
 parent BOARD scope (the feature) so artifacts don't orphan onto a throwaway slug board.
@@ -17,11 +17,11 @@ the feature.
 
 from pathlib import Path
 
-from pathly_orchestrator.compose import compose_skill
-from pathly_orchestrator.fsm_compose import _inject_prompt_vars
+from sky_tower_orchestrator.compose import compose_skill
+from sky_tower_orchestrator.fsm_compose import _inject_prompt_vars
 
 _GOAL_STORAGE = Path(
-    "C:/proj/pathly/features/planner-hierarchy/goals/g3-modernize-bmad-prd-9f77f795"
+    "C:/proj/tower/features/planner-hierarchy/goals/g3-modernize-bmad-prd-9f77f795"
 )
 _SLUG = "g3-modernize-bmad-prd-9f77f795"
 _BOARD_SCOPE = "planner-hierarchy"
@@ -41,7 +41,7 @@ def test_goal_run_splits_board_scope_from_fsm_key():
 
 def test_plain_feature_run_keys_are_identical():
     """For a plain feature run the two placeholders resolve to the SAME value (no-op)."""
-    storage = Path("C:/proj/pathly/features/myfeature")
+    storage = Path("C:/proj/tower/features/myfeature")
     out = _inject_prompt_vars(
         "<feature>|<fsm_feature>",
         feature="myfeature",
@@ -85,7 +85,7 @@ def test_completion_report_fragment_source_uses_fsm_feature():
     from importlib.resources import files
 
     frag = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/skills/fragments/completion-report.md")
         .read_text(encoding="utf-8")
     )

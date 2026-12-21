@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiFetch, PATHLY_API_BASE } from '../../../lib/config'
+import { apiFetch, SKY_TOWER_API_BASE } from '../../../lib/config'
 import type { RunDetail } from '../types'
 
 const EMPTY: RunDetail = {
@@ -58,13 +58,13 @@ export function useRunDetail(runId: string): UseRunDetail {
   // which keeps running as a fallback if the stream errors, closes, or is unavailable. No auth
   // header is sent: the server's secret middleware exempts every /events/* path, so this mirrors
   // the localhost-open EventSource pattern already used by useCommsPanel and
-  // pathlyContext.subscribeToMenuUpdates. A separate effect (keyed only on runId, not tick) keeps
+  // towerContext.subscribeToMenuUpdates. A separate effect (keyed only on runId, not tick) keeps
   // the connection alive across poll-driven refreshes instead of reconnecting every 8s.
   useEffect(() => {
     if (!runId) return
     let es: EventSource | null = null
     try {
-      es = new EventSource(`${PATHLY_API_BASE}/events/runs?run_id=${encodeURIComponent(runId)}`)
+      es = new EventSource(`${SKY_TOWER_API_BASE}/events/runs?run_id=${encodeURIComponent(runId)}`)
       es.onmessage = (e: MessageEvent) => {
         try {
           const data = JSON.parse(e.data as string) as { type?: string }

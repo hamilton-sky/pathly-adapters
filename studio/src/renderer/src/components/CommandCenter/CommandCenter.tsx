@@ -5,7 +5,7 @@ import { useCommsStore, type GlobalSearchHit } from '../../store/commsStore'
 import { useCommandCenterStore } from '../../store/commandCenterStore'
 import { useProjectStore } from '../../store/projectStore'
 import { apiHydrateBoards } from '../../store/commsApi'
-import { listDirs } from '../../services/pathlyApi'
+import { listDirs } from '../../services/towerApi'
 import { useToastStore } from '../../store/toastStore'
 import { useSectionResize } from './hooks/useSectionResize'
 import { CommandCenterHeader } from './CommandCenterHeader/CommandCenterHeader'
@@ -38,19 +38,19 @@ export function CommandCenter() {
 
     const push = useToastStore.getState().push
     try {
-      // Detect whether this is a new-style (pathly/<topic>/) or feature-centric (pathly/features/<topic>/)
+      // Detect whether this is a new-style (tower/<topic>/) or feature-centric (tower/features/<topic>/)
       // feature via container listings — never a STATE.json mirror probe (state-one-authority).
       // Feature-centric wins when both dirs exist, matching resolveFeaturePath's precedence.
-      const featureNames = await listDirs(`${projectPath}/pathly/features`).catch(() => [] as string[])
-      const topLevelNames = await listDirs(`${projectPath}/pathly`).catch(() => [] as string[])
+      const featureNames = await listDirs(`${projectPath}/tower/features`).catch(() => [] as string[])
+      const topLevelNames = await listDirs(`${projectPath}/tower`).catch(() => [] as string[])
       const isNewStyle = !featureNames.includes(topic) && topLevelNames.includes(topic)
 
       const src = isNewStyle
-        ? `${projectPath}/pathly/${topic}`
-        : `${projectPath}/pathly/features/${topic}`
+        ? `${projectPath}/tower/${topic}`
+        : `${projectPath}/tower/features/${topic}`
       const dest = isNewStyle
-        ? `${projectPath}/pathly/.archive/${topic}`
-        : `${projectPath}/pathly/features/.archive/${topic}`
+        ? `${projectPath}/tower/.archive/${topic}`
+        : `${projectPath}/tower/features/.archive/${topic}`
 
       // Close the feature's board tab/section first, then release the filesystem
       // watchers that hold handles under the feature folder — on Windows an open
@@ -58,12 +58,12 @@ export function CommandCenter() {
       // made archive silently no-op). The workspace watcher is always re-armed in the
       // finally, even if the move fails.
       cc.removeFeatureTab(topic)
-      await window.pathly.watch.stopFeature?.(topic)
-      await window.pathly.watch.pauseWorkspace?.()
+      await window.tower.watch.stopFeature?.(topic)
+      await window.tower.watch.pauseWorkspace?.()
       try {
-        await window.pathly.fs.move(src, dest)
+        await window.tower.fs.move(src, dest)
       } finally {
-        await window.pathly.watch.resumeWorkspace?.(projectPath)
+        await window.tower.watch.resumeWorkspace?.(projectPath)
       }
       await store.loadFeatures(projectPath)
       push(`Archived ${topic}`, 'success')
@@ -72,7 +72,7 @@ export function CommandCenter() {
       // gitignored by default; this force-adds JUST this one file (local commit, no push).
       if (withSnapshot) {
         const boardRel = `${dest.slice(projectPath.length).replace(/^[\\/]/, '')}/BOARD.json`.replace(/\\/g, '/')
-        const res = await window.pathly.git.commitBoard(projectPath, boardRel, `board: archive ${topic} snapshot`)
+        const res = await window.tower.git.commitBoard(projectPath, boardRel, `board: archive ${topic} snapshot`)
         if (res.ok && res.committed) push(`Committed ${topic} board snapshot · ${res.hash}`, 'success')
         else if (res.ok) push(`Nothing to commit${res.error ? ` — ${res.error}` : ''}`, 'info')
         else push(`Board commit failed${res.error ? ` — ${res.error}` : ''}`, 'error')
@@ -92,10 +92,10 @@ export function CommandCenter() {
   const handleCreate = useCallback(async (topic: string, description: string) => {
     if (!projectPath) return
 
-    // 1. Create the feature root at pathly/features/<topic>/ by writing a .keep sentinel
+    // 1. Create the feature root at tower/features/<topic>/ by writing a .keep sentinel
     //    file — the canonical feature-centric home (mirrors the FSM's default storage
-    //    template `pathly/features/{topic}/`). fs.write mkdir -p's the parent.
-    await window.pathly.fs.write(`${projectPath}/pathly/features/${topic}/.keep`, '')
+    //    template `tower/features/{topic}/`). fs.write mkdir -p's the parent.
+    await window.tower.fs.write(`${projectPath}/tower/features/${topic}/.keep`, '')
 
     // 2. Reload the feature list so the new folder shows up in the sidebar.
     await store.loadFeatures(projectPath)

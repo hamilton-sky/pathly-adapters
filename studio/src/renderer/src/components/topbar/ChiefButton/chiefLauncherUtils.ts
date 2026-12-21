@@ -3,8 +3,8 @@
 import type { ChiefPreset, ChiefPresetList, ChiefTier } from '../../../services/chiefApi'
 import type { PromptPreset } from '../../shared/PromptActionConfig/presetTypes'
 
-export const CLI_KEY_CHIEF = 'pathly.chief.cli'
-export const PRESET_KEY_CHIEF = 'pathly.chief.preset'
+export const CLI_KEY_CHIEF = 'tower.chief.cli'
+export const PRESET_KEY_CHIEF = 'tower.chief.preset'
 export const DEFAULT_CHIEF_PRESET = 'status'
 
 /** The engines `POST /chief/open` accepts. */

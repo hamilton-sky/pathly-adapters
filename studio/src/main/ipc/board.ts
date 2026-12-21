@@ -14,7 +14,7 @@ interface BoardPopoutOpts {
 
 // Tear a single board off into its own OS window. It loads the same renderer with
 // a `?board=…` query param (App.tsx renders <PopoutBoard> for it) and connects to
-// the same local Pathly server (127.0.0.1:8765) independently — so it stays live.
+// the same local Sky Tower server (127.0.0.1:8765) independently — so it stays live.
 // Mirrors the terminal:popout handler in ipc/terminal.ts.
 export function registerBoardHandlers(): void {
   ipcMain.handle('board:popout', (_event, opts: BoardPopoutOpts) => {
