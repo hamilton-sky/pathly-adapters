@@ -209,6 +209,10 @@ function createWindow(projectPath?: string): BrowserWindow {
 }
 
 app.whenReady().then(async () => {
+  if (process.platform === 'darwin' && !app.isPackaged) {
+    app.dock?.setIcon(join(__dirname, '../../resources/icon.png'))
+  }
+
   // Getting Started carousel slides — app-owned static bundle served over a
   // loopback HTTP origin (iframes + web fonts need a real origin, not file://).
   const slidesRoot = app.isPackaged
