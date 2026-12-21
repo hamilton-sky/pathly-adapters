@@ -5,7 +5,8 @@
 ``task_check_refusal`` is the one test: a task passes when its text holds a ```check block with
 at least one command, or a line that starts ``Check: none`` and gives a reason. The route asks it
 only for a planner run's task (a decompose); the person, the chief and every other role post as
-before.
+before. ``POST /comms/edit`` asks it too (``edit_refusal``), for a planner run's edit of a task
+row, so a check block cannot be edited away after the post.
 
 **ref_warning (T3a).** A task posted with no ``context_refs`` (and no explicit ``no_refs``
 justification) falls back to unverified auto-derived context. ``ref_warning`` is the
@@ -23,7 +24,10 @@ REASON = (
 )
 
 # ``Check: none``, then an optional ``-``, ``—`` or ``:``, then the reason (the rest of the line).
-_CHECK_NONE = re.compile(r"^Check: none(?:\s*[-—:]|(?=\s)|$)(?P<why>.*)$", re.MULTILINE)
+# Only spaces and tabs: a newline must never carry the match onto the next line.
+_CHECK_NONE = re.compile(
+    r"^Check: none(?:[ \t]*[-—:]|(?=[ \t])|$)(?P<why>.*)$", re.MULTILINE
+)
 
 
 def task_check_refusal(text: str) -> str | None:
@@ -53,6 +57,23 @@ def decompose_refusal(identity, msg_type: str, text: str) -> dict | None:
     if refusal is None:
         return None
     return {"error": refusal, "reason": REASON, "task": task_title(text)}
+
+
+def edit_refusal(conn, identity, message_id: str, text: str) -> dict | None:
+    """The 422 body for a planner run's edit of a task row to text ``task_check_refusal``
+    refuses; else None (any other caller, any other row type, or no such row).
+
+    ``POST /comms/edit`` asks it before changing anything, so a check block cannot be
+    edited away after the post passed the lint.
+    """
+    if identity.kind != "run" or identity.role != "planner":
+        return None
+    row = conn.execute(
+        "SELECT type FROM comms_messages WHERE id=?", (message_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    return decompose_refusal(identity, row["type"], text)
 
 
 def task_title(text: str) -> str:
