@@ -339,6 +339,9 @@ def test_a_chiefs_cited_answer_still_stores_chief_relayed(client, tmp_path):
 
 
 def test_a_loop_run_answering_its_own_role_question_is_not_answered(client):
+    """``asked_questions_by_run`` lists the questions a task waits on, answered by someone else
+    or not: a question only the asking run answered is not listed (not answered for the park).
+    """
     from pathly_orchestrator.db.queries.task_waits import asked_questions_by_run
 
     scope = SCOPE + "-self"
@@ -354,4 +357,11 @@ def test_a_loop_run_answering_its_own_role_question_is_not_answered(client):
 
     assert resp.status_code == 200, resp.get_data(as_text=True)
     assert _answer_row(qid)["author_run_id"] == run_id
-    assert asked_questions_by_run(_conn(), run_id) == [qid]
+    # The run read its own answer: no wait, so no free attempt.
+    assert asked_questions_by_run(_conn(), run_id) == []
+
+    # The same question answered by the person (no token) is a wait the task parks on.
+    other = _ask(scope, run_id, "Which disk?")
+    resp = client.post("/comms/answer", json={"question_id": other, "answer": "SSD."})
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    assert asked_questions_by_run(_conn(), run_id) == [other]

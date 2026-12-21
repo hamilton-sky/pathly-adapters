@@ -63,6 +63,7 @@ def comms_answer():
         from pathly_orchestrator.db.queries.comms import answer_question as _answer
         from pathly_orchestrator.http_server.chief_cite import answer_text as _text_of
         from pathly_orchestrator.http_server.chief_cite import relayed_stamp
+        from pathly_orchestrator.runner.provenance import stamp
 
         data = read_json_body()
         if not data:
@@ -83,13 +84,16 @@ def comms_answer():
         refused = refuse_agent_on_human_gate(conn, request, question_id)
         if refused:
             return refused
-        relayed = relayed_stamp()
+        author = relayed_stamp()
+        if author is None and caller_identity(request).kind == "run":
+            # A run's own answer carries its run, so a self-answer is seen as one.
+            author = stamp(caller_identity(request))
         answer_id = _answer(
             conn,
             question_id=question_id,
             answer_text=answer_text,
             option_id=option_id,
-            **(relayed or {}),
+            **(author or {}),
         )
 
         # Instant cross-client sync: nudge every board subscribed to this question's
