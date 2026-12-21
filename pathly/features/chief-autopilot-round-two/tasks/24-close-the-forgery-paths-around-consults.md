@@ -1,7 +1,7 @@
 # Close the forgery paths around consults
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 23
 Test first: yes
 Level: 3
@@ -113,17 +113,17 @@ Work started at `db1b0fba0865888264a9252285af997830c4a0b9`; test-only commit `13
     the variable is set (read in Python, never `$PATHLY_RUN_TOKEN` in the double-quoted shell text).
   - Six golden snapshots regenerated (`development__build`, `planning__plan`, `team__build`,
     `team__design`, `team__review`, `team__test`).
-  - `tests/comms_board/autopilot_round_two_support.py`: `consult_says` (the ticket's
-    `consult_agent`; no helper of that name exists) sends the spawn payload's `run_token`.
+  - `tests/comms_board/autopilot_round_two_support.py`: `consult_says` sends the spawn
+    payload's `run_token`.
   - `tests/http_api/test_consult_forgery_paths.py` (new, 17 tests); `tests/INDEX.md`,
     `tests/http_api/INDEX.md` regenerated.
   - `src/pathly_orchestrator/CLAUDE.md`: claim route line, the claim note under tasks, the
     `/runner/event` route line, the consult result paragraph (old "takes an AGENT_DONE from anyone"
     replaced), the guard paragraph, the window paragraph and two file-map lines.
-- Extra file: `tests/runner_supervisor/test_consult_read_only.py` - its `during-the-window` case
-  claimed as `sched-<task>#1` with no `run_tokens` row, which the new `_claimed_by_others` rule
-  (the ticket's own) no longer counts; the test now mints that run's token first, as a real loop
-  spawn does (`terminal_identity._mint_spawn_token`). Its assertion is unchanged.
+  - `tests/runner_supervisor/test_consult_read_only.py` (in Touches since the plan repair
+    `1aa57c9`): its during-the-window case mints the `sched-<task>#1` builder's token with
+    `mint_run_token` (what `terminal_identity._mint_spawn_token` calls) before the claim; its
+    assertion is unchanged.
 - **Proof**:
   - `python -m pytest tests/http_api/test_consult_forgery_paths.py -q -p no:cacheprovider`:
     `17 passed`, exit 0. Covers: tokenless claim as `consult-abc` and `consult-0123456789ab` → 403,
@@ -157,6 +157,13 @@ Work started at `db1b0fba0865888264a9252285af997830c4a0b9`; test-only commit `13
   - Guard endpoints are named constants (the blueprint name `comms_messages` plus view name); a
     second spelling was proven with the real blueprint under a URL prefix, since the live app's
     url map has no alias (`//`-forms redirect 308 to the canonical path, which the guard catches).
+- **Review fixes**:
+  - Round 1, footprint check (`tests/runner_supervisor/test_consult_read_only.py` outside
+    Touches): the plan was repaired (`1aa57c9`) to add that file to Touches and to say what it
+    must change; the build already did exactly that, so no code changed in this round. Re-verified
+    at `1aa57c9`: every path in `git diff db1b0fb HEAD --stat -- src tests` is now in Touches;
+    `test_consult_forgery_paths.py` 17 passed, exit 0; the second check command 2575 passed,
+    2 skipped (existing), exit 0; `gen_test_index.py --check` exit 0. No skip or noqa text added.
 - **Shortcuts taken**: a SQL query in a supervisor module rather than `db/queries/run_tokens.py`
   (Touches); moving it there is a one-line import change if the ticket footprint allows later.
   No index on `run_tokens.run_id` was added: the query is one row lookup per in-progress task at
