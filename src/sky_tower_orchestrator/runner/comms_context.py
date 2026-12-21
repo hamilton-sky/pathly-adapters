@@ -167,7 +167,8 @@ def retrieve_board_context(
             task_embedding = None
 
     context_msgs: list[dict] = []
-    seen_ids: set[str] = set()
+    # The prompt already carries the frozen claim. Never re-inject the live task as context.
+    seen_ids: set[str] = {task_id} if task_id else set()
     over_fetch_margin = len(governance_ids) + 4
 
     for board_type, scope_val, k in enabled_boards:

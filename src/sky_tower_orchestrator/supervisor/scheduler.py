@@ -250,10 +250,10 @@ def scheduler_loop(
                 {"task_id": task_id, "lane": lane, "board": board},
             )
             # Guaranteed supervisor-side progress (not agent-dependent): Started on claim.
-            task_texts[task_id] = task.get("text", "") or ""
+            task_texts[task_id] = task.get("claimed_text") or task.get("text") or ""
             task_attempts[task_id] = prior_attempts
             _post_task_status(
-                conn, board, scope, f"Started: {(task.get('text') or task_id)[:110]}"
+                conn, board, scope, f"Started: {(task_texts[task_id] or task_id)[:110]}"
             )
 
             ws = isolation.acquire(task, state)
