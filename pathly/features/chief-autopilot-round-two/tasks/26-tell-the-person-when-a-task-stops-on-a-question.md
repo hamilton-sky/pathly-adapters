@@ -1,7 +1,7 @@
 # Tell the person when a task stops on a question
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 25
 Test first: yes
 Level: 3
@@ -140,3 +140,23 @@ Work started at `b54077d7729f25ebf71b01223af12127e1cf5301`; test-only commit `db
 - OPERATOR is at 3,992 of 4,000 characters.
 - Any run token's `/comms/answer` (not just chiefs) is now attributed; a chief answer without a
   cite (if the gate ever lets one through) would be stamped `chief`/<run>/`token`.
+
+## Review findings (round 1, single review)
+
+Reviewed range b54077d7729f25ebf71b01223af12127e1cf5301..e7b026bb45 (END = HEAD; 681e107 test, e7b026b feat; no later commits left out). I read the ticket from the base blob, which stops at an empty `## Answer`, and the diff without the ticket folder. The Answer never reached me. The ticket hunk's Status goes from open to resolved. The working tree was clean before and after my test run.
+
+SPEC
+- test_task_stops_tell_the_person.py passes and covers every listed case: MET (conductor). I re-ran it too: passed, along with test_chief_prose_rules.py, test_chief_cli.py and test_comms_provenance.py (179 passed). By reading the tests I confirmed each named case is covered: one escalation to human naming the task, its question ids and the ceiling; a second held park of the same hold posts none; a carried held park posts it; a park that is not held posts none; a post that raises leaves the task held and the result True; OPERATOR names answer_ready and is under 4000 characters; a token answer stores role, run and `token`; a tokenless answer stores `none`; a chief's cited answer stores `chief_relayed`; a self-answer is left out of asked_questions_by_run.
+- The existing dag_goals, chief_cli, comms_provenance and read_policy tests still pass, and check_file_size and gen_test_index --check pass: MET (conductor)
+- scope: OK. All files are in Touches, plus the feature's map.md and learnings.md, which take one line per ticket by the feature's convention.
+- test first: OK. 681e107 adds the test before the code, and the conductor saw it fail. Without the change the escalation, OPERATOR and token-stamp tests cannot pass.
+
+QUALITY
+Inputs probed as a hostile caller: the run token on POST /comms/answer (own run, another run's question, a chief token with and without a cite, no token); the body's question_id and answer; and board rows an agent can write that `_tell_the_person` reads (agent posts to /comms/post with type, to, reply_to and text). The answer stamp comes only from the validated token (`stamp(caller_identity(request))`), never from the body. A chief without a cite is refused by the cite gate first, and a forged run id is impossible. No way through on that route.
+
+1. major src/pathly_orchestrator/supervisor/task_wait_outcome.py (`_tell_the_person` dedupe query): an agent can suppress the system's notice to the person. The "already told" check matches any pending `escalation` with `reply_to=<task>`, `to_agent='human'` and the waiting reason in its text, whoever wrote it. A loop run knows its own task id and question ids. It can POST /comms/post `{"type":"escalation","to":"human","reply_to":"<task>","text":"... waiting_for_answer:<its qids> ..."}` before it ends. When the park is then `held`, no system escalation is posted. The only row the person sees is agent-written text, which can say anything ("nothing to do"), and the agent cannot be made to close it. The ticket asks for dedupe on an escalation "from this hold", which means the server's own. Fix: add `AND author_source='system'` to the query (from_agent can be set by the caller, author_source is stamped by the server). Add a test where an agent-stamped escalation with the same reason does not stop the system one.
+2. minor src/pathly_orchestrator/supervisor/task_wait_outcome.py: the dedupe uses a substring match (`instr(text, reason)`). A pending escalation for `waiting_for_answer:a,b` also matches a later hold on `waiting_for_answer:a`, and an id that is a prefix of another would match too. Fix: end the match on a delimiter (for example, put the reason in the text followed by ` (` and match on that), or compare against a stored field.
+3. minor tests/comms_board/test_comms_provenance.py (`_UNSTAMPED_ALLOW` comment for answer_question, around line 950): it still says POST /comms/answer passes only `chief_cite.relayed_stamp()`. It now also passes `stamp(caller_identity(request))` for a run token. Update the comment.
+
+LEVEL: 3
+REVIEW: FAIL
