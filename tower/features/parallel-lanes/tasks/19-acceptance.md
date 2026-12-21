@@ -21,7 +21,7 @@ Prove, through the real routes and supervisor:
 1. A `loop` goal with four tasks (one writing a file under the repo's backend folder, one under its frontend
    folder, two writing one shared file)
    has four spawns held at once: two with `cwd` = the project root, two with `cwd` under
-   `.pathly/lanes/<goal>/`, each on its own `pathly/<goal>/<task>` branch, and every payload's
+   `.sky-tower/lanes/<goal>/`, each on its own `tower/<goal>/<task>` branch, and every payload's
    `project_root` = the project root. While they are held, `GET /runs/<run_id>` shows four
    `running` entries with the matching `place`.
 2. A task whose agent also edits a file outside its `files` is sent back: its first attempt fails
@@ -33,7 +33,7 @@ Prove, through the real routes and supervisor:
    runs in a worktree cut from the new head and lands; in a second goal, a task that conflicts twice
    parks the run with `error_kind == "lane_merge"` and one human escalation naming its branch.
 5. After `DONE`, `git worktree list --porcelain` has only the main worktree and
-   `git branch --list "pathly/*"` is empty.
+   `git branch --list "tower/*"` is empty.
 6. Two goals of one feature with overlapping files: never both in the shared tree (two `loop` goals
    → the second's overlapping task runs in a worktree; a `single` goal against a running loop goal
    → `project_busy`).
@@ -49,7 +49,7 @@ Then run the whole suite.
 ## Not in this ticket
 
 - A live claude or codex: the person re-measures one real loop goal (map Open questions).
-- The acceptance tests under `pathly/features/parallel-lanes/acceptance/` (written before the
+- The acceptance tests under `tower/features/parallel-lanes/acceptance/` (written before the
   build by the tester; the conductor runs them).
 
 ## Done when
@@ -74,6 +74,6 @@ exit 0
 - spec.md § Goal and the bar, § Happy path
 - `tests/comms_board/autopilot_acceptance_support.py` (`AgentHost`, `git_project`) and
   `tests/comms_board/chief_acceptance_support.py` (`SpawnHost`, `hold`, `finish`): read-only models
-- `pathly/features/chief-autopilot/learnings.md` (12)
+- `tower/features/chief-autopilot/learnings.md` (12)
 
 ## Answer

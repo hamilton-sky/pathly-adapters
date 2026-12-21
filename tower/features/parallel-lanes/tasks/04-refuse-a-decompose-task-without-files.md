@@ -6,8 +6,8 @@ Blocked by: —
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_7_a_planner_cannot_turn_parallelism_off.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/http_server/blueprints/comms/_task_post_lint.py, src/pathly_orchestrator/http_server/blueprints/comms/messages_write.py, src/pathly_data/core/skills/fragments/task-dag-post.md, tests/snapshots/, tests/comms_board/test_decompose_files_lint.py (new), tests/comms_board/test_decompose_check_lint.py, tests/comms_board/test_task_lint_cannot_be_dodged.py, tests/comms_board/autopilot_round_two_support.py, tests/INDEX.md, tests/comms_board/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_7_a_planner_cannot_turn_parallelism_off.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/http_server/blueprints/comms/_task_post_lint.py, src/sky_tower_orchestrator/http_server/blueprints/comms/messages_write.py, src/sky_tower_data/core/skills/fragments/task-dag-post.md, tests/snapshots/, tests/comms_board/test_decompose_files_lint.py (new), tests/comms_board/test_decompose_check_lint.py, tests/comms_board/test_task_lint_cannot_be_dodged.py, tests/comms_board/autopilot_round_two_support.py, tests/INDEX.md, tests/comms_board/INDEX.md
 
 Brief item 4. A planner that posts a task with no `files` makes that task overlap everything, which
 serialises a `lane` drain and sends the task to a worktree under `mixed`. Refuse it at the post,
@@ -21,11 +21,11 @@ like round two's refusal of a decompose task without a check block.
    (`NO_FILES`, `FILES_REASON`) so tests import them.
 2. `messages_write.py`: pass the validated `files` to `decompose_refusal` (search
    `refused = decompose_refusal(`). The file is at 398 lines: the change is one argument.
-3. `src/pathly_data/core/skills/fragments/task-dag-post.md`: say that every task must declare `files`, that the board refuses a
+3. `src/sky_tower_data/core/skills/fragments/task-dag-post.md`: say that every task must declare `files`, that the board refuses a
    planner's task without them (422, nothing stored), and that the server now derives lanes from
    `files` (overlapping tasks wait for or are isolated from each other), so `lane` is only needed to
    keep tasks with disjoint files one at a time. Regenerate the golden snapshots
-   (`tests/install_skills`, see `src/pathly_data/CLAUDE.md` for the command).
+   (`tests/install_skills`, see `src/sky_tower_data/CLAUDE.md` for the command).
 
 `POST /comms/edit` cannot change `files`, so `edit_refusal` is unchanged.
 
@@ -64,7 +64,7 @@ exit 0
 ## Reference
 
 - spec.md § Story 7, § Interfaces
-- `pathly/features/chief-autopilot-round-two/tasks/08-refuse-a-decompose-task-without-a-check.md`
+- `tower/features/chief-autopilot-round-two/tasks/08-refuse-a-decompose-task-without-a-check.md`
   (read-only: the same refusal, its tests and snapshot regeneration)
 - `tests/comms_board/test_task_lint_cannot_be_dodged.py`
 

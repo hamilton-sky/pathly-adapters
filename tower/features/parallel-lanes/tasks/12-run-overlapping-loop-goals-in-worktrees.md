@@ -6,8 +6,8 @@ Blocked by: 02, 11
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_6_goals_of_one_feature_never_share_files_in_the_shared_tree.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/supervisor/goal_claims.py, src/pathly_orchestrator/supervisor/file_claims.py, src/pathly_orchestrator/supervisor/mixed_isolation.py, tests/runner_supervisor/test_file_claims.py, tests/dag_goals/test_goals_share_no_tree.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_6_goals_of_one_feature_never_share_files_in_the_shared_tree.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/supervisor/goal_claims.py, src/sky_tower_orchestrator/supervisor/file_claims.py, src/sky_tower_orchestrator/supervisor/mixed_isolation.py, tests/runner_supervisor/test_file_claims.py, tests/dag_goals/test_goals_share_no_tree.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
 
 Brief item 11. After ticket 02 the claim gate refuses any goal whose files overlap another running
 goal's, keyed per goal. A `loop` goal no longer needs that refusal: its tasks that overlap anything

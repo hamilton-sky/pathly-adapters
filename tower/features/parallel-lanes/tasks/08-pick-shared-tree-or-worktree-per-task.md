@@ -6,7 +6,7 @@ Blocked by: 03, 05, 07
 Test first: yes
 Level: 3
 Builder: backend
-Touches: src/pathly_orchestrator/supervisor/mixed_isolation.py (new), src/pathly_orchestrator/supervisor/lane_registry.py (new), src/pathly_orchestrator/supervisor/fan_out_isolation.py (new), src/pathly_orchestrator/supervisor/fan_out.py, src/pathly_orchestrator/fsm/state.py, tests/dag_goals/test_mixed_isolation.py (new), tests/runner_supervisor/test_fan_out.py, tests/fsm_flows/test_parallel_states_schema.py, tests/INDEX.md, tests/dag_goals/INDEX.md
+Touches: src/sky_tower_orchestrator/supervisor/mixed_isolation.py (new), src/sky_tower_orchestrator/supervisor/lane_registry.py (new), src/sky_tower_orchestrator/supervisor/fan_out_isolation.py (new), src/sky_tower_orchestrator/supervisor/fan_out.py, src/sky_tower_orchestrator/fsm/state.py, tests/dag_goals/test_mixed_isolation.py (new), tests/runner_supervisor/test_fan_out.py, tests/fsm_flows/test_parallel_states_schema.py, tests/INDEX.md, tests/dag_goals/INDEX.md
 
 Brief item 7. Add the isolation that decides per task, every time a task is acquired, whether it
 builds in the project tree or in its own worktree, and caps the workers.
@@ -42,7 +42,7 @@ builds in the project tree or in its own worktree, and caps the workers.
    `mixed` → `MixedIsolation`; `worktree` → `MixedIsolation(all_worktree=True)` (no more
    degrade-to-serial warning); `max_workers` from the entry, else 4 for these two. `lane` and
    `serial` unchanged.
-4. `src/pathly_orchestrator/fsm/state.py`: `mixed` joins `_ISOLATION_VOCAB`; `worktree` no longer warns; the comments say
+4. `src/sky_tower_orchestrator/fsm/state.py`: `mixed` joins `_ISOLATION_VOCAB`; `worktree` no longer warns; the comments say
    so. Rewrite in place (do not delete: the floor guard fails a deleted test)
    `test_parallel_states_schema.py::test_worktree_validates_but_warns_that_it_is_a_stub` (no
    warning now) and `test_fan_out.py::test_isolation_worktree_degrades_to_serial_rather_than_crashing`
@@ -63,7 +63,7 @@ can land.
   four ready tasks (one writing a backend file, one a frontend file, two writing one shared
   file) run at once, the first
   two with `TERMINAL_SPAWN.cwd` = the project root, the pair each in its own
-  `.pathly/lanes/<goal>/<task>`; `max_workers: 2` caps the peak at 2; a task with no `files` and one
+  `.sky-tower/lanes/<goal>/<task>`; `max_workers: 2` caps the peak at 2; a task with no `files` and one
   with `Isolation: worktree` get worktrees; a task whose dependency ran in a worktree gets one; on a
   non-git folder the pair runs one after the other in the project folder and every task completes.
 - `python -m pytest tests/fsm_flows/test_parallel_states_schema.py tests/runner_supervisor/test_fan_out.py -q -p no:cacheprovider` passes.
@@ -82,7 +82,7 @@ exit 0
 ## Reference
 
 - spec.md § Story 2, § Decisions ("Which tasks get a worktree in `mixed`"), § Edge cases
-- `src/pathly_orchestrator/supervisor/fan_out.py` (`_resolve_isolation`)
+- `src/sky_tower_orchestrator/supervisor/fan_out.py` (`_resolve_isolation`)
 - `lane_groups.py` (ticket 03), `worktree_isolation.py` (ticket 07),
   `lane_workspace.py` (ticket 05)
 

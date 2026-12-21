@@ -6,8 +6,8 @@ Blocked by: 13
 Test first: yes
 Level: 2
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_9_several_builders_in_team_build.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/supervisor/fan_out.py, src/pathly_data/core/flows/team-build.flow.yaml, tests/fsm_flows/test_team_build_lanes.py (new), tests/INDEX.md, tests/fsm_flows/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_9_several_builders_in_team_build.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/supervisor/fan_out.py, src/sky_tower_data/core/flows/team-build.flow.yaml, tests/fsm_flows/test_team_build_lanes.py (new), tests/INDEX.md, tests/fsm_flows/INDEX.md
 
 Brief item 14. team-build's `BUILDING` is one builder. A flow that declares
 `parallel_states: {BUILDING: {isolation: mixed}}` already reaches `fan_out.run_stage`'s drain (it
@@ -58,8 +58,8 @@ exit 0
 ## Reference
 
 - spec.md § Story 9, § Decisions ("team-build opt-in"), § Edge cases
-- `src/pathly_orchestrator/supervisor/fan_out.py` (`run_stage`, `_drain`)
-- `src/pathly_data/core/flows/team-build.flow.yaml`
+- `src/sky_tower_orchestrator/supervisor/fan_out.py` (`run_stage`, `_drain`)
+- `src/sky_tower_data/core/flows/team-build.flow.yaml`
 - `tests/runner_supervisor/test_fan_out.py`
   (`test_goal_loop_is_the_one_packaged_state_that_takes_the_fan_out_branch`: it must keep passing,
   which is why the packaged team-build gets a comment, not the entry)

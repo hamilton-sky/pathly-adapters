@@ -6,7 +6,7 @@ Blocked by: 01, 05, 07
 Test first: yes
 Level: 3
 Builder: backend
-Touches: src/pathly_orchestrator/supervisor/task_proof.py, src/pathly_orchestrator/supervisor/task_footprint.py, tests/dag_goals/test_task_proof_worktree.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
+Touches: src/sky_tower_orchestrator/supervisor/task_proof.py, src/sky_tower_orchestrator/supervisor/task_footprint.py, tests/dag_goals/test_task_proof_worktree.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
 
 Brief item 8. `task_proof._begin` and `wrap` snapshot `state.project_root`, and `_judge` scans and
 runs the check blocks there. A worktree task changes its worktree, not the project tree, so its
@@ -56,7 +56,7 @@ exit 0
 ## Reference
 
 - spec.md § Story 3 (first criterion)
-- `src/pathly_orchestrator/supervisor/task_proof.py` (`_begin`, `wrap`, `_judge`, `_scan`)
-- `src/pathly_orchestrator/fsm/gates/_proof.py` (`board_home`, `stage_writes`, `storage_rel`)
+- `src/sky_tower_orchestrator/supervisor/task_proof.py` (`_begin`, `wrap`, `_judge`, `_scan`)
+- `src/sky_tower_orchestrator/fsm/gates/_proof.py` (`board_home`, `stage_writes`, `storage_rel`)
 
 ## Answer

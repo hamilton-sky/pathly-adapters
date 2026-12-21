@@ -6,23 +6,23 @@ Blocked by: 06, 10
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_2_disjoint_tasks_share_the_tree_overlapping_tasks_get_their_own_worktree.py pathly/features/parallel-lanes/acceptance/test_story_3_worktree_tasks_merge_one_at_a_time_behind_the_build_gate.py pathly/features/parallel-lanes/acceptance/test_story_4_the_goal_lands_in_the_person_s_tree.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/supervisor/lane_land.py (new), src/pathly_orchestrator/supervisor/lane_git.py, src/pathly_orchestrator/supervisor/lane_registry.py, src/pathly_orchestrator/supervisor/orchestrator_stage.py, src/pathly_orchestrator/supervisor/fan_out.py, src/pathly_orchestrator/supervisor/lane_merge.py, tests/comms_board/autopilot_acceptance_support.py, src/pathly_data/core/flows/goal-loop.flow.yaml, tests/dag_goals/test_lane_land.py (new), tests/dag_goals/test_drain_shared.py, tests/dag_goals/test_loop_is_an_fsm_flow.py, tests/INDEX.md, tests/dag_goals/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_2_disjoint_tasks_share_the_tree_overlapping_tasks_get_their_own_worktree.py tower/features/parallel-lanes/acceptance/test_story_3_worktree_tasks_merge_one_at_a_time_behind_the_build_gate.py tower/features/parallel-lanes/acceptance/test_story_4_the_goal_lands_in_the_person_s_tree.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/supervisor/lane_land.py (new), src/sky_tower_orchestrator/supervisor/lane_git.py, src/sky_tower_orchestrator/supervisor/lane_registry.py, src/sky_tower_orchestrator/supervisor/orchestrator_stage.py, src/sky_tower_orchestrator/supervisor/fan_out.py, src/sky_tower_orchestrator/supervisor/lane_merge.py, tests/comms_board/autopilot_acceptance_support.py, src/sky_tower_data/core/flows/goal-loop.flow.yaml, tests/dag_goals/test_lane_land.py (new), tests/dag_goals/test_drain_shared.py, tests/dag_goals/test_loop_is_an_fsm_flow.py, tests/INDEX.md, tests/dag_goals/INDEX.md
 
 Brief item 10, and the default of item 7. The worktree tasks' work is on the goal's integration
 branch; the join gates read the project tree. Land it there when the drain ends, then switch
 `goal-loop` to `mixed`.
 
 1. New `supervisor/lane_land.py`, `land(state, goal_id) -> dict`: when the goal has an integration
-   branch with changes since `refs/pathly/<goal>/base` (ticket 07): `git diff --binary <base>
-   pathly/<goal>/integration` → `git apply --check` in the project root → `git apply`. Plain apply
+   branch with changes since `refs/tower/<goal>/base` (ticket 07): `git diff --binary <base>
+   tower/<goal>/integration` → `git apply --check` in the project root → `git apply`. Plain apply
    only: `HEAD`, the index and the person's branch are untouched (spec Decisions, "How the goal
    lands"). Returns `{"landed": bool, "paths": [...], "reason": str}`. Nothing to land → landed with
    no paths.
 2. Call it in `fan_out._drain` after the last drain and before returning, only when no park is
    recorded (ticket 10). When `--check` fails, nothing is applied, the branch is kept, and the run
    is parked through ticket 10's park record with `error_kind` `lane_landing` and an escalation that
-   names `pathly/<goal>/integration` and the paths that did not apply. Ticket 10's park path lives
+   names `tower/<goal>/integration` and the paths that did not apply. Ticket 10's park path lives
    in `lane_registry.py` (the record) and `orchestrator_stage.py` (`_park` with `error_kind`
    `lane_merge`): if either fixes the kind to `lane_merge`, make it take the kind there. The join
    gates then run as today, on the project tree. Every git command goes through `lane_git`
@@ -77,6 +77,6 @@ exit 0
 
 - spec.md § Story 4, § Decisions ("How the goal lands"), § Migration and compatibility
 - map.md § Decisions so far (`git apply`, `git diff --binary`)
-- `pathly/features/chief-autopilot/learnings.md` (12), `tests/dag_goals/test_loop_task_waits.py`
+- `tower/features/chief-autopilot/learnings.md` (12), `tests/dag_goals/test_loop_task_waits.py`
 
 ## Answer

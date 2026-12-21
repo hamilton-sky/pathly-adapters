@@ -6,10 +6,10 @@ Blocked by: —
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/supervisor/task_footprint.py (new), src/pathly_orchestrator/supervisor/task_proof.py, tests/dag_goals/test_task_footprint.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/supervisor/task_footprint.py (new), src/sky_tower_orchestrator/supervisor/task_proof.py, tests/dag_goals/test_task_footprint.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
 
-Brief item 1. `src/pathly_orchestrator/supervisor/task_proof.py` proves a DAG task after it reports success (floor, frozen
+Brief item 1. `src/sky_tower_orchestrator/supervisor/task_proof.py` proves a DAG task after it reports success (floor, frozen
 text, check blocks) but never compares what the attempt changed with the task's declared `files`,
 so a builder can edit anything. Add the footprint check.
 
@@ -19,7 +19,7 @@ so a builder can edit anything. Add the footprint check.
    does: reuse it, do not copy it), not covered by `others` (the paths declared by every task whose
    window overlapped this one: `task_proof._close_window` already returns them), not under the board
    home and not something the builder stage may always write (`board_home` and
-   `stage_writes(storage, "builder")` in `src/pathly_orchestrator/fsm/gates/_proof.py`, as `task_proof._scan` passes them to the floor scan). Return
+   `stage_writes(storage, "builder")` in `src/sky_tower_orchestrator/fsm/gates/_proof.py`, as `task_proof._scan` passes them to the floor scan). Return
    `[]` when `declared` is empty (an undeclared task is not footprint-checked) and `None` when git
    cannot diff (fail open, like the rest of the proof).
 2. In `task_proof._judge`, call it with the snapshots `_prove` already has, and in `_error_text`
@@ -64,8 +64,8 @@ exit 0
 ## Reference
 
 - spec.md § Story 1, § Edge cases
-- `src/pathly_orchestrator/supervisor/task_proof.py` (`_Window`, `_left_out`, `_scan`, `_judge`)
-- `src/pathly_orchestrator/fsm/gates/scope.py` (`_covered`) and `_proof.py` beside it
+- `src/sky_tower_orchestrator/supervisor/task_proof.py` (`_Window`, `_left_out`, `_scan`, `_judge`)
+- `src/sky_tower_orchestrator/fsm/gates/scope.py` (`_covered`) and `_proof.py` beside it
 - `tests/dag_goals/task_proof_support.py` (how the existing proof tests drive `wrap`)
 
 ## Answer

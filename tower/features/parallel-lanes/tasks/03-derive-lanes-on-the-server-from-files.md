@@ -6,9 +6,9 @@ Blocked by: —
 Test first: yes
 Level: 3
 Builder: backend
-Touches: src/pathly_orchestrator/supervisor/lane_groups.py (new), src/pathly_orchestrator/supervisor/scheduler_status.py (new), src/pathly_orchestrator/supervisor/scheduler.py, src/pathly_orchestrator/supervisor/lane_partition.py, tests/dag_goals/test_lane_groups.py (new), tests/runner_supervisor/test_fan_out.py, tests/INDEX.md, tests/dag_goals/INDEX.md
+Touches: src/sky_tower_orchestrator/supervisor/lane_groups.py (new), src/sky_tower_orchestrator/supervisor/scheduler_status.py (new), src/sky_tower_orchestrator/supervisor/scheduler.py, src/sky_tower_orchestrator/supervisor/lane_partition.py, tests/dag_goals/test_lane_groups.py (new), tests/runner_supervisor/test_fan_out.py, tests/INDEX.md, tests/dag_goals/INDEX.md
 
-Brief item 3. `AuditedLaneIsolation` (`src/pathly_orchestrator/supervisor/lane_partition.py`) trusts the client's `lane`
+Brief item 3. `AuditedLaneIsolation` (`src/sky_tower_orchestrator/supervisor/lane_partition.py`) trusts the client's `lane`
 and, when one pair overlaps across lanes or one task declares nothing, runs the whole drain
 serially. Derive the lanes on the server instead, so only the tasks that overlap wait for each
 other.
@@ -65,8 +65,8 @@ exit 0
 ## Reference
 
 - spec.md § Decisions ("Server lanes"), § Edge cases
-- `src/pathly_orchestrator/supervisor/scheduler.py` (`scheduler_loop`: search `ready_lanes =`)
-- `src/pathly_orchestrator/supervisor/file_claims.py` (`overlaps`)
+- `src/sky_tower_orchestrator/supervisor/scheduler.py` (`scheduler_loop`: search `ready_lanes =`)
+- `src/sky_tower_orchestrator/supervisor/file_claims.py` (`overlaps`)
 - `tests/runner_supervisor/test_fan_out.py` (`_drain_parallel`, `_max_concurrent`)
 
 ## Answer

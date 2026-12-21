@@ -6,8 +6,8 @@ Blocked by: 10, 11, 12
 Test first: yes
 Level: 2
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_8_the_person_and_the_chief_see_the_lanes.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/supervisor/lane_registry.py, src/pathly_orchestrator/supervisor/mixed_isolation.py, src/pathly_orchestrator/http_server/blueprints/control/runs_read.py, tests/http_api/test_run_lanes_view.py (new), tests/INDEX.md, tests/http_api/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_8_the_person_and_the_chief_see_the_lanes.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/supervisor/lane_registry.py, src/sky_tower_orchestrator/supervisor/mixed_isolation.py, src/sky_tower_orchestrator/http_server/blueprints/control/runs_read.py, tests/http_api/test_run_lanes_view.py (new), tests/INDEX.md, tests/http_api/INDEX.md
 
 Brief item 13 (the server half). The person and the chief cannot tell which tasks run now, where,
 and what waits to merge.
@@ -48,7 +48,7 @@ exit 0
 ## Reference
 
 - spec.md § Story 8, § Interfaces, § UI
-- `src/pathly_orchestrator/http_server/blueprints/control/runs_read.py`
-- `src/pathly_orchestrator/http_server/chief_field_reads.py` (`("/runs/<run_id>", "GET")`)
+- `src/sky_tower_orchestrator/http_server/blueprints/control/runs_read.py`
+- `src/sky_tower_orchestrator/http_server/chief_field_reads.py` (`("/runs/<run_id>", "GET")`)
 
 ## Answer

@@ -6,7 +6,7 @@ Blocked by: —
 Test first: yes
 Level: 3
 Builder: backend
-Touches: src/pathly_orchestrator/supervisor/goal_claims.py (new), src/pathly_orchestrator/supervisor/goal_executor.py, src/pathly_orchestrator/supervisor/file_claims.py, tests/runner_supervisor/test_goal_claims.py (new), tests/comms_board/test_comms_goals_run.py, tests/INDEX.md, tests/runner_supervisor/INDEX.md
+Touches: src/sky_tower_orchestrator/supervisor/goal_claims.py (new), src/sky_tower_orchestrator/supervisor/goal_executor.py, src/sky_tower_orchestrator/supervisor/file_claims.py, tests/runner_supervisor/test_goal_claims.py (new), tests/comms_board/test_comms_goals_run.py, tests/INDEX.md, tests/runner_supervisor/INDEX.md
 
 Brief item 2. `goal_executor.start_goal_run` claims files under `scope or project_root`, and
 `file_claims.try_claim` skips a claim with the same key and refreshes it. So two goals of one
@@ -56,7 +56,7 @@ exit 0
 ## Reference
 
 - spec.md § Story 6
-- `src/pathly_orchestrator/supervisor/goal_executor.py` (`start_goal_run`, `_release_project`,
+- `src/sky_tower_orchestrator/supervisor/goal_executor.py` (`start_goal_run`, `_release_project`,
   `_on_done_release`)
 - `tests/runner_supervisor/test_file_claims.py`, `tests/comms_board/test_comms_goals_run.py`
   (`test_dispatch_gate_*`)

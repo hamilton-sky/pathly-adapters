@@ -6,8 +6,8 @@ Blocked by: 07, 10, 11, 12, 14
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_10_each_new_worktree_is_set_up_before_anything_runs_in_it.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/supervisor/lane_setup.py (new), src/pathly_orchestrator/supervisor/worktree_isolation.py, src/pathly_orchestrator/supervisor/mixed_isolation.py, src/pathly_orchestrator/supervisor/lane_registry.py, src/pathly_orchestrator/supervisor/lane_merge.py, src/pathly_orchestrator/supervisor/orchestrator_stage.py, tests/dag_goals/test_lane_setup.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_10_each_new_worktree_is_set_up_before_anything_runs_in_it.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/supervisor/lane_setup.py (new), src/sky_tower_orchestrator/supervisor/worktree_isolation.py, src/sky_tower_orchestrator/supervisor/mixed_isolation.py, src/sky_tower_orchestrator/supervisor/lane_registry.py, src/sky_tower_orchestrator/supervisor/lane_merge.py, src/sky_tower_orchestrator/supervisor/orchestrator_stage.py, tests/dag_goals/test_lane_setup.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
 
 The brief's last `Decided:` line (the person, 2026-12-21: "yes and add a worktree setup"). A fresh
 worktree has no installed dependencies (`node_modules`, a virtualenv), so an agent's checks or
@@ -83,9 +83,9 @@ exit 0
 ## Reference
 
 - spec.md § Story 10, § Decisions ("Lane setup"), § Interfaces
-- `src/pathly_orchestrator/fsm/gates/command.py` (`_get_setting`, `_resolve_timeout`)
-- `src/pathly_orchestrator/proof/command.py` (`run_command`, `clip`)
-- `src/pathly_orchestrator/proof/tree.py` (`snapshot`, `changes`)
+- `src/sky_tower_orchestrator/fsm/gates/command.py` (`_get_setting`, `_resolve_timeout`)
+- `src/sky_tower_orchestrator/proof/command.py` (`run_command`, `clip`)
+- `src/sky_tower_orchestrator/proof/tree.py` (`snapshot`, `changes`)
 - `worktree_isolation.py` (ticket 07), `mixed_isolation.py` (ticket 08), `lane_merge.py`
   (ticket 10), the park record (tickets 10, 11)
 

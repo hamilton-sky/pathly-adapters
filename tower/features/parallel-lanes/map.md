@@ -2,11 +2,11 @@
 
 ## Destination
 
-Round three of `pathly/features/chief-autopilot/` ("Round three: parallel lanes in worktrees" in
+Round three of `tower/features/chief-autopilot/` ("Round three: parallel lanes in worktrees" in
 its `map.md`). When it is done, a goal's tasks run several builders at once: tasks whose declared
 `files` are disjoint build side by side in the project tree, and a task that overlaps another
 (or declares none, or says `Isolation: worktree`) builds in its own git worktree under
-`.pathly/lanes/<goal>/<task>`. The supervisor proves each task in its own folder (floor, footprint,
+`.sky-tower/lanes/<goal>/<task>`. The supervisor proves each task in its own folder (floor, footprint,
 checks), merges worktree tasks one at a time into the goal's integration branch behind
 `verify.build`, lands the result in the person's working tree before the join gates, and removes
 the lanes when the goal ends. Goal file claims are per goal; overlapping `loop` goals use worktrees
@@ -20,8 +20,8 @@ no:cacheprovider` passes in full.
 
 ## How to work this
 
-- Plans live in `pathly/features/` (root `CLAUDE.md`, "Feature plans"); once this draft is copied
-  there, run the scripts with `FLOW_DIR=pathly/features FLOW_TICKETS=tasks`.
+- Plans live in `tower/features/` (root `CLAUDE.md`, "Feature plans"); once this draft is copied
+  there, run the scripts with `FLOW_DIR=tower/features FLOW_TICKETS=tasks`.
 - See what is ready: `python3 scripts/flow-status.py parallel-lanes`. Take the lowest numbered
   READY ticket.
 - Claim: set `Status: claimed` in the ticket and save before starting.
@@ -29,18 +29,18 @@ no:cacheprovider` passes in full.
   Decisions so far below.
 - See the graph: `python3 scripts/flow-status.py parallel-lanes --mermaid`.
 - Commands live in `commands.md` (frozen). Lessons live in `learnings.md` (append only). Round one's
-  `pathly/features/chief-autopilot/learnings.md` (12: driving a real goal-loop run in a test) and
-  round two's `pathly/features/chief-autopilot-round-two/learnings.md` (06: a goal-loop run ends
+  `tower/features/chief-autopilot/learnings.md` (12: driving a real goal-loop run in a test) and
+  round two's `tower/features/chief-autopilot-round-two/learnings.md` (06: a goal-loop run ends
   `state.status == "done"`) have the test recipes: read them first.
 - Status lives only in the ticket files. This map never repeats it.
 - Design is in `spec.md`. The acceptance tests of the spec's stories live in
-  `pathly/features/parallel-lanes/acceptance/` (commands.md `Acceptance:`); they load
+  `tower/features/parallel-lanes/acceptance/` (commands.md `Acceptance:`); they load
   `tests/conftest.py` with `-p tests.conftest`, so they get its temporary home and its refusal of
   the developer's FSM server.
 - Hard rules from `CLAUDE.md`: 400-line ratchet (`scripts/check_file_size.py`; files at or near 400
   are named in each ticket), layer rule `db -> runner -> supervisor -> http_server` with lazy
   imports inside routes, unique test basenames and `python scripts/gen_test_index.py` after adding
-  tests. CI runs `bandit -r src/ -ll -x src/pathly_data/`: git is run with an argv list, never a
+  tests. CI runs `bandit -r src/ -ll -x src/sky_tower_data/`: git is run with an argv list, never a
   shell string, never `# nosec`.
 - Do not touch the files of round two's cleanup tickets 26-29 (stalls to the person, Studio chief
   tab, consult UI, their docs), built in another thread. Tickets 15 and 17 re-read the files they
@@ -99,14 +99,14 @@ no:cacheprovider` passes in full.
     (ticket 07's `lane_git`, used by ticket 10). docs: https://git-scm.com/docs/git-diff
   - `git for-each-ref <pattern>` shows only refs matching a pattern by `fnmatch(3)` or literally
     "from the beginning up to a slash"; `%(refname:short)` prints the non-ambiguous short name, so
-    `for-each-ref --format=%(refname:short) refs/heads/pathly/<goal>/` lists that goal's lane
-    branches as `pathly/<goal>/...` (ticket 07, used by ticket 13). docs:
+    `for-each-ref --format=%(refname:short) refs/heads/tower/<goal>/` lists that goal's lane
+    branches as `tower/<goal>/...` (ticket 07, used by ticket 13). docs:
     https://git-scm.com/docs/git-for-each-ref
   - `git update-ref <ref> <new-oid>` stores the object id in the ref; `git update-ref -d <ref>`
     deletes it (verifying the old value only when one is given) (ticket 07, used by tickets 11 and
-    13 for `refs/pathly/<goal>/base`). docs: https://git-scm.com/docs/git-update-ref
+    13 for `refs/tower/<goal>/base`). docs: https://git-scm.com/docs/git-update-ref
   - A ref name needs at least one `/` and no component starting with `.`; the category after
-    `refs/` is "not restricted", so `refs/pathly/<goal>/base` is a valid name outside `refs/heads`
+    `refs/` is "not restricted", so `refs/tower/<goal>/base` is a valid name outside `refs/heads`
     (no branch, no reflog by default). docs: https://git-scm.com/docs/git-check-ref-format
 - Planning — the machine has git 2.43.0.
 - Planning — the person decided (2026-12-21) to add a per-worktree setup command, the app

@@ -6,7 +6,7 @@ Blocked by: 03
 Test first: yes
 Level: 2
 Builder: backend
-Touches: src/pathly_orchestrator/supervisor/lane_workspace.py (new), src/pathly_orchestrator/supervisor/scheduler.py, src/pathly_orchestrator/supervisor/terminal.py, tests/runner_supervisor/test_spawn_workspace.py (new), tests/INDEX.md, tests/runner_supervisor/INDEX.md
+Touches: src/sky_tower_orchestrator/supervisor/lane_workspace.py (new), src/sky_tower_orchestrator/supervisor/scheduler.py, src/sky_tower_orchestrator/supervisor/terminal.py, tests/runner_supervisor/test_spawn_workspace.py (new), tests/INDEX.md, tests/runner_supervisor/INDEX.md
 
 Brief item 5 (the server half). `scheduler._worker` receives the `TaskWorkspace` that
 `isolation.acquire` returned but never uses it, and `terminal._run_stage_via_terminal` always sends
@@ -33,7 +33,7 @@ payload gains `project_root` and the prompt gains nothing.
 
 ## Not in this ticket
 
-- The spawn hosts setting `PATHLY_PROJECT_ROOT` from `project_root`: ticket 06.
+- The spawn hosts setting `SKY_TOWER_PROJECT_ROOT` from `project_root`: ticket 06.
 - Proving a task in its workspace's folder: ticket 09. Creating worktrees: ticket 07.
 
 ## Done when
@@ -60,8 +60,8 @@ exit 0
 ## Reference
 
 - spec.md § Story 2, § Decisions ("Where a worktree task's folder reaches the spawn"), § Interfaces
-- `src/pathly_orchestrator/supervisor/terminal.py` (search `"cwd": state.project_root`)
-- `src/pathly_orchestrator/supervisor/isolation.py` (`TaskWorkspace`, `LaneIsolation`)
+- `src/sky_tower_orchestrator/supervisor/terminal.py` (search `"cwd": state.project_root`)
+- `src/sky_tower_orchestrator/supervisor/isolation.py` (`TaskWorkspace`, `LaneIsolation`)
 - `tests/runner_supervisor/test_spawn_run_token.py` (how a test reads a `TERMINAL_SPAWN` payload)
 
 ## Answer

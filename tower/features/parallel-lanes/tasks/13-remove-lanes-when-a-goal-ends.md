@@ -6,21 +6,21 @@ Blocked by: 11, 12
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance/test_story_5_lanes_leave_nothing_behind.py -q -p no:cacheprovider
-Touches: src/pathly_orchestrator/supervisor/lane_cleanup.py (new), src/pathly_orchestrator/supervisor/lane_git.py, src/pathly_orchestrator/supervisor/fan_out.py, src/pathly_orchestrator/supervisor/goal_claims.py, src/pathly_orchestrator/http_server/app.py, tests/dag_goals/test_lane_cleanup.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
+Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_5_lanes_leave_nothing_behind.py -q -p no:cacheprovider
+Touches: src/sky_tower_orchestrator/supervisor/lane_cleanup.py (new), src/sky_tower_orchestrator/supervisor/lane_git.py, src/sky_tower_orchestrator/supervisor/fan_out.py, src/sky_tower_orchestrator/supervisor/goal_claims.py, src/sky_tower_orchestrator/http_server/app.py, tests/dag_goals/test_lane_cleanup.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
 
-Brief item 12. Nothing removes `.pathly/lanes/<goal>/...` or the `pathly/<goal>/...` branches today.
+Brief item 12. Nothing removes `.sky-tower/lanes/<goal>/...` or the `tower/<goal>/...` branches today.
 
 1. New `supervisor/lane_cleanup.py`:
    - `end_goal(project_root, goal_id, keep_integration=False)`: for every worktree under
-     `.pathly/lanes/<goal>/` (from `git worktree list --porcelain`): unlock, `git worktree remove
-     --force`; delete the branches `pathly/<goal>/*` and the ref `refs/pathly/<goal>/base`, except
-     `pathly/<goal>/integration` when `keep_integration`; remove the empty `.pathly/lanes/<goal>`
-     folder; `git worktree prune`. Only paths under `<root>/.pathly/lanes/` and refs under
-     `pathly/<goal>/` are ever touched: never the main worktree, never another goal's.
+     `.sky-tower/lanes/<goal>/` (from `git worktree list --porcelain`): unlock, `git worktree remove
+     --force`; delete the branches `tower/<goal>/*` and the ref `refs/tower/<goal>/base`, except
+     `tower/<goal>/integration` when `keep_integration`; remove the empty `.sky-tower/lanes/<goal>`
+     folder; `git worktree prune`. Only paths under `<root>/.sky-tower/lanes/` and refs under
+     `tower/<goal>/` are ever touched: never the main worktree, never another goal's.
    - `sweep_lanes()`: for every project root that has an `fsm_state` row in the DB and a
-     `.pathly/lanes/` folder, `end_goal` each goal folder whose goal has no live run in this process
-     (`supervisor.registry`), keeping every `pathly/*/integration` branch (one may be left for the
+     `.sky-tower/lanes/` folder, `end_goal` each goal folder whose goal has no live run in this process
+     (`supervisor.registry`), keeping every `tower/*/integration` branch (one may be left for the
      person). Never raises; logs what it removed.
 2. Call `end_goal` when a goal's run ends: after a clean landing (`fan_out._drain`, ticket 11) and
    from the goal run's end hook for `done`, `aborted` and `error`
@@ -28,7 +28,7 @@ Brief item 12. Nothing removes `.pathly/lanes/<goal>/...` or the `pathly/<goal>/
    `keep_integration=True` when the run parked on `lane_landing`. A parked `lane_merge` run keeps
    everything (the person inspects it, and resuming continues from it). A failed task's worktree
    therefore stays until its goal's run ends.
-3. `src/pathly_orchestrator/http_server/app.py`: run `sweep_lanes()` at start, in its own `try`, next to `end_stale_routes`.
+3. `src/sky_tower_orchestrator/http_server/app.py`: run `sweep_lanes()` at start, in its own `try`, next to `end_stale_routes`.
 4. Every git command goes through `lane_git` (ticket 07: `worktree list --porcelain`, `unlock`,
    `remove --force`, `prune`, the branch list, `branch -D`, `update-ref -d`); add one there if it is
    missing, never run git from `lane_cleanup.py`.
@@ -41,9 +41,9 @@ Brief item 12. Nothing removes `.pathly/lanes/<goal>/...` or the `pathly/<goal>/
 
 - `python -m pytest tests/dag_goals/test_lane_cleanup.py -q -p no:cacheprovider` passes and covers,
   on a temporary git repo: after a goal-loop run with two worktree tasks reaches `DONE`,
-  `git worktree list --porcelain` has only the main worktree, `git branch --list "pathly/*"` is
-  empty and `.pathly/lanes/` holds no folder of the goal; an aborted run is cleaned the same way; a
-  `lane_landing` park keeps only `pathly/<goal>/integration`; a failed task's worktree exists while
+  `git worktree list --porcelain` has only the main worktree, `git branch --list "tower/*"` is
+  empty and `.sky-tower/lanes/` holds no folder of the goal; an aborted run is cleaned the same way; a
+  `lane_landing` park keeps only `tower/<goal>/integration`; a failed task's worktree exists while
   its run is still draining; `sweep_lanes()` removes a leftover locked worktree of a goal with no
   live run and keeps its integration branch, and leaves another project's lanes alone when that
   project has a live run.
@@ -64,6 +64,6 @@ exit 0
 
 - spec.md § Story 5, § Edge cases, § Risks (abort removes unlanded work)
 - map.md § Decisions so far (`git worktree remove --force` twice for a locked worktree, `prune`)
-- `src/pathly_orchestrator/http_server/app.py` (search `end_stale_routes`)
+- `src/sky_tower_orchestrator/http_server/app.py` (search `end_stale_routes`)
 
 ## Answer

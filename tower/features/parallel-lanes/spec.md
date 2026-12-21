@@ -1,6 +1,6 @@
 # parallel-lanes — Spec
 
-Round three of `pathly/features/chief-autopilot/` ("Round three: parallel lanes in worktrees" in
+Round three of `tower/features/chief-autopilot/` ("Round three: parallel lanes in worktrees" in
 its `map.md`): several builders run at once.
 
 ## Problem
@@ -72,14 +72,14 @@ with independent backend and frontend work does not wait task by task.
   from every other ready or running task's run at the same time in the project tree
   (`TERMINAL_SPAWN.cwd` is the project root).
 - [ ] Two ready tasks whose `files` overlap both run at the same time, each in its own worktree
-  (`TERMINAL_SPAWN.cwd` is `<root>/.pathly/lanes/<goal>/<task>`), on branch
-  `pathly/<goal>/<task>`.
+  (`TERMINAL_SPAWN.cwd` is `<root>/.sky-tower/lanes/<goal>/<task>`), on branch
+  `tower/<goal>/<task>`.
 - [ ] A task with no `files`, or whose text has a line `Isolation: worktree`, runs in its own
   worktree.
 - [ ] At most `max_workers` tasks run at once (4 unless the flow's `parallel_states` entry says
   otherwise).
 - [ ] Every `TERMINAL_SPAWN` carries `project_root` (the main project root), and the spawned
-  process's `PATHLY_PROJECT_ROOT` is that root, also for a worktree task.
+  process's `SKY_TOWER_PROJECT_ROOT` is that root, also for a worktree task.
 - [ ] In a project that is not a git repository with at least one commit, tasks that would get a
   worktree run in the shared tree one overlap group at a time instead, and the run goes on.
 
@@ -90,7 +90,7 @@ nothing reaches the goal's result unless it merged cleanly and built.
 
 - [ ] A worktree task's proof (floor, footprint, check blocks) runs in its worktree.
 - [ ] A proven worktree task is committed on its branch and merged with `git merge --no-ff` into
-  the integration branch `pathly/<goal>/integration`, one task at a time per goal.
+  the integration branch `tower/<goal>/integration`, one task at a time per goal.
 - [ ] With `verify.build` set, the integration branch advances only when `verify.build` exits 0
   in the integration worktree; when it is not set the merge alone decides.
 - [ ] A merge conflict or a red `verify.build` fails the attempt with a `## Merge` section naming
@@ -110,21 +110,21 @@ nothing reaches the goal's result unless it merged cleanly and built.
 - [ ] The join gates (`floor_gate`, `task_checks`, `verify.test` via `command_gate`) then run on the
   project tree, which holds every task's change (shared-tree and worktree).
 - [ ] When the project tree moved so that the changes do not apply cleanly, nothing is applied,
-  the branch `pathly/<goal>/integration` is kept, and the run parks (`error_kind:
+  the branch `tower/<goal>/integration` is kept, and the run parks (`error_kind:
   lane_landing`) with a human escalation that names the branch.
 
 ### Story 5: Lanes leave nothing behind
 
 **As** the person, **I want** worktrees and lane branches removed when a goal ends, **so that**
-my repository does not fill up with Pathly's scratch work.
+my repository does not fill up with Sky Tower's scratch work.
 
-- [ ] After a goal run reaches `DONE`, `git worktree list` shows no path under `.pathly/lanes/`,
-  and no branch `pathly/<goal>/...` is left.
+- [ ] After a goal run reaches `DONE`, `git worktree list` shows no path under `.sky-tower/lanes/`,
+  and no branch `tower/<goal>/...` is left.
 - [ ] The same holds after the run is aborted or ends in error, except an integration branch left
   for the person (Story 4).
 - [ ] A failed task's worktree stays on disk until its goal's run ends.
 - [ ] At server start, lane worktrees of runs that are no longer alive are removed.
-- [ ] `.pathly/lanes/` is listed in the repository's `info/exclude`, so lane folders never show
+- [ ] `.sky-tower/lanes/` is listed in the repository's `info/exclude`, so lane folders never show
   in `git status` or in a proof's snapshot.
 
 ### Story 6: Goals of one feature never share files in the shared tree
@@ -154,7 +154,7 @@ merge, **so that** I can tell a parallel run from a stuck one.
 
 - [ ] `GET /runs/<run_id>` of a live fan-out run has a `lanes` object: the running tasks with
   `place` (`shared` or `worktree`), and the merge queue.
-- [ ] A chief's run token can read it (`pathly api GET /runs/<run_id>`).
+- [ ] A chief's run token can read it (`tower api GET /runs/<run_id>`).
 - [ ] Studio's run detail page shows the lanes.
 
 ### Story 9: Several builders in team-build
@@ -200,7 +200,7 @@ decision: a per-worktree setup command, `lanes.setup` (Story 10).
 Not in scope:
 
 - The autopilot driver, grants and budgets, notices pushed into the chief's tab, the
-  verified-completion-rate record: round four (`pathly/features/chief-autopilot/map.md`).
+  verified-completion-rate record: round four (`tower/features/chief-autopilot/map.md`).
 - A private DB or FSM port per worktree: the DB and server stay shared.
 - Agents resolving merge conflicts.
 - Round two's cleanup tickets 26-29 (stalls to the person, the Studio chief tab, the consult UI,
@@ -219,7 +219,7 @@ Not in scope:
    worktree, and C and D each get a worktree cut from the integration head. Four builders run.
 3. Each task's attempt is proven in its own folder (floor, footprint, checks).
 4. C is proven first: the supervisor commits C's worktree, takes the goal's merge lock, merges
-   `pathly/<goal>/C` into the integration worktree with `--no-ff --no-commit`, runs `verify.build`
+   `tower/<goal>/C` into the integration worktree with `--no-ff --no-commit`, runs `verify.build`
    there, commits. Then D the same way.
 5. The frontier is empty. The supervisor applies `git diff <base> <integration head>` to the project
    tree: A's and B's changes are already there; C's and D's arrive as uncommitted changes.
@@ -241,7 +241,7 @@ conflict parks the run for the person (`error_kind: lane_merge`).
 | Client lanes put overlapping tasks in different lanes (`lane` isolation) | Server lanes put them in one lane; only they wait, the rest still run in parallel | 03 |
 | A new ready task overlaps two running tasks of different lanes | It waits until neither runs | 03 |
 | A planner posts a task without `files` | 422, nothing stored | 04 |
-| Studio or `pathly-pty-host` gets a spawn with `project_root` | Child `PATHLY_PROJECT_ROOT` = `project_root`; a payload without it keeps today's `cwd` | 06 |
+| Studio or `tower-pty-host` gets a spawn with `project_root` | Child `SKY_TOWER_PROJECT_ROOT` = `project_root`; a payload without it keeps today's `cwd` | 06 |
 | Retry of a worktree task (same lease, proof failed) | The same worktree and branch are reused, not recreated | 07 |
 | The project is not a git repo, or has no commit | No worktree; tasks that would need one run in the shared tree one overlap group at a time; logged | 07, 08 |
 | A task depends on a worktree task that has not landed yet | It runs in a worktree cut from the integration head (which holds that work) | 08 |
@@ -251,7 +251,7 @@ conflict parks the run for the person (`error_kind: lane_merge`).
 | Merge conflict or red `verify.build`, first time | `git merge --abort`; attempt fails with `## Merge`; the worktree is cut again from the new head | 10 |
 | Second conflict or red build of the same task | Run parks, `error_kind: lane_merge`, human escalation, worktree kept | 10 |
 | `verify.build` unset | The merge alone decides | 10 |
-| No git identity configured | Commits are made with `-c user.name=Pathly -c user.email=pathly@localhost` | 10 |
+| No git identity configured | Commits are made with `-c user.name=Sky-Tower -c user.email=tower@localhost` | 10 |
 | The person's tree moved and the landing does not apply | Nothing applied; branch kept; run parks `lane_landing` with the branch named | 11 |
 | A run is aborted mid-drain | All lane worktrees and branches of the goal removed when the run ends | 13 |
 | Server restarts with lane folders on disk | Orphan worktrees swept at start; integration branches are never deleted by the sweep | 13 |
@@ -273,7 +273,7 @@ conflict parks the run for the person (`error_kind: lane_merge`).
                       │ else
                       ▼
                WorktreeIsolation ── integration base: commit-tree(snapshot(project))
-                      │             worktree .pathly/lanes/<g>/<t> on pathly/<g>/<t>
+                      │             worktree .sky-tower/lanes/<g>/<t> on tower/<g>/<t>
                       │ new worktree: lanes.setup (fail ─► park lane_setup)
                       ▼
  lane_workspace.bind(run_id, ws) ──► TERMINAL_SPAWN {cwd: ws.cwd, project_root}
@@ -282,7 +282,7 @@ conflict parks the run for the person (`error_kind: lane_merge`).
                       │ proven, worktree
                       ▼
  lane_merge (per-goal lock): commit ─► merge --no-ff --no-commit
-                      │ into .pathly/lanes/<g>/integrate ─► verify.build
+                      │ into .sky-tower/lanes/<g>/integrate ─► verify.build
                       │ green: commit, head advances
                       │ conflict / red: abort ─► attempt fails ─► recut once
                       │                          second time ─► park lane_merge
@@ -330,7 +330,7 @@ New modules (supervisor/ unless noted), each one concern:
   working tree; shared-tree tasks land as uncommitted changes today, and A would put commits the
   person did not make on their branch and fail on their uncommitted changes. Plain `git apply`
   touches neither the index nor `HEAD` (docs: https://git-scm.com/docs/git-apply).
-- **Ignoring `.pathly/lanes/`** — options: (A) the supervisor edits the project's `.gitignore`;
+- **Ignoring `.sky-tower/lanes/`** — options: (A) the supervisor edits the project's `.gitignore`;
   (B) it adds the line to `$GIT_COMMON_DIR/info/exclude`. Chosen: B (and this repo's own
   `.gitignore` gets the line too). Why: B never changes a tracked file of the person's (so no diff
   for the floor gate to read), and it is git's place for patterns one user's workflow needs (docs:
@@ -365,7 +365,7 @@ New modules (supervisor/ unless noted), each one concern:
   Setting store and runner are `verify.build`'s (`_get_setting`, `proof.command.run_command`,
   `verify.timeout_seconds`): no new route or write path.
 - **Lanes view** — options: `GET /runs/<run_id>` or `GET /chief/notices`. Chosen: `GET
-  /runs/<run_id>`. Why: the Monitor's run page and the chief (`pathly api`) both read it already;
+  /runs/<run_id>`. Why: the Monitor's run page and the chief (`tower api`) both read it already;
   notices are for runs that ended.
 - **Docs** — the brief's item 15 is its own ticket (17), which the person approved; docstrings a
   ticket makes false are fixed in that ticket.
@@ -380,21 +380,21 @@ New modules (supervisor/ unless noted), each one concern:
   new; `worktree` now means every task in its own worktree, no warning). `max_workers` defaults to
   4 for `mixed` and `worktree`. Packaged `goal-loop.flow.yaml`: `DRAINING: {isolation: mixed}`.
 - `TERMINAL_SPAWN` payload: `cwd` is the task's folder; new key `project_root`, always the main
-  project root. Spawn hosts (Studio `terminal:register-runner` / `buildSpawnEnv`, `pathly-pty-host`
-  `_child_env`): `PATHLY_PROJECT_ROOT` = `project_root`, else `cwd`.
+  project root. Spawn hosts (Studio `terminal:register-runner` / `buildSpawnEnv`, `tower-pty-host`
+  `_child_env`): `SKY_TOWER_PROJECT_ROOT` = `project_root`, else `cwd`.
 - A worktree task's prompt ends with a `## Your working folder` section naming the worktree path
   and saying the board, the server and `<project_root>` calls stay with the main project root.
 - Names: `<goal>` and `<task>` are the first 8 characters of the goal's and the task's ids.
-  Worktree `<root>/.pathly/lanes/<goal>/<task>` on branch `pathly/<goal>/<task>`; integration
-  worktree `<root>/.pathly/lanes/<goal>/integrate` on branch `pathly/<goal>/integration`. The
-  integration branch's latest base commit is kept in the ref `refs/pathly/<goal>/base`.
+  Worktree `<root>/.sky-tower/lanes/<goal>/<task>` on branch `tower/<goal>/<task>`; integration
+  worktree `<root>/.sky-tower/lanes/<goal>/integrate` on branch `tower/<goal>/integration`. The
+  integration branch's latest base commit is kept in the ref `refs/tower/<goal>/base`.
 - `supervisor.isolation.WorktreeIsolation(goal_id, project_root, max_workers=4)`, `supervisor.mixed_isolation.
   MixedIsolation(board, scope, goal_id, max_workers=4, all_worktree=False)`: the `Isolation`
   protocol (`acquire(task, state) -> TaskWorkspace`, `release(ws, success=...)`,
   `max_concurrency(ready_lanes)`), plus `assign_lanes(ready, running) -> {task_id: lane}`.
 - team-build opt-in (Story 9): a `flow_definitions` row named `team-build` for the project,
-  written with `pathly_orchestrator.db.queries.flow_defs.upsert_flow_definition(conn, project_root,
-  "team-build", "", flow_yaml)` (`conn = pathly_orchestrator.db.connection.get_db(project_root)`),
+  written with `sky_tower_orchestrator.db.queries.flow_defs.upsert_flow_definition(conn, project_root,
+  "team-build", "", flow_yaml)` (`conn = sky_tower_orchestrator.db.connection.get_db(project_root)`),
   where `flow_yaml` is the packaged `team-build.flow.yaml` text plus
   `parallel_states: {BUILDING: {isolation: mixed}}`. `fan_out.load_flow_config("team-build",
   project_root)` (through `fsm_ops._load_flow`) reads that row before the packaged file, so the
@@ -452,8 +452,8 @@ Studio's run detail page (`RunDetailPage`) gets a **Lanes** tab, shown when `lan
 │  ● shared    a1b2c3d4  Add the parser endpoint             │
 │  ● shared    e5f6a7b8  Show the parser page                │
 │  ● worktree  c9d0e1f2  Rename shared helpers               │
-│              .pathly/lanes/0f1e2d3c/c9d0e1f2               │
-│              pathly/0f1e2d3c/c9d0e1f2                      │
+│              .sky-tower/lanes/0f1e2d3c/c9d0e1f2               │
+│              tower/0f1e2d3c/c9d0e1f2                      │
 │ MERGE QUEUE                                                │
 │  merging     11223344  Move the shared constants           │
 │  waiting     55667788  Split shared.py                     │

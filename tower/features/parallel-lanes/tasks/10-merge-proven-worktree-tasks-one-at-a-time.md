@@ -6,7 +6,7 @@ Blocked by: 08, 09
 Test first: yes
 Level: 3
 Builder: backend
-Touches: src/pathly_orchestrator/supervisor/lane_merge.py (new), src/pathly_orchestrator/supervisor/lane_git.py, src/pathly_orchestrator/supervisor/lane_registry.py, src/pathly_orchestrator/supervisor/drain.py, src/pathly_orchestrator/supervisor/fan_out.py, src/pathly_orchestrator/supervisor/orchestrator_stage.py, tests/dag_goals/test_lane_merge.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
+Touches: src/sky_tower_orchestrator/supervisor/lane_merge.py (new), src/sky_tower_orchestrator/supervisor/lane_git.py, src/sky_tower_orchestrator/supervisor/lane_registry.py, src/sky_tower_orchestrator/supervisor/drain.py, src/sky_tower_orchestrator/supervisor/fan_out.py, src/sky_tower_orchestrator/supervisor/orchestrator_stage.py, tests/dag_goals/test_lane_merge.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
 
 Brief item 9. A proven worktree task's work sits on its branch. The supervisor, not an agent,
 merges it into the goal's integration branch, one task at a time, and only a merge that builds
@@ -21,10 +21,10 @@ advances the integration head.
    - after the inner spawn returns success: commit everything in the worktree on its branch
      (nothing changed → nothing to merge, the task succeeds); join the goal's merge queue in
      `lane_registry` (`waiting`), take the goal's merge lock (`merging`), and in the integration
-     worktree run `git merge --no-ff --no-commit pathly/<goal>/<task>`; if it is clean and
+     worktree run `git merge --no-ff --no-commit tower/<goal>/<task>`; if it is clean and
      `verify.build` is set, run it there (`fsm.gates.command._get_setting("verify.build")`,
      `proof.command.run_command`, `_resolve_timeout`); green (or unset) → commit
-     `pathly: merge task <task id>`; leave the queue.
+     `tower: merge task <task id>`; leave the queue.
    - a conflict or a red build: `git merge --abort` (the integration worktree is left exactly as
      before), and the attempt fails with an `error` holding a `## Merge` section (the conflicting
      paths, or the clipped build output). The first time for a task, `WorktreeIsolation.recut(task)`
@@ -35,7 +35,7 @@ advances the integration head.
    `fan_out._drain`'s abort predicate (search `def _abort_check`) also stops on a recorded park, so
    no new task is claimed and the running ones finish; `orchestrator_stage` (next to
    `take_run_waits`) takes the park, posts a human escalation (`human_escalation.post_human_escalation`)
-   naming the task, the branch `pathly/<goal>/<task>` and the reason, and parks the run with
+   naming the task, the branch `tower/<goal>/<task>` and the reason, and parks the run with
    `error_kind` `lane_merge` (its `_park`). The worktree is kept.
 3. Every git command goes through `lane_git` (ticket 07: commit, `merge --no-ff --no-commit`,
    `merge --abort`, the conflicting paths). If one this ticket needs is missing there, add it to
@@ -76,8 +76,8 @@ exit 0
 
 - spec.md § Story 3, § Happy path (main failure path), § Edge cases
 - map.md § Decisions so far (`git merge --no-ff --no-commit`, `--abort`)
-- `src/pathly_orchestrator/supervisor/base_smoke.py` (a park with a human escalation)
-- `src/pathly_orchestrator/supervisor/orchestrator_stage.py` (`_park`, `take_run_waits`)
-- `src/pathly_orchestrator/fsm/gates/command.py` (`_get_setting`, `_resolve_timeout`)
+- `src/sky_tower_orchestrator/supervisor/base_smoke.py` (a park with a human escalation)
+- `src/sky_tower_orchestrator/supervisor/orchestrator_stage.py` (`_park`, `take_run_waits`)
+- `src/sky_tower_orchestrator/fsm/gates/command.py` (`_get_setting`, `_resolve_timeout`)
 
 ## Answer
