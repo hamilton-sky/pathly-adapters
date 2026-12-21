@@ -1,7 +1,7 @@
 # Docs and test names say what is true
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 28
 Test first: no
 Level: 2
@@ -63,3 +63,33 @@ exit 0
 - `db/provenance_values.py` (`SOURCE_CHIEF_RELAYED`, `AUTHOR_SOURCES`).
 
 ## Answer
+
+- **Built**: docstrings of `src/sky_tower_orchestrator/http_server/blueprints/chief/hook_secret.py`,
+  `.../blueprints/chief/human.py`, `src/sky_tower_orchestrator/supervisor/chief_secret_claim.py`
+  (Studio's main process claims the secret at the chief's spawn, `chiefSecret.ts`; a tokenless
+  same-user first claim makes Studio's the second, which closes the chief) and
+  `src/sky_tower_orchestrator/http_server/chief_cite.py` (no secret file: the secret is in the chief
+  claude's environment); root `CLAUDE.md` run-type paragraph names `consult` (stamped by
+  `consult_run`, and by the synthetic AGENT_DONE for `flow == 'consult'`); `studio/CLAUDE.md`
+  `chiefSecret.ts` row: no other Studio child gets the secret, but the chief claude and every
+  process it starts inherit it (an agent it has Studio spawn does not, `buildSpawnEnv` strips it);
+  `tests/dag_goals/test_task_waits_for_answer.py`: renamed to
+  `test_a_question_to_a_role_parks_the_task` (asserts unchanged);
+  `tests/comms_board/test_read_policy.py`: `SOURCES` gains `SOURCE_CHIEF_RELAYED` imported from
+  `db/provenance_values`.
+- **Proof**: check 1 (`until ticket 18` in src/*.py) printed `[]`, exit 0; `grep -rn "until ticket
+  18" src` exit 1 (no hit). Check 2 exit 0. `python -m pytest tests/dag_goals/test_task_waits_for_answer.py
+  tests/comms_board/test_read_policy.py tests/http_api -q -p no:cacheprovider`: 2668 passed in
+  575.86s, exit 0. `python scripts/gen_test_index.py --check`: "All test INDEX.md files up to date",
+  exit 0 (a rename keeps the counts, so no INDEX changed). Root CLAUDE.md line 393 reads
+  `flow` / `single` / `loop` / `consult`.
+- **Decisions**: verified each claim first: `consult_run.py` passes `run_category="consult"`,
+  `terminal_reconcile.py` maps `consult` → `consult`, the projection's valid set includes it;
+  `runner/chief_argv.py` sets no env scrubbing for the chief's Bash, so its children inherit the
+  secret, while Studio-spawned children get it deleted by `buildSpawnEnv`. `chief_prompt.py`'s
+  docstring was already right (no ticket-18 or secret-file wording), left unchanged. Adding
+  `chief_relayed` to `SOURCES` showed no gap: `row_allowed` and the SQL predicate agree on it.
+- **Shortcuts taken**: none.
+- **For later tickets**: `tests/dag_goals/test_loop_task_waits.py` still has
+  `test_a_question_to_a_role_does_not_park_the_loop_task` (its comment says the name is round
+  one's); it is outside this ticket's Touches and was left as is.
