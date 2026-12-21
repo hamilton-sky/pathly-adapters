@@ -28,17 +28,26 @@ def _snapshot(old: Path, new: Path) -> None:
     ):
         src.backup(dst)
         dst.create_function("new_path", 1, _artifact_path)
-        for table, column in (
-            ("comms_artifacts", "path"),
-            ("comms_messages", "artifact_path"),
-            ("stage_artifacts", "path"),
+        for table, column, statement in (
+            (
+                "comms_artifacts",
+                "path",
+                "UPDATE comms_artifacts SET path=new_path(path) WHERE path LIKE '%pathly%'",
+            ),
+            (
+                "comms_messages",
+                "artifact_path",
+                "UPDATE comms_messages SET artifact_path=new_path(artifact_path) WHERE artifact_path LIKE '%pathly%'",
+            ),
+            (
+                "stage_artifacts",
+                "path",
+                "UPDATE stage_artifacts SET path=new_path(path) WHERE path LIKE '%pathly%'",
+            ),
         ):
             columns = {r[1] for r in dst.execute(f"PRAGMA table_info({table})")}
             if column in columns:
-                dst.execute(
-                    f"UPDATE {table} SET {column}=new_path({column}) "
-                    f"WHERE typeof({column})='text' AND {column} LIKE '%pathly%'"
-                )
+                dst.execute(statement)
         dst.commit()
         if dst.execute("PRAGMA quick_check").fetchone() != ("ok",):
             raise RuntimeError("Sky Tower database verification failed")
@@ -47,7 +56,7 @@ def _snapshot(old: Path, new: Path) -> None:
 
 def migrate_home(home: Path) -> None:
     old, new = home / ".pathly", home / ".sky-tower"
-    if not old.is_dir() or (new / "tower.db").exists() or (new / ".imported").exists():
+    if (new / "tower.db").exists() or (new / ".imported").exists() or not old.is_dir():
         return
     if new.exists() and any(new.iterdir()):
         raise FileExistsError(f"Back up and move the incomplete {new} before importing")

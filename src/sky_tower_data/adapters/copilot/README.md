@@ -5,7 +5,7 @@ Installs Sky Tower agent files into VS Code with GitHub Copilot.
 ## Install
 
 ```bash
-pip install -e sky-tower/
+pip install -e .
 tower-setup copilot --apply
 ```
 

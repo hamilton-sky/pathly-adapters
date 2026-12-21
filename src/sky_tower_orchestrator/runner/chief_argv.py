@@ -27,6 +27,10 @@ _CLAUDE_DENY = [
     "Read(~/.sky-tower/**)",
     "Grep(~/.sky-tower/**)",
     "Glob(~/.sky-tower/**)",
+    # The rollback copy also contains the server secret.
+    "Read(~/.pathly/**)",
+    "Grep(~/.pathly/**)",
+    "Glob(~/.pathly/**)",
     "Bash(curl *)",
     "Bash(wget *)",
     # The hook secret is in the chief claude's environment (SKY_TOWER_CHIEF_HOOK_SECRET), so the

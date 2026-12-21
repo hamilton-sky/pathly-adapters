@@ -34,7 +34,7 @@ Skills are loaded directly from `core/skills/` — no adapter wrappers needed.
 ## Install
 
 ```bash
-pip install -e sky-tower/
+pip install -e .
 tower-setup claude --apply
 ```
 
@@ -44,4 +44,4 @@ Preview writes first:
 tower-setup claude --dry-run
 ```
 
-Current status: `sky-tower/core/skills/` and `sky-tower/adapters/claude/agents/` provide the working Claude Code install path via `tower-setup`.
+Current status: `src/sky_tower_data/core/skills/` and `src/sky_tower_data/adapters/claude/agents/` provide the working Claude Code install path via `tower-setup`.

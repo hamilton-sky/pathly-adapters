@@ -293,7 +293,7 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
                       }
                     >
                       {isLocked(cell)
-                        ? '🔒 SKY_TOWER'
+                        ? '🔒 SKY TOWER'
                         : layerOf(cell) === 'ability'
                           ? 'ABILITY'
                           : layerOf(cell) === 'system'

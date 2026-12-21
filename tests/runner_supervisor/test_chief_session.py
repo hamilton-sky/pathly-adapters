@@ -63,6 +63,10 @@ DENY = [
     "Read(~/.sky-tower/**)",
     "Grep(~/.sky-tower/**)",
     "Glob(~/.sky-tower/**)",
+    # The rollback copy also contains the server secret.
+    "Read(~/.pathly/**)",
+    "Grep(~/.pathly/**)",
+    "Glob(~/.pathly/**)",
     "Bash(curl *)",
     "Bash(wget *)",
     "Bash(env*)",

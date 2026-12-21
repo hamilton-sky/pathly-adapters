@@ -333,8 +333,7 @@ twine upload dist/*
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Environment variables, persistent server setup (systemd/launchd), hook configuration |
 | [docs/RISK_ASSESSMENT.md](docs/RISK_ASSESSMENT.md) | Architecture risk assessment — known issues and proposed solutions |
 
-For engine-specific docs (FSM, orchestrator, state machine, team-flow driver):
-see [github.com/hamilton-sky/pathly-adapters](https://github.com/hamilton-sky/pathly-adapters) — `tower-engine/docs/` folder.
+See the [orchestrator guide](src/sky_tower_orchestrator/CLAUDE.md) for engine internals.
 
 ## Release Status
 

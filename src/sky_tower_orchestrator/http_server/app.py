@@ -92,6 +92,10 @@ app.after_request(trigger_consult)
 
 def main() -> None:
     """Start the HTTP server."""
+    from pathlib import Path
+    from ..upgrade import migrate_home
+
+    migrate_home(Path.home())  # Logging creates the new home, so import first.
     _setup_logging()
 
     from sky_tower_orchestrator.config import Settings
