@@ -22,6 +22,7 @@ from pathly_orchestrator.db.connection import get_db
 from pathly_orchestrator.db.queries import consult_routes as cr
 from pathly_orchestrator.db.queries.comms_messages import post_message
 from pathly_orchestrator.db.queries.comms_tasks import claim_task
+from pathly_orchestrator.db.queries.run_tokens import mint_run_token
 from pathly_orchestrator.db.queries.task_waits import park_task
 from pathly_orchestrator.supervisor import consult_run, consult_window
 
@@ -361,8 +362,13 @@ def test_a_change_inside_an_in_progress_tasks_files_is_left_out(conn, repo, when
     def builder_edits(project: Path) -> None:
         if when == "at-start":
             _edit_app(project)
-        else:  # a builder claims the task declaring a folder and writes inside it
-            assert claim_task(get_db(), pending, f"sched-{pending}#1")
+        else:  # a builder Pathly spawned (so minted a token for) claims the task declaring
+            # a folder and writes inside it
+            builder = f"sched-{pending}#1"
+            mint_run_token(
+                get_db(), builder, "builder", SCOPE, str(project), BOARD, SCOPE
+            )
+            assert claim_task(get_db(), pending, builder)
             _write(project, "junk/new.py", "x = 1\n")
 
     _start(qid, repo, EditingSpawn(repo, builder_edits))

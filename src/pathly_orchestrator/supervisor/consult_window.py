@@ -7,8 +7,9 @@ on the project's boards now) and :func:`blamed` after it, the way ``fsm/gates/re
 is blamed on the consult unless it is under the feedback folder, under Pathly's own ``pathly/``
 storage (``runner/provenance._is_own_storage``: the mirror exports and run storage), or inside
 the declared ``files`` of a task ``in_progress`` at the window's start, or of a task posted before
-the window and claimed during it by another run (a builder running beside the consult; a task the
-consult posted or claimed itself exempts nothing). A blamed consult is :func:`withhold`-en: no
+the window and claimed during it by another run Pathly minted a token for (a builder running
+beside the consult; a task the consult posted or claimed itself, or one claimed under a made-up
+run id, exempts nothing). A blamed consult is :func:`withhold`-en: no
 answer row, route ``withheld``, the question handed to the person and one escalation listing the
 findings. Nothing is reverted. The consult's spawn (:func:`spawn_until_stopped`) returns only
 once its process exited, so the window closes after the consult's last write.
@@ -93,18 +94,33 @@ def _files_of(tasks: list[dict]) -> set[str]:
     return files
 
 
+def minted(conn, run_id) -> bool:
+    """True when Pathly minted a run token for ``run_id`` (any ``run_tokens`` row, revoked or
+    not): a run Pathly started, not an id a caller made up."""
+    if not isinstance(run_id, str) or not run_id:
+        return False
+    row = conn.execute(
+        "SELECT 1 FROM run_tokens WHERE run_id = ? LIMIT 1", (run_id,)
+    ).fetchone()
+    return row is not None
+
+
 def _claimed_by_others(window: Window) -> set[str]:
     """The ``files`` of tasks posted before the window and ``in_progress`` now, claimed by a
-    named run other than the consult. A task the consult posted, or claimed, exempts nothing.
+    run Pathly minted a token for, other than the consult. A task the consult posted, or
+    claimed, or one claimed by a made-up id, exempts nothing.
     """
+    from ..db.connection import get_db
+
+    conn = get_db()
     return _files_of(
         [
             t
             for t in _project_tasks(window.root)
             if t["task_status"] == "in_progress"
             and t["id"] in window.known
-            and t["claimed_by"]
             and t["claimed_by"] != window.run_id
+            and minted(conn, t["claimed_by"])
         ]
     )
 

@@ -1,7 +1,7 @@
 # Close the forgery paths around consults
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 23
 Test first: yes
 Level: 3
@@ -84,3 +84,79 @@ exit 0
 - HANDOFF 02 and HANDOFF 03 in `/mnt/project-files/chief-autopilot-round-two/handoffs.md`.
 
 ## Answer
+
+Work started at `db1b0fba0865888264a9252285af997830c4a0b9`; test-only commit `13d7b0c`.
+
+- **Built**:
+  - `src/pathly_orchestrator/supervisor/consult_window.py`: new `minted(conn, run_id)` (a
+    `run_tokens` row with that `run_id`, revoked or not); `_claimed_by_others` counts a task only
+    when its `claimed_by` is not the consult and `minted` (a made-up id exempts nothing); module
+    docstring updated.
+  - `src/pathly_orchestrator/http_server/blueprints/comms/tasks_claim.py`: a tokenless claim whose
+    body `run_id` starts `consult-` or is `minted` answers 403
+    `{"error": "claim as that run, with its own run token"}` before `claim_task` (nothing claimed);
+    `"build"` and other made-up ids claim as before.
+  - `src/pathly_orchestrator/http_server/blueprints/runner/api_control.py`: `_forges_a_consult`;
+    `runner_event` answers 403 `{"error": "an event of a consult run needs that run's own run
+    token"}` and writes nothing when `payload.run_id` starts `consult-` and the caller's live
+    token (`caller_identity`) does not name that run.
+  - `src/pathly_orchestrator/http_server/consult_guard.py`: matches `request.endpoint` against
+    `comms_messages.comms_answer` / `comms_messages.comms_post` instead of `request.path`.
+  - `src/pathly_data/core/skills/fragments/completion-report.md`: imports `os`, adds
+    `X-Pathly-Run-Token: os.environ['PATHLY_RUN_TOKEN']` to the `/runner/event` request only when
+    the variable is set (read in Python, never `$PATHLY_RUN_TOKEN` in the double-quoted shell text).
+  - Six golden snapshots regenerated (`development__build`, `planning__plan`, `team__build`,
+    `team__design`, `team__review`, `team__test`).
+  - `tests/comms_board/autopilot_round_two_support.py`: `consult_says` (the ticket's
+    `consult_agent`; no helper of that name exists) sends the spawn payload's `run_token`.
+  - `tests/http_api/test_consult_forgery_paths.py` (new, 17 tests); `tests/INDEX.md`,
+    `tests/http_api/INDEX.md` regenerated.
+  - `src/pathly_orchestrator/CLAUDE.md`: claim route line, the claim note under tasks, the
+    `/runner/event` route line, the consult result paragraph (old "takes an AGENT_DONE from anyone"
+    replaced), the guard paragraph, the window paragraph and two file-map lines.
+- Extra file: `tests/runner_supervisor/test_consult_read_only.py` - its `during-the-window` case
+  claimed as `sched-<task>#1` with no `run_tokens` row, which the new `_claimed_by_others` rule
+  (the ticket's own) no longer counts; the test now mints that run's token first, as a real loop
+  spawn does (`terminal_identity._mint_spawn_token`). Its assertion is unchanged.
+- **Proof**:
+  - `python -m pytest tests/http_api/test_consult_forgery_paths.py -q -p no:cacheprovider`:
+    `17 passed`, exit 0. Covers: tokenless claim as `consult-abc` and `consult-0123456789ab` → 403,
+    task `pending`, `claimed_by` NULL; tokenless claim naming a minted run (live and revoked) → 403,
+    pending; tokenless `"build"` → 200 claimed; `_claimed_by_others` returns `{"minted"}` only (the
+    made-up claimer's `made/` left out) and nothing for the consult's own minted claim; tokenless
+    consult `AGENT_DONE` and one with another run's token → 403, 0 events; the consult's own token →
+    200, 1 event; tokenless event of a non-consult run still written; a consult answer through
+    `/v2/comms/answer` and `/v2/comms/post` (the real messages blueprint registered under a prefix
+    on a second Flask app with the real `consult_guard`) → 403, no answer row. Before the fix 11 of
+    them failed (200 instead of 403, `{'made','minted'}`, missing header).
+  - Fragment: `test_the_completion_report_sends_the_run_token_when_it_is_set` extracts the
+    `python3 -c` program from `compose_skill("development/build", "claude")`, runs it with
+    `urlopen` captured: header `X-Pathly-Run-Token: tok-from-env` with the variable set, no header
+    when unset; the program text holds no `$PATHLY_RUN_TOKEN`.
+  - `python -m pytest tests/http_api/test_consult_answer_guard.py tests/runner_supervisor
+    tests/comms_board tests/install_skills tests/consistency -q -p no:cacheprovider`:
+    `2575 passed, 2 skipped in 315.16s`, exit 0 (the 2 skips are existing ones).
+  - `python scripts/gen_test_index.py --check`: "All test INDEX.md files up to date.", exit 0.
+  - Also run: the other tests that hit the claim or event routes (`tests/dag_goals/
+    test_claim_names_its_run.py`, `test_single_role_questions.py`, `test_task_waits_for_answer.py`,
+    `tests/http_api/test_token_redact_writes.py`, `tests/storage_paths/
+    test_storage_layout_invariant.py`, `tests/telemetry/test_goal_telemetry_key.py`): 50 passed;
+    `black --check`, `check_file_size.py` (none grown), mypy on the four source files, `lint-imports`
+    (kept), `bandit -ll` exit 0.
+- **Decisions**:
+  - The "minted" query lives in `consult_window.minted` (supervisor), which the claim route
+    imports lazily: `db/queries/run_tokens.py` is not in Touches, and one helper serves both ends.
+  - The event rule keys on `payload.run_id` (what `consult_run._agent_done` reads), whatever the
+    event type, and uses `caller_identity`, so a revoked token is still `run_token_guard`'s 401.
+  - Guard endpoints are named constants (the blueprint name `comms_messages` plus view name); a
+    second spelling was proven with the real blueprint under a URL prefix, since the live app's
+    url map has no alias (`//`-forms redirect 308 to the canonical path, which the guard catches).
+- **Shortcuts taken**: a SQL query in a supervisor module rather than `db/queries/run_tokens.py`
+  (Touches); moving it there is a one-line import change if the ticket footprint allows later.
+  No index on `run_tokens.run_id` was added: the query is one row lookup per in-progress task at
+  window close and per tokenless claim; worth an index if `run_tokens` grows very large.
+- **For later tickets**: any test or tool that posts a consult's `AGENT_DONE` through
+  `/runner/event` must send that consult's run token; a test that claims tokenlessly with an id it
+  also minted a token for now gets 403; a window test whose "other run" claim should exempt files
+  must mint that run's token. The fragment's fallback (direct DB write on HTTP failure, including
+  a 403) remains, as the ticket said.

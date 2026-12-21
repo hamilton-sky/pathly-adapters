@@ -388,7 +388,7 @@ POST /runner/agent-answer            ← answer an agent's mid-run human questio
 POST /runner/reroute                 ← reroute the run to a different stage/adapter
 POST /runner/retry                   ← retry blocked stage
 POST /runner/abort                   ← abort run completely
-POST /runner/event                   ← inject an arbitrary runner event
+POST /runner/event                   ← inject an arbitrary runner event (403, nothing written, when `payload.run_id` starts `consult-` and the caller's live run token does not name that run; the completion-report fragment sends `X-Pathly-Run-Token` from `PATHLY_RUN_TOKEN` when set)
 GET  /runner/status                  ← current runner state snapshot
 POST /runner/terminal/result         ← PTY exit callback: { run_id, topic, exit_code, stdout_tail, wall_seconds, user_initiated } — enriched with AGENT_DONE.summary from central DB; stdout used for session_id + cost_usd (+ persisted verbatim to run_log — unified-control-plane P0 Complete Run Record display sink)
 POST /runner/terminal/started        ← PTY started confirmation: { run_id, topic, tab_id }
@@ -461,7 +461,7 @@ POST /comms/scope           ← set the active board scope
 GET  /comms/permissions     ← role-based write permissions
 POST /comms/delete          ← soft-delete a message; a binding directive is refused with 403 `only the chief retires a binding directive` for every caller (it is superseded, never deleted)
 POST /comms/edit            ← edit a message's text (e.g. goal rename); re-stamps the row to the EDITOR (`stamp(caller_identity(request))`: their token's role and run, or `author_source="none"` with no token), not the original author, so words cannot sit under another run's `token` stamp. Anyone may still edit; Studio's goal rename sends no token yet, so it stamps `none`. A row with `binding = 1` is refused with 409 `{"error": "binding directives are superseded, not edited"}` and nothing changes (`update_message_text` answers `"binding"`; replace a directive with `/comms/supersede`); a live `planner` run token's edit of a `type: task` row runs the plan lint of `POST /comms/post` on the new text (422, nothing changes)
-POST /comms/tasks/claim     ← claim a ready task (pending → in_progress); `claimed_by` is the caller's live run token's run id (the body's `run_id` is ignored then), the body `run_id` only for a tokenless caller (400 if blank). `blueprints/comms/tasks_claim.py`
+POST /comms/tasks/claim     ← claim a ready task (pending → in_progress); `claimed_by` is the caller's live run token's run id (the body's `run_id` is ignored then), the body `run_id` only for a tokenless caller (400 if blank; 403 `{"error": "claim as that run, with its own run token"}` and nothing claimed when it starts `consult-` or names a run Pathly minted a token for, any `run_tokens` row revoked or not — the interactive skills' `"build"` still claims). `blueprints/comms/tasks_claim.py`
 POST /comms/tasks/fail      ← mark a task failed (cascade-blocks dependents)
 GET  /comms/artifacts/<id>/section ← hydrate a named section of a .md artifact (+ path form); context-retrieval HYDRATE tier
 POST /comms/run             ← single-agent / evaluator board run
@@ -540,7 +540,7 @@ human checkpoints to `DONE`.
   claim goes through `claim_task`: the scheduler's `sched-<id>#<n>` claims,
   `POST /comms/tasks/claim` (`claimed_by` is the caller's run token's run id, so a team builder's
   `run_id: "build"` or drain-dag's `"$GOAL_ID-single"` is replaced by its real run; the body value
-  only for a tokenless caller) and `/comms/tasks/run` (claims with the id of the run it starts).
+  only for a tokenless caller, which may not name a `consult-` run or a minted run: 403) and `/comms/tasks/run` (claims with the id of the run it starts).
 - **`floor_allow`** — a JSON list of `proof.floor.CATEGORIES` names a human allowed for that one
   task. Its only writer is `POST /comms/tasks/floor-allow` (`blueprints/comms/tasks_floor.py`),
   body `{message_id, allow: [...], refreeze: false}` → 200 `{ok: true, allow: [...]}` (sorted).
@@ -1804,7 +1804,7 @@ pathly_orchestrator/
     board_lock.py          # Per-board/scope advisory lock (acquire/release/holder)
     consult_run.py         # start_consult(question_id, *, project_root, broadcast_fn, spawn_fn=None, block=False) (chief-autopilot-round-two 02): one headless `consult-<12 hex>` run of a queued route's role (planning/consult-answer), its AGENT_DONE summary delivered — see "Consult runs"; no board lock
     consult_router.py      # on_question(question_id, *, project_root, board, scope, broadcast_fn, host_present, start=None) -> none|person|routed|no_host (chief-autopilot-round-two 04): routes a posted role question, start_consult on a `consult-<qid[:8]>` thread — see "Consult router"
-    consult_window.py      # open_window(project_root, *, scope=None) / blamed(window) / withhold / noted (chief-autopilot-round-two 03): a consult that changed the project is withheld — see "Consult runs"
+    consult_window.py      # open_window(project_root, *, scope=None) / blamed(window) / withhold / noted (chief-autopilot-round-two 03): a consult that changed the project is withheld; minted(conn, run_id): a run_tokens row exists (also the claim route's 403 rule) — see "Consult runs"
     chief_tiers.py         # what a chief may do (chief-agent): ACTIONS, TIERS (status=read; planner=read,post,plan; operator=all seven), actions_for/normalise_tier, and resolve_preset_tier — a user prompt file chief/<preset> names its tier in leading front matter `tier:`, else the built-in names map to themselves, anything else (unknown tier, missing front matter, malformed name) is status. Code, never read from prompt text; strip_front_matter reuses skills/compose_base
     chief_presets.py       # the chief's prompt (chief-agent 17): the built-in styles STATUS / PLANNER / OPERATOR (BUILT_IN), default_style (user file chief/<preset> wins, else the built-in text), compose_prompt (style + the chief-connect fragment, read at call time, + ROOT_LINE with the stored project root)
     chief_session.py       # open_chief / close_chief (chief-agent): the chief is a long-lived interactive spawn, so it has its own open path instead of _run_stage_via_terminal (which blocks its caller and gives up after 30 minutes). open_chief validates (engine claude|codex, existing project_root, the style non-empty and at most 64 KiB, model not starting with `-`; `prompt` is optional for a preset that has a built-in text), raises ChiefAlreadyOpen(run_id, tab_id) for a project with an open chief, resolves the tier from the preset, writes ~/.pathly/chief/<run_id>/ (for claude settings.json + an empty mcp.json, mode 0600; empty for codex; no file holds the hook secret), registers the chief_sessions row (for claude the hook secret's sha256 and the --session-id) and offers the claude secret to chief_secret_claim, mints a `chief` token on the project board, create_run(run_id), and sends one interactive TERMINAL_SPAWN (topic `chief:<run_id>`, submit false, the prompt from `chief_presets.compose_prompt`: style without front matter, then the `chief-connect` fragment, then the stored root); once the token is minted the session is read again, and a close that landed in between revokes the token, sends no spawn and raises ChiefClosedWhileOpening (POST /chief/open: 409; a close after that re-read cannot be shut out without a lock across the broadcast, it still revokes the token so the tab gets a dead one); a daemon watcher wakes on the first of the tab's `started` or its result (TerminalRun.wait_started_or_result) and closes the session as `never started` or `tab closed`. close_chief revokes the token, forgets an unclaimed hook secret, removes the folder and drops the run (False the second time). normalise_project_root (forward slashes, no trailing slash) keys a project's chief for open_chief and the routes; chief_startup_cleanup() closes every session still open at server start (reason `server restart`) and removes their folders; something_answers(host, port) is the TCP probe app.main() runs before it
@@ -1826,7 +1826,7 @@ pathly_orchestrator/
     chief_secret_text.py   # secret_refusal(): the gate's 400 for a chief-token body whose string values hold the session's hook secret (contains_secret_hash; a re-encoded secret is not caught) — see "Chief gate"
     chief_cite.py          # cite_refusal() / answer_text(): the cite rule for an `answer` action — the chief names a human message of its session by `cite`, the gate checks it (kind human, this session, typed after the question, once; an acknowledgement must say `agent: "chief"`) and keeps its text on flask.g for the answer routes to relay — see "Chief gate"
     run_identity.py        # caller_identity(request) -> CallerIdentity: kind run|anonymous from the X-Pathly-Run-Token header (body role/run_id/from never read); unknown/revoked token logged at info with the remote addr; `ui` kind reserved (RRP-2b); `is_chief_run(identity)`: True for a live run whose role is `chief` and nobody else (the test behind who may post and who may retire a binding directive). Routes apply a policy from it: who posts and retires a directive, the human-gate refusals (`comms/_helpers.py`), a task's completion and `floor-allow` (`comms/tasks_status.py`, `tasks_floor.py`), `force_past_gate` (`core/fsm.py`) and the chief open/close routes; `chief_gate` reads the token row itself (`lookup_run_token`) instead
-    consult_guard.py       # consult_guard(): the before_request hook (after run_token_guard) that answers 403 to a consult run's own answer (POST /comms/answer, or POST /comms/post with type answer) — see the consult run's "Own answer refused"
+    consult_guard.py       # consult_guard(): the before_request hook (after run_token_guard) that answers 403 to a consult run's own answer (the routed endpoints of POST /comms/answer, or POST /comms/post with type answer) — see the consult run's "Own answer refused"
     run_token_guard.py     # run_token_guard(): the before_request hook (after _log_request, before chief_gate) that answers 401 {"error": "unknown run token"} for an X-Pathly-Run-Token that is unknown or revoked (a revoked chief token is left to chief_gate); no header or an empty one passes — see "Unknown run tokens"
     sse.py                 # SSE globals (_clients, _runner_clients, _menu_clients) + broadcast helpers
     pricing.py             # MODEL_PRICING, compute_cost_usd()
@@ -2871,9 +2871,14 @@ spawns nothing), then (on a daemon thread unless `block`) one headless spawn of 
   (`eventlog._project_root_of`), as `append_event` keys events, so a project-board run's storage
   (`<root>/pathly/project`) finds its own `AGENT_DONE` and is billed once (ticket 19: the old
   `storage.parent.parent.parent` was one level too high there and wrote a second one). It counts only when the agent wrote none; two from the agent fail the consult
-  (`more than one AGENT_DONE carries its run id`: someone else wrote one too). This bounds a forged
-  answer but does not close it: `/runner/event` takes an `AGENT_DONE` from anyone, so one written
-  for a consult whose agent writes none is still read. Its `summary` starts with `ANSWER: <text>` or `ANSWER: USER <why>`; architect, po or designer
+  (`more than one AGENT_DONE carries its run id`: someone else wrote one too). A forged one is
+  refused at the door (ticket 24): `POST /runner/event` answers 403 `{"error": "an event of a
+  consult run needs that run's own run token"}` and writes nothing when `payload.run_id` starts
+  `consult-` and the caller's live run token does not name that same run (tokenless or another
+  run's token); the completion-report fragment sends `X-Pathly-Run-Token` with
+  `PATHLY_RUN_TOKEN` when it is set, so the honest consult reports. The fragment's local fallback
+  (a direct database write when the HTTP call fails) stays open: a process on the machine can
+  always write the database. Its `summary` starts with `ANSWER: <text>` or `ANSWER: USER <why>`; architect, po or designer
   may add a line `DECISION: <approach> — <why>`.
   - `ANSWER: <text>` → an `answer` row replying to the question, from the role to the question's
     `from_agent`, stamped `**runner.provenance.consult_stamp(role, run_id)` (`author_role=<role>`,
@@ -2891,7 +2896,9 @@ spawns nothing), then (on a daemon thread unless `block`) one headless spawn of 
 - Own answer refused (ticket 17): `http_server/consult_guard.py::consult_guard`, a `before_request`
   registered in `app.py` right after `run_token_guard`, answers 403 `{"error": "a consult answers in
   its completion summary; Pathly posts the answer"}` to `POST /comms/answer`, and to `POST
-  /comms/post` whose JSON body has `"type": "answer"`, when the caller's live run token has a run id
+  /comms/post` whose JSON body has `"type": "answer"` (both recognised by the routed endpoint,
+  `comms_messages.comms_answer` / `comms_messages.comms_post`, not the path string, so every
+  spelling Flask routes to them counts: ticket 24), when the caller's live run token has a run id
   starting `consult-`, so a consult cannot free a parked task before the router measures it. Its
   other posts (status, discovery, question) pass, an answer from any other caller is unchanged, a
   body that is not JSON reaches the route (which refuses it), and a revoked consult token stays
@@ -2913,8 +2920,9 @@ spawns nothing), then (on a daemon thread unless `block`) one headless spawn of 
   changed path not under the board storage's `feedback/`, not under `pathly/`
   (`provenance._is_own_storage`) and not inside the declared `files` of a task `in_progress` at
   the window's start, or of a task posted before the window and `in_progress` at its end with a
-  `claimed_by` that is set and not the consult's run id (a task the consult posted or claimed
-  exempts nothing). Findings → `withhold`: no answer or decision row, route
+  `claimed_by` that is not the consult's run id and names a run Pathly minted a token for
+  (`consult_window.minted`: any `run_tokens` row, revoked or not; a task the consult posted or
+  claimed, or one claimed under a made-up id, exempts nothing). Findings → `withhold`: no answer or decision row, route
   `withheld` (findings in its reason), `hand_to_person("the <role> consult changed the project",
   by=<role>)`, and one system-stamped `escalation` to `human` replying to the question (at most 20
   findings, then `... and N more`; nothing reverted, the person decides). The escalation is posted
