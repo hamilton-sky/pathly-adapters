@@ -5,7 +5,7 @@ Status: open
 Blocked by: 23
 Test first: yes
 Level: 3
-Touches: src/pathly_orchestrator/http_server/blueprints/comms/tasks_claim.py, src/pathly_orchestrator/supervisor/consult_window.py, src/pathly_orchestrator/http_server/blueprints/runner/api_control.py, src/pathly_orchestrator/http_server/consult_guard.py, src/pathly_data/core/skills/fragments/completion-report.md, tests/snapshots/, tests/comms_board/autopilot_round_two_support.py, tests/http_api/test_consult_forgery_paths.py (new), src/pathly_orchestrator/CLAUDE.md, tests/INDEX.md, tests/http_api/INDEX.md
+Touches: src/pathly_orchestrator/http_server/blueprints/comms/tasks_claim.py, src/pathly_orchestrator/supervisor/consult_window.py, src/pathly_orchestrator/http_server/blueprints/runner/api_control.py, src/pathly_orchestrator/http_server/consult_guard.py, src/pathly_data/core/skills/fragments/completion-report.md, tests/snapshots/, tests/comms_board/autopilot_round_two_support.py, tests/runner_supervisor/test_consult_read_only.py, tests/http_api/test_consult_forgery_paths.py (new), src/pathly_orchestrator/CLAUDE.md, tests/INDEX.md, tests/http_api/INDEX.md
 
 Carried from HANDOFF 02 and HANDOFF 03 (round two cleanup plan, ticket 24; the person said go on
 2026-12-21). A consult run is a headless agent whose answer Pathly posts for it, and whose edits
@@ -30,9 +30,15 @@ Carried from HANDOFF 02 and HANDOFF 03 (round two cleanup plan, ticket 24; the p
    completion-report fragment (`fragments/completion-report.md`) sends the
    `X-Pathly-Run-Token` header with the value of the `PATHLY_RUN_TOKEN` environment variable on its
    `/runner/event` request when the variable is set (and no header when it is not). Regenerate the
-   golden snapshots it changes, and make the test helper `consult_agent` in
+   golden snapshots it changes, and make the test helper `consult_says` in
    `tests/comms_board/autopilot_round_two_support.py` send the spawn payload's `run_token` the same
    way.
+
+The new `_claimed_by_others` rule changes what one existing test sets up:
+`tests/runner_supervisor/test_consult_read_only.py`'s during-the-window case claims as
+`sched-<task>#1` with no `run_tokens` row, so that claim no longer exempts the file. Mint that
+run's token first, as a real loop spawn does (`terminal_identity._mint_spawn_token`), and leave its
+assertion unchanged.
 3. **The consult guard matches path strings.** `consult_guard.py` compares `request.path` with
    `/comms/answer` and `/comms/post`. Decide by the routed endpoint instead
    (`request.url_rule` / `request.endpoint`, matched against the endpoints of those two routes), so
