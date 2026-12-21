@@ -164,9 +164,10 @@ def test_outside_fails_open_when_git_cannot_diff_and_skips_an_undeclared_task(
     assert outside(str(repo), None, None, set(), set(), storage) == []
 
 
-def _two_attempts(tmp_path, first, second):
-    """One task declaring src/app.py; attempt 1 runs `first(repo)`, attempt 2 `second(repo)`.
-    Each reports success. The two results."""
+def _two_attempts(tmp_path, first, second, first_outcome="success", between=None):
+    """One task declaring src/app.py; attempt 1 runs `first(repo)` and reports
+    `first_outcome`, then `between(repo)` runs outside any window, then attempt 2 runs
+    `second(repo)` and reports success. The two results."""
     from sky_tower_orchestrator.db.connection import get_db
     from sky_tower_orchestrator.db.queries.comms import claim_task
     from sky_tower_orchestrator.supervisor import task_proof
@@ -176,14 +177,16 @@ def _two_attempts(tmp_path, first, second):
     tid = add_task("Do the work.", files=["src/app.py"])
     assert claim_task(get_db(), tid, run_id=_run_id(tid))
     results = []
-    for number, step in ((1, first), (2, second)):
+    for number, step, said in ((1, first, first_outcome), (2, second, "success")):
 
         def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
             step(repo)
-            return {"outcome": "success"}
+            return {"outcome": said}
 
         run_id = "sched-%s#%d" % (tid, number)
         results.append(task_proof.wrap(spawn)(state, "p", "c", "m", run_id, None))
+        if number == 1 and between is not None:
+            between(repo)
     assert task_proof._IN_FLIGHT == {}
     return results
 
@@ -209,6 +212,65 @@ def test_a_retry_that_undoes_the_earlier_stray_passes(tmp_path):
 
     assert first["outcome"] == "failed"
     assert second == {"outcome": "success"}
+
+
+def test_a_stray_left_by_an_attempt_that_reports_its_own_failure_is_still_charged(
+    tmp_path,
+):
+    """The agent controls its own outcome: an attempt that says it failed is not proven, but
+    what it wrote outside its files is charged to the next attempt."""
+    first, second = _two_attempts(
+        tmp_path, _stray, lambda repo: None, first_outcome="failed"
+    )
+
+    assert first == {"outcome": "failed"}
+    assert second["outcome"] == "failed"
+    assert "## Footprint" in second["error"] and "src/stray.py" in second["error"]
+
+
+def test_a_retry_after_a_self_reported_failure_that_undoes_the_stray_passes(tmp_path):
+    def undo(repo):
+        (repo / "src" / "stray.py").unlink()
+
+    first, second = _two_attempts(tmp_path, _stray, undo, first_outcome="failed")
+
+    assert first == {"outcome": "failed"}
+    assert second == {"outcome": "success"}
+
+
+def test_a_carried_stray_rewritten_while_no_other_task_ran_is_still_charged(tmp_path):
+    """Only another task's window can take a carried path over: a change between attempts
+    with no other window (a process the agent left behind) keeps the path charged."""
+    first, second = _two_attempts(
+        tmp_path,
+        _stray,
+        lambda repo: None,
+        between=write("src/stray.py", "rewritten = 1\n"),
+    )
+
+    assert first["outcome"] == "failed"
+    assert second["outcome"] == "failed"
+    assert "## Footprint" in second["error"] and "src/stray.py" in second["error"]
+
+
+def test_the_carry_record_is_bounded(tmp_path, monkeypatch):
+    """A task that escalates never comes back to clear its record, so the record keeps at most
+    `_MAX_TASKS` tasks, dropping the oldest."""
+    from sky_tower_orchestrator.proof import tree
+    from sky_tower_orchestrator.supervisor import task_footprint
+
+    monkeypatch.setattr(task_footprint, "_MAX_TASKS", 2)
+    monkeypatch.setattr(task_footprint, "_CARRIED", {})
+    repo = make_repo(tmp_path)
+    before = tree.snapshot(str(repo))
+    write("src/stray.py", "x = 1\n")(repo)
+    after = tree.snapshot(str(repo))
+    for tid in ("t1", "t2", "t3"):
+        task_footprint.carry(
+            str(repo), tid, before, after, ["src/stray.py"], set(), True
+        )
+
+    assert list(task_footprint._CARRIED) == [(str(repo), "t2"), (str(repo), "t3")]
 
 
 def test_a_stray_seen_while_another_window_was_open_is_not_carried(tmp_path):
