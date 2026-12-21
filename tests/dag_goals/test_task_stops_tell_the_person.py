@@ -153,6 +153,68 @@ def test_a_task_parked_past_the_ceiling_gets_one_escalation_to_the_person():
     assert len(_escalations(scope)) == 1
 
 
+def test_an_agents_escalation_naming_the_hold_does_not_stop_the_system_one():
+    from pathly_orchestrator.db.queries.comms import post_message
+
+    scope = SCOPE + "-agent-esc"
+    ceiling = _ceiling()
+    tid = _task(scope, waits=ceiling)
+    run_id = f"sched-{tid}#1"
+    qid = _ask(scope, run_id, "Which font?")
+    post_message(
+        _conn(),
+        board="feature",
+        scope=scope,
+        from_agent="system",
+        to_agent="human",
+        type="escalation",
+        reply_to=tid,
+        text=f"Nothing to do here ({WAITING}:{qid}).",
+        author_role="builder",
+        author_run_id=run_id,
+        author_source="token",
+    )
+
+    assert _park(tid) is True
+
+    found = [e for e in _escalations(scope) if e["author_source"] == "system"]
+    assert len(found) == 1, _escalations(scope)
+    assert tid in found[0]["text"] and qid in found[0]["text"]
+
+
+def test_a_later_hold_on_fewer_questions_is_told_again():
+    scope = SCOPE + "-subset"
+    ceiling = _ceiling()
+    tid = _task(scope, waits=ceiling)
+    first = _ask(scope, f"sched-{tid}#1", "Which font?")
+    second = _ask(scope, f"sched-{tid}#1", "Which paper?")
+
+    assert _park(tid) is True
+    assert len(_escalations(scope)) == 1
+
+    # The next attempt asks only the first question again: a new hold, a new escalation.
+    _conn().execute(
+        "UPDATE comms_messages SET task_status='in_progress', fail_reason=NULL, waits=? "
+        "WHERE id=?",
+        (ceiling, tid),
+    )
+    _conn().commit()
+    _conn().execute(
+        "UPDATE comms_messages SET author_run_id=? WHERE id=?", (f"sched-{tid}#2", first)
+    )
+    _conn().commit()
+    assert _row(tid)["task_status"] == "in_progress"
+
+    from pathly_orchestrator.supervisor.task_wait_outcome import park_if_asked
+
+    assert park_if_asked(_conn(), tid, {tid: 1}, {tid: "x"}, None, "x") is True
+
+    assert _row(tid)["fail_reason"] == f"{WAITING}:{first}"
+    found = _escalations(scope)
+    assert len(found) == 2, found
+    assert first in found[1]["text"] and second not in found[1]["text"]
+
+
 def test_a_carried_held_park_posts_the_escalation_too():
     from pathly_orchestrator.supervisor.task_wait_outcome import carry_park
 
