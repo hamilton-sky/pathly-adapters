@@ -1,7 +1,7 @@
 # Tell the person when a task stops on a question
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 25
 Test first: yes
 Level: 3
@@ -160,3 +160,43 @@ Inputs probed as a hostile caller: the run token on POST /comms/answer (own run,
 
 LEVEL: 3
 REVIEW: FAIL
+
+## Answer (round 2)
+
+Work started at `7125a1a81215f67b082522dfb70ab7d2ad25fb7d`; test-only commit `6069e95`
+(2 new tests, both failed there: the agent-written escalation suppressed the system one, 0 == 1;
+a later hold on fewer questions was not told again, 1 == 2).
+
+**Built**
+- `src/pathly_orchestrator/supervisor/task_wait_outcome.py`: `_tell_the_person`'s "already told"
+  query adds `AND author_source='system'` and matches `(waiting_for_answer:<ids>)`, parentheses
+  included, as `_held_text` writes it, so the reason must match whole.
+- `tests/dag_goals/test_task_stops_tell_the_person.py`: two new tests (an agent's escalation with
+  the same `(reason)` text, stamped `token`, does not stop the system one; a later hold on a subset
+  of the questions posts a second escalation).
+- `tests/comms_board/test_comms_provenance.py`: the `_UNSTAMPED_ALLOW` comment.
+- `src/pathly_orchestrator/CLAUDE.md`: the loop-wait paragraph names the system-only, whole-reason
+  dedupe. `tests/dag_goals/INDEX.md` regenerated.
+
+Extra file: tests/comms_board/test_comms_provenance.py - review finding 3 asks for its comment to
+name the new run-token stamp; the comment only, no assertion changed.
+
+**Proof**
+- `python -m pytest tests/dag_goals/test_task_stops_tell_the_person.py -q -p no:cacheprovider`:
+  `11 passed`, exit 0.
+- `python -m pytest tests/dag_goals tests/http_api/test_chief_cli.py tests/comms_board/test_comms_provenance.py tests/comms_board/test_read_policy.py -q -p no:cacheprovider`:
+  `445 passed in 61.24s`, exit 0.
+- `python scripts/check_file_size.py`: `OK: 1081 source files checked; 16 known over 400 lines,
+  none new, none grown.` exit 0. `python scripts/gen_test_index.py --check`: `All test INDEX.md
+  files up to date.` exit 0. black clean on the changed Python files.
+
+**Review fixes**
+1. major (agent can suppress the notice): fixed, the dedupe reads only `author_source='system'`
+   rows (stamped by `post_system`, never from a request body). Test
+   `test_an_agents_escalation_naming_the_hold_does_not_stop_the_system_one`.
+2. minor (substring match): fixed, the match is on `(<reason>)`, closed by `)`, so
+   `waiting_for_answer:a,b` no longer matches a hold on `waiting_for_answer:a`, nor an id that is a
+   prefix of another. Test `test_a_later_hold_on_fewer_questions_is_told_again`.
+3. minor (stale comment): fixed in `test_comms_provenance.py`.
+
+**Shortcuts taken**: none.

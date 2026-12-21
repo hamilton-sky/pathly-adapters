@@ -2787,8 +2787,8 @@ instead of released at once; a later answer to one of its questions frees it. A 
 carried one too) posts one system escalation to `human` on the task's board and scope
 (`task_wait_outcome._tell_the_person`, `post_system`, `reply_to` the task) naming the task, its
 question ids and the ceiling, and saying that answering one of them starts the task again; none is
-posted while an escalation about the task naming the same `waiting_for_answer:<ids>` is still
-pending, and a failure to post is logged and never fails the park (chief-autopilot-round-two 26).
+posted while a system escalation (`author_source='system'`, which an agent's post cannot carry)
+about the task naming the same `(waiting_for_answer:<ids>)`, whole, is still pending, and a failure to post is logged and never fails the park (chief-autopilot-round-two 26).
 An answer through `POST /comms/answer` with a run token carries that run's stamp
 (`stamp(caller_identity(request))`: its role, `author_run_id`, `token`), so an agent that answers
 its own question there is a self-answer; a chief's cited answer stays `chief_relayed` and a

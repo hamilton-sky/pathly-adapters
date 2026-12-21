@@ -134,8 +134,9 @@ def _held_text(task_id: str, question_ids: list, ceiling: int, reason: str) -> s
 def _tell_the_person(conn, task_id: str, question_ids: list) -> None:
     """A ``held`` park: one system escalation to ``human`` on the task's board and scope.
 
-    One per hold: none is posted while an escalation about this task naming the same waiting
-    reason (``waiting_for_answer:<ids>``) is still pending. A failure is logged, never raised.
+    One per hold: none is posted while a system escalation (``author_source='system'``, which
+    an agent's post cannot carry) about this task naming the same waiting reason, whole, as
+    ``(waiting_for_answer:<ids>)``, is still pending. A failure is logged, never raised.
     """
     try:
         from pathly_orchestrator.db.queries.task_waits import wait_ceiling
@@ -152,8 +153,8 @@ def _tell_the_person(conn, task_id: str, question_ids: list) -> None:
         told = conn.execute(
             "SELECT 1 FROM comms_messages WHERE type='escalation' AND reply_to=? "
             "AND to_agent='human' AND status='pending' AND deleted_at IS NULL "
-            "AND instr(text, ?) > 0 LIMIT 1",
-            (task_id, reason),
+            "AND author_source='system' AND instr(text, ?) > 0 LIMIT 1",
+            (task_id, f"({reason})"),
         ).fetchone()
         if told is not None:
             return

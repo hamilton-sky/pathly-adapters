@@ -200,7 +200,8 @@ def test_a_later_hold_on_fewer_questions_is_told_again():
     )
     _conn().commit()
     _conn().execute(
-        "UPDATE comms_messages SET author_run_id=? WHERE id=?", (f"sched-{tid}#2", first)
+        "UPDATE comms_messages SET author_run_id=? WHERE id=?",
+        (f"sched-{tid}#2", first),
     )
     _conn().commit()
     assert _row(tid)["task_status"] == "in_progress"

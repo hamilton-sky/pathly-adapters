@@ -950,7 +950,8 @@ _UNSTAMPED_ALLOW = {
     # answer_question: written for a caller that is a human in the UI (no run token until
     # RRP-2b), and its row is an `answer`, which no built-in policy withholds. It forwards the
     # author columns its caller gives (POST /comms/answer passes chief_cite.relayed_stamp() for
-    # a chief's cited answer), which the scan cannot tell from a body value.
+    # a chief's cited answer, and stamp(caller_identity(request)) for any other run token's
+    # answer), which the scan cannot tell from a body value.
     "db/queries/comms_messages.py",
     # promote_message: the copy is not a new author; it carries the SOURCE row's three
     # author_* values (taken from the row, not from a stamp call), so a chain keeps them.
