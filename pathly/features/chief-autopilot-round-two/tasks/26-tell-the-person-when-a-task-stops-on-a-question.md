@@ -1,7 +1,7 @@
 # Tell the person when a task stops on a question
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 25
 Test first: yes
 Level: 3
@@ -81,3 +81,62 @@ exit 0
 - HANDOFF 06 and HANDOFF 07 in `/mnt/project-files/chief-autopilot-round-two/handoffs.md`.
 
 ## Answer
+
+Work started at `b54077d7729f25ebf71b01223af12127e1cf5301`; test-only commit `db3b4cb`.
+
+**Built**
+- `src/pathly_orchestrator/supervisor/task_wait_outcome.py`: `park_if_asked` calls the new
+  `_tell_the_person(conn, task_id, question_ids)` when the park (fresh or carried) is `held`. It
+  reads the task's `board`, `scope` and `fail_reason`, skips when a pending, live escalation to
+  `human` with `reply_to=<task>` already names the same `waiting_for_answer:<ids>`, else
+  `post_system(..., type="escalation", to_agent="human", reply_to=task_id)` with text naming the
+  task, the question ids, the ceiling (`wait_ceiling`) and that answering one starts the task
+  again. Everything is inside one try/except that logs a warning; the park's result is unchanged.
+- `src/pathly_orchestrator/http_server/blueprints/comms/messages_crud.py`: `comms_answer` uses
+  `relayed_stamp()`, else, when `caller_identity(request).kind == "run"`,
+  `stamp(caller_identity(request))`; tokenless passes nothing (stored `none` as before).
+- `src/pathly_orchestrator/supervisor/chief_presets.py`: OPERATOR gains
+  "- A single run ends with error `answer_ready` once its questions are answered: its task is
+  `pending` again." To make room (3,997 -> 3,992 chars): dropped "Start the plan only when the
+  user says so." (the sentence before already says to ask first), "stage after stage", "addressed"
+  (escalation `to human`), "Pathly starts consult runs to answer" -> "Consult runs answer", and
+  merged "Its questions are the pending `question` rows. Answering them" into "Answering its
+  pending `question` rows". Every command, route and pinned phrase kept.
+- `src/pathly_orchestrator/CLAUDE.md`: loop-wait paragraph (escalation + the answer stamp), the
+  `POST /comms/answer` route line and the "Author provenance" paragraph (no longer "any other
+  answer is `none`").
+- `tests/dag_goals/test_task_stops_tell_the_person.py` (new, 9 tests), `tests/INDEX.md`,
+  `tests/dag_goals/INDEX.md` (regenerated).
+
+**Proof**
+- `python -m pytest tests/dag_goals/test_task_stops_tell_the_person.py -q -p no:cacheprovider`:
+  `9 passed in 1.63s`. At the test-only commit: 5 failed, 4 passed (no escalation, no
+  `answer_ready`, answer stored `none`/no run id).
+- `python -m pytest tests/dag_goals tests/http_api/test_chief_cli.py tests/comms_board/test_comms_provenance.py tests/comms_board/test_read_policy.py -q -p no:cacheprovider`:
+  `443 passed in 63.76s`, exit 0.
+- `python scripts/check_file_size.py`: `OK: 1081 source files checked; 16 known over 400 lines,
+  none new, none grown.` exit 0. `python scripts/gen_test_index.py --check`: `All test INDEX.md
+  files up to date.` exit 0.
+- Also run: the operator-text, prose-rule, prompt-text, tier, relayed-answer, comms-answer and
+  consult-answer-guard tests (147 passed) and every other test file that posts to
+  `/comms/answer` (520 passed); black and mypy clean on the changed files.
+
+**Decisions**
+- "One escalation per hold" is keyed by the task (`reply_to`) plus the hold's waiting reason
+  (`waiting_for_answer:<ids>` from the task row, quoted in the escalation text) and the
+  escalation's `status='pending'` (the "unresolved" test `get_active_escalations` uses;
+  `/comms/acknowledge` sets it `active`). A later hold on new questions posts again.
+- The ticket's last Done-when clause: `asked_questions_by_run` lists the questions a task waits
+  on; one only the asking run answered is left out (it read its own answer). So the test asserts
+  the self-answered question is *not listed* (before this ticket, with no stamp, it was listed
+  and freed the task at once: a free attempt), and contrasts it with a tokenless answer, which
+  is listed. The test-only commit had asserted the opposite list result; it failed earlier, on
+  the missing `author_run_id`, and I corrected that assertion in the code commit.
+- A role-less run token goes through `stamp()`, which stores `none` and logs, as `/comms/post`.
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- OPERATOR is at 3,992 of 4,000 characters.
+- Any run token's `/comms/answer` (not just chiefs) is now attributed; a chief answer without a
+  cite (if the gate ever lets one through) would be stamped `chief`/<run>/`token`.
