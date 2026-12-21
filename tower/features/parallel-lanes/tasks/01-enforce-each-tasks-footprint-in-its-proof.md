@@ -7,7 +7,7 @@ Test first: yes
 Level: 3
 Builder: backend
 Acceptance: python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py -q -p no:cacheprovider
-Touches: src/sky_tower_orchestrator/supervisor/task_footprint.py (new), src/sky_tower_orchestrator/supervisor/task_proof.py, tests/dag_goals/test_task_footprint.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md
+Touches: src/sky_tower_orchestrator/supervisor/task_footprint.py (new), src/sky_tower_orchestrator/supervisor/task_proof.py, tests/dag_goals/test_task_footprint.py (new), tests/INDEX.md, tests/dag_goals/INDEX.md, src/sky_tower_orchestrator/proof/tree.py
 
 Brief item 1. `src/sky_tower_orchestrator/supervisor/task_proof.py` proves a DAG task after it reports success (floor, frozen
 text, check blocks) but never compares what the attempt changed with the task's declared `files`,
