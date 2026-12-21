@@ -8,6 +8,19 @@ import type { TerminalTab } from '../types/terminal'
 import { apiFetch, SKY_TOWER_API_BASE } from '../lib/config'
 import * as xtermRegistry from './Terminal/xtermRegistry'
 
+// A chief's run id (`open_chief` spawns it with tab_id = run_id).
+const CHIEF_RUN_RE = /^chief-[0-9a-f]{12}$/
+
+/** A chief whose spawn the main process refused (its hook secret could not be claimed, or too
+ *  many engines run) tells the person why, in a toast; other tabs keep the console line only. */
+export function toastRefusedChiefSpawn(runId: string, err: unknown): void {
+  if (!CHIEF_RUN_RE.test(runId)) return
+  const raw = err instanceof Error ? err.message : String(err)
+  // A main-process throw arrives as "Error invoking remote method '…': Error: <message>".
+  const reason = raw.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  useToastStore.getState().push(`The chief could not open. ${reason}`, 'error', { duration: 12000 })
+}
+
 /**
  * App-level terminal lifecycle listener — the ONE place that opens and kills PTYs.
  *
@@ -97,7 +110,10 @@ export function TerminalSpawnListener(): null {
             body: JSON.stringify({ tab_id, run_id, topic, pid: 0 }),
           }).catch((err) => console.error('[spawn] /runner/terminal/started failed', err))
         })
-        .catch((err) => console.error('[spawn] PTY spawn failed for', tab_id, 'cwd=', cwd, err))
+        .catch((err) => {
+          console.error('[spawn] PTY spawn failed for', tab_id, 'cwd=', cwd, err)
+          toastRefusedChiefSpawn(run_id, err)
+        })
     }
 
     const killTerminal = (tabId: string | undefined): void => {
