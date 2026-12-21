@@ -13,13 +13,15 @@ repo root after Setup (the dev install, `import-linter==2.14` as CI pins it, `ba
 it, and Studio's packages). Only installed tools and `&&` are used, so they work under `bash -c`
 and `cmd.exe`.
 
-Test covers the domains this plan touches; ticket 17 (its Part B, was 19) runs the full suite
-once. Quick is Test's Python part without Studio, `tests/install_skills` (the golden snapshots)
-and `tests/db` (no ticket changes `db/`; the one db test that imports a module this plan changes,
-`tests/db/test_run_history_identity.py`, runs in ticket 03 Part B's check block), for the tickets
-in the middle of the plan; ticket 04, which changes a fragment and regenerates the snapshots, runs
-`tests/install_skills` in its own check block, and the Studio parts (ticket 03 Part C, ticket 14
-Part B) run the Studio tests in theirs.
+Test and Quick run only the story's own tests (the person's decision, 2026-12-21: the full suite
+ran three times per gate, about an hour; each PR's CI runs the full suite before merge). They run
+`tests/consistency` (about 8 seconds) plus every test file this feature has added or changed since
+the re-plan commit `d1e41bf` (`git diff --diff-filter=d`), so a story's new failing test is what the
+test-first check sees. Each ticket's own check blocks still run the domain folders its parts touch
+(for example `tests/dag_goals`, `tests/runner_supervisor`, `tests/install_skills`, the Studio tests),
+and the Acceptance gate runs the story's own acceptance file. Test adds the Studio tests. Ticket 17
+(its Part B, was 19) runs the full suite once, and CI runs it on every PR. These two lines use
+`$(...)`, so they need bash (the conductor runs commands with `bash -c` on Linux and macOS).
 
 Acceptance runs the tests a tester writes from `spec.md` before the build, in
 `tower/features/parallel-lanes/acceptance/`. They sit outside `tests/`, so `-p tests.conftest`
@@ -29,8 +31,8 @@ developer's FSM server (checked on this machine: a probe test outside `tests/` s
 
 Mode: `feature`
 Build: `python -m build --wheel && npm --prefix studio run typecheck`
-Test: `python -m pytest tests/comms_board tests/db tests/runner_supervisor tests/http_api tests/dag_goals tests/fsm_flows tests/telemetry tests/consistency tests/install_skills -q -x -p no:cacheprovider && npm --prefix studio run test`
-Quick: `python -m pytest tests/comms_board tests/runner_supervisor tests/http_api tests/dag_goals tests/fsm_flows tests/telemetry tests/consistency -q -x -p no:cacheprovider`
+Test: `python -m pytest tests/consistency $(git diff --name-only --diff-filter=d d1e41bf -- "tests/*test_*.py") -q -x -p no:cacheprovider && npm --prefix studio run test`
+Quick: `python -m pytest tests/consistency $(git diff --name-only --diff-filter=d d1e41bf -- "tests/*test_*.py") -q -x -p no:cacheprovider`
 Lint: `black --check src/ tests/ && mypy src/ --ignore-missing-imports --no-strict-optional && python scripts/check_file_size.py && python scripts/check_no_mirror_reads.py && python scripts/gen_test_index.py --check && lint-imports && bandit -q -r src/ -ll -x src/sky_tower_data/ && python scripts/check_adapters.py && python scripts/check_entry_points.py`
 Smoke: `python -c "import sky_tower_orchestrator.http_server.app, sky_tower_orchestrator.supervisor.terminal, sky_tower_orchestrator.supervisor.fan_out, sky_tower_orchestrator.supervisor.scheduler"`
 Setup: `pip install -e ".[dev]" "import-linter==2.14" "bandit==1.9.4" && npm --prefix studio ci`
