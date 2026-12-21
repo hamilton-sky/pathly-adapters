@@ -1,0 +1,37 @@
+# Commands: parallel-lanes
+
+The real commands for this project, read from its own CI (`.github/workflows/test.yml`,
+`lint.yml`, `studio-ci.yml`) and the root `CLAUDE.md`: round two's
+`pathly/features/chief-autopilot-round-two/commands.md`, unchanged except `Sensitive:` (adds the
+modules that run git on the person's repository, remove worktrees and branches, run the
+project's `lanes.setup` command, or decide a task's footprint) and the new `Acceptance:` line. Approved by a human when the plan is approved.
+Workers read this file and must not change it.
+
+The flow runs Smoke before every ticket and Build, Test (or Quick mid-plan) and Lint after every
+ticket, so each must run without asking anything and exit non zero on failure. Run them from the
+repo root after Setup (the dev install, `import-linter==2.14` as CI pins it, `bandit` as CI uses
+it, and Studio's packages). Only installed tools and `&&` are used, so they work under `bash -c`
+and `cmd.exe`.
+
+Test covers the domains this plan touches; ticket 19 runs the full suite once. Quick is Test's
+Python part without Studio and `tests/install_skills` (the golden snapshots), for the tickets in
+the middle of the plan; ticket 04, which changes a fragment and regenerates the snapshots, runs
+`tests/install_skills` in its own check block, and the Studio tickets (06, 15) run the Studio
+tests in theirs.
+
+Acceptance runs the tests a tester writes from `spec.md` before the build, in
+`pathly/features/parallel-lanes/acceptance/`. They sit outside `tests/`, so `-p tests.conftest`
+loads `tests/conftest.py` as a plugin: they get its per-test temporary home and its refusal of the
+developer's FSM server (checked on this machine: a probe test outside `tests/` saw a home under
+`/tmp/pathly-tests/`). The Test command never runs them.
+
+Mode: `feature`
+Build: `python -m build --wheel && npm --prefix studio run typecheck`
+Test: `python -m pytest tests/comms_board tests/db tests/runner_supervisor tests/http_api tests/dag_goals tests/fsm_flows tests/telemetry tests/consistency tests/install_skills -q -x -p no:cacheprovider && npm --prefix studio run test`
+Quick: `python -m pytest tests/comms_board tests/db tests/runner_supervisor tests/http_api tests/dag_goals tests/fsm_flows tests/telemetry tests/consistency -q -x -p no:cacheprovider`
+Lint: `black --check src/ tests/ && mypy src/ --ignore-missing-imports --no-strict-optional && python scripts/check_file_size.py && python scripts/check_no_mirror_reads.py && python scripts/gen_test_index.py --check && lint-imports && bandit -q -r src/ -ll -x src/pathly_data/ && python scripts/check_adapters.py && python scripts/check_entry_points.py`
+Smoke: `python -c "import pathly_orchestrator.http_server.app, pathly_orchestrator.supervisor.terminal, pathly_orchestrator.supervisor.fan_out, pathly_orchestrator.supervisor.scheduler"`
+Setup: `pip install -e ".[dev]" "import-linter==2.14" "bandit==1.9.4" && npm --prefix studio ci`
+Acceptance: `python -m pytest -p tests.conftest pathly/features/parallel-lanes/acceptance -q -p no:cacheprovider`
+Shared: CHANGELOG.md, src/pathly_orchestrator/CLAUDE.md, studio/CLAUDE.md, tests/INDEX.md, tests/*/INDEX.md, scripts/file_size_baseline.txt, tests/snapshots/, src/pathly_orchestrator/http_server/app.py, src/pathly_data/core/skills/composition.yaml, src/pathly_data/CLAUDE.md, studio/src/main/ipc/terminal.ts
+Sensitive: src/pathly_orchestrator/supervisor/task_footprint.py, src/pathly_orchestrator/supervisor/lane_git.py, src/pathly_orchestrator/supervisor/worktree_isolation.py, src/pathly_orchestrator/supervisor/lane_merge.py, src/pathly_orchestrator/supervisor/lane_land.py, src/pathly_orchestrator/supervisor/lane_cleanup.py, src/pathly_orchestrator/supervisor/lane_setup.py, src/pathly_orchestrator/http_server/chief_*, src/pathly_orchestrator/http_server/middleware.py, src/pathly_orchestrator/http_server/run_identity.py, src/pathly_orchestrator/pty_host/host.py, studio/src/main/ipc/terminal/spawnEnv.ts, studio/src/main/ipc/terminal/promptInjector.ts, studio/src/main/ipc/terminal/chiefSecret.ts, *token*, *secret*

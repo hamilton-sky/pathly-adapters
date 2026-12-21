@@ -1,0 +1,121 @@
+# Map: parallel-lanes
+
+## Destination
+
+Round three of `pathly/features/chief-autopilot/` ("Round three: parallel lanes in worktrees" in
+its `map.md`). When it is done, a goal's tasks run several builders at once: tasks whose declared
+`files` are disjoint build side by side in the project tree, and a task that overlaps another
+(or declares none, or says `Isolation: worktree`) builds in its own git worktree under
+`.pathly/lanes/<goal>/<task>`. The supervisor proves each task in its own folder (floor, footprint,
+checks), merges worktree tasks one at a time into the goal's integration branch behind
+`verify.build`, lands the result in the person's working tree before the join gates, and removes
+the lanes when the goal ends. Goal file claims are per goal; overlapping `loop` goals use worktrees
+instead of being refused. A project's `lanes.setup` command runs once in each new worktree
+before anything runs there. `goal-loop` uses mixed lanes by default; team-build can opt in. The run
+page and `GET /runs/<id>` show the lanes.
+
+**The bar.** `python -m pytest tests/dag_goals/test_parallel_lanes_acceptance.py -q -p
+no:cacheprovider` passes (ticket 19 writes and runs it), and `python -m pytest tests/ -q -p
+no:cacheprovider` passes in full.
+
+## How to work this
+
+- Plans live in `pathly/features/` (root `CLAUDE.md`, "Feature plans"); once this draft is copied
+  there, run the scripts with `FLOW_DIR=pathly/features FLOW_TICKETS=tasks`.
+- See what is ready: `python3 scripts/flow-status.py parallel-lanes`. Take the lowest numbered
+  READY ticket.
+- Claim: set `Status: claimed` in the ticket and save before starting.
+- Resolve: write the result under `## Answer`, set `Status: resolved`, then add one line to
+  Decisions so far below.
+- See the graph: `python3 scripts/flow-status.py parallel-lanes --mermaid`.
+- Commands live in `commands.md` (frozen). Lessons live in `learnings.md` (append only). Round one's
+  `pathly/features/chief-autopilot/learnings.md` (12: driving a real goal-loop run in a test) and
+  round two's `pathly/features/chief-autopilot-round-two/learnings.md` (06: a goal-loop run ends
+  `state.status == "done"`) have the test recipes: read them first.
+- Status lives only in the ticket files. This map never repeats it.
+- Design is in `spec.md`. The acceptance tests of the spec's stories live in
+  `pathly/features/parallel-lanes/acceptance/` (commands.md `Acceptance:`); they load
+  `tests/conftest.py` with `-p tests.conftest`, so they get its temporary home and its refusal of
+  the developer's FSM server.
+- Hard rules from `CLAUDE.md`: 400-line ratchet (`scripts/check_file_size.py`; files at or near 400
+  are named in each ticket), layer rule `db -> runner -> supervisor -> http_server` with lazy
+  imports inside routes, unique test basenames and `python scripts/gen_test_index.py` after adding
+  tests. CI runs `bandit -r src/ -ll -x src/pathly_data/`: git is run with an argv list, never a
+  shell string, never `# nosec`.
+- Do not touch the files of round two's cleanup tickets 26-29 (stalls to the person, Studio chief
+  tab, consult UI, their docs), built in another thread. Tickets 15 and 17 re-read the files they
+  share with that thread just before editing.
+- The person's standing rule (2026-10-29): a ticket whose `Touches:` misses a file it plainly needs
+  may be fixed by the session with a takeover reset or `replan-prompt repair`, telling the person
+  each time.
+
+## Round three tickets and the brief
+
+| Ticket | Brief item |
+|---|---|
+| 01 footprint in the task proof | 1 |
+| 02 goal-keyed file claims | 2 |
+| 03 server lanes | 3 |
+| 04 refuse a decompose task without files | 4 |
+| 05 the spawn's folder (server) | 5 |
+| 06 the spawn hosts keep the main project root | 5 |
+| 07 real `WorktreeIsolation` | 6 |
+| 08 mixed lanes per task | 7 |
+| 09 prove a worktree task in its worktree | 8 |
+| 10 fan-in | 9 |
+| 11 land the goal; `goal-loop` uses mixed lanes | 10, 7 (the default) |
+| 12 across goals | 11 |
+| 13 cleanup | 12 |
+| 14 lanes on `GET /runs/<id>` | 13 |
+| 15 lanes in Studio's run page | 13 |
+| 16 team-build lanes | 14 |
+| 17 docs | 15 |
+| 18 `lanes.setup` in each new worktree | the person's later `Decided:` line |
+| 19 acceptance | 15 |
+
+## Decisions so far
+
+- Planning — outside facts relied on (all fetched 2026-12-21):
+  - `git worktree add -B` resets the branch to the commit-ish; `add` refuses a branch checked out
+    in another worktree; `remove` refuses an unclean worktree without `--force` and a locked one
+    without `--force` twice; `lock` prevents pruning, moving and deleting; `list --porcelain`
+    prints `worktree`, `HEAD`, `branch`, `locked`, `prunable` records separated by blank lines.
+    docs: https://git-scm.com/docs/git-worktree
+  - Plain `git apply` changes only files, never the index; `--check` tests without applying;
+    `--3way` implies `--index`. docs: https://git-scm.com/docs/git-apply
+  - `git diff --binary` outputs a binary diff `git apply` can apply. docs:
+    https://git-scm.com/docs/git-diff
+  - `git commit-tree` creates a commit object from a tree and `-p` parents and prints its id.
+    docs: https://git-scm.com/docs/git-commit-tree
+  - `$GIT_COMMON_DIR/info/exclude` holds patterns specific to one repository that are not shared.
+    docs: https://git-scm.com/docs/gitignore
+  - `git merge --no-commit` cannot stop a fast-forward, so `--no-ff` is needed; `git merge --abort`
+    restores the pre-merge state. docs: https://git-scm.com/docs/git-merge
+  - Concurrent `git gc` carries a low risk of deleting an object another process has not yet
+    referenced. docs: https://git-scm.com/docs/git-gc
+  - `git diff --name-only` shows only the name of each changed file; `--diff-filter=U` selects
+    only unmerged files ("you must complete the merge before it can be committed"), so
+    `git diff --name-only --diff-filter=U` during a stopped merge lists the conflicting paths
+    (ticket 07's `lane_git`, used by ticket 10). docs: https://git-scm.com/docs/git-diff
+  - `git for-each-ref <pattern>` shows only refs matching a pattern by `fnmatch(3)` or literally
+    "from the beginning up to a slash"; `%(refname:short)` prints the non-ambiguous short name, so
+    `for-each-ref --format=%(refname:short) refs/heads/pathly/<goal>/` lists that goal's lane
+    branches as `pathly/<goal>/...` (ticket 07, used by ticket 13). docs:
+    https://git-scm.com/docs/git-for-each-ref
+  - `git update-ref <ref> <new-oid>` stores the object id in the ref; `git update-ref -d <ref>`
+    deletes it (verifying the old value only when one is given) (ticket 07, used by tickets 11 and
+    13 for `refs/pathly/<goal>/base`). docs: https://git-scm.com/docs/git-update-ref
+  - A ref name needs at least one `/` and no component starting with `.`; the category after
+    `refs/` is "not restricted", so `refs/pathly/<goal>/base` is a valid name outside `refs/heads`
+    (no branch, no reflog by default). docs: https://git-scm.com/docs/git-check-ref-format
+- Planning — the machine has git 2.43.0.
+- Planning — the person decided (2026-12-21) to add a per-worktree setup command, the app
+  setting `lanes.setup` (unset = skip), run once in each new lane worktree and in the integration
+  worktree before any agent or `verify.build`; a failure parks for the person with the output.
+  Ticket 18; spec Story 10 and Decisions "Lane setup". It closes the earlier open question about
+  worktrees without installed dependencies.
+
+## Open questions
+
+- The person re-measures one real loop goal with claude on their machine (worktree cwd, the
+  `## Your working folder` note, landing); the acceptance test uses fake agents only.
