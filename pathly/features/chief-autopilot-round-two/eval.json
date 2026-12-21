@@ -1,0 +1,192 @@
+{
+  "active_minutes": 235,
+  "brainstorm": null,
+  "codeintel": null,
+  "driver": "person",
+  "feature": "chief-autopilot-round-two",
+  "feature_flow": "0.48.0",
+  "generated": "2026-12-21T15:48:33Z",
+  "tickets": {
+    "22": {
+      "builds": 2,
+      "catches": {
+        "GUARD-FAIL": 1
+      },
+      "deferred_review": false,
+      "level": 3,
+      "questions": 0,
+      "reviews": 1
+    },
+    "23": {
+      "builds": 1,
+      "catches": {},
+      "deferred_review": false,
+      "level": 2,
+      "questions": 0,
+      "reviews": 1
+    },
+    "24": {
+      "builds": 3,
+      "catches": {
+        "FOOTPRINT-FAIL": 1
+      },
+      "deferred_review": false,
+      "level": 3,
+      "questions": 0,
+      "reviews": 1
+    },
+    "25": {
+      "builds": 1,
+      "catches": {},
+      "deferred_review": false,
+      "level": 3,
+      "questions": 0,
+      "reviews": 1
+    }
+  },
+  "timing": {
+    "by_level": {
+      "2": 28,
+      "3": 207
+    },
+    "by_phase": {
+      "build": 56,
+      "checks": 169,
+      "review": 9,
+      "waiting": 0
+    },
+    "by_ticket": {
+      "22": {
+        "build": 11,
+        "checks": 60,
+        "review": 2
+      },
+      "23": {
+        "build": 5,
+        "checks": 22,
+        "review": 1
+      },
+      "24": {
+        "build": 25,
+        "checks": 57,
+        "review": 3
+      },
+      "25": {
+        "build": 15,
+        "checks": 30,
+        "review": 3
+      }
+    },
+    "finding_to_fix": {
+      "each": [
+        {
+          "check": "GUARD-FAIL",
+          "ticket": "22",
+          "to_fix": 46.5,
+          "to_review": 44.5
+        },
+        {
+          "check": "FOOTPRINT-FAIL",
+          "ticket": "24",
+          "to_fix": 52.5,
+          "to_review": 49.2
+        }
+      ],
+      "findings": 2,
+      "longest_to_fix_minutes": 52.5,
+      "median_to_fix_minutes": 52.5,
+      "median_to_review_minutes": 49.2,
+      "open": 0
+    },
+    "full_test_runs": {
+      "25": 1
+    },
+    "gate_minutes": {
+      "Build": 0.6,
+      "Lint": 0.5,
+      "Quick": 94.2,
+      "Test": 19.7
+    },
+    "gate_runs": {
+      "longest_seconds": 1192,
+      "median_seconds": 1150,
+      "runs": 6,
+      "total_seconds": 6898
+    },
+    "slowest": {
+      "minutes": 86,
+      "most_in": "checks",
+      "ticket": "24"
+    },
+    "testfirst_runs": {
+      "longest_seconds": 1054,
+      "median_seconds": 586,
+      "runs": 4,
+      "total_seconds": 2439
+    },
+    "wall_minutes": 235
+  },
+  "tokens": null,
+  "totals": {
+    "builds": 7,
+    "catches": 2,
+    "catches_by_check": {
+      "FOOTPRINT-FAIL": 1,
+      "GUARD-FAIL": 1
+    },
+    "deferred_checks": 0,
+    "fast": false,
+    "floor_relaxed": [],
+    "followups": 12,
+    "gate_off": false,
+    "lanes": false,
+    "rebuilds_by_lane": {},
+    "reviews": 4,
+    "reworked": [
+      "22",
+      "24"
+    ],
+    "settled_at_plan": [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21"
+    ],
+    "tickets": 4
+  },
+  "verdict": null,
+  "window": [
+    "2026-12-21T11:53:23Z",
+    "2026-12-21T15:48:24Z"
+  ],
+  "you": {
+    "guided_stops": [],
+    "handoffs": 0,
+    "questions_to_user": 0,
+    "resets": 0,
+    "stops": [
+      {
+        "reason": "the reviewer changed tracked files, which a reviewer must never do. a commit landed after it was handed out (`git log --oneline c3cdd276244d..HEAD`), so the conductor cannot undo it. if the session ma",
+        "ticket": "24"
+      }
+    ],
+    "takeovers": 0
+  }
+}

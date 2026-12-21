@@ -1,7 +1,7 @@
 # A consult never stays stuck or half-done
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 24
 Test first: yes
 Level: 3
@@ -92,3 +92,26 @@ exit 0
   window test's "other run" claim exempts files only when that run has a `run_tokens` row.
 
 ## Answer
+
+**Built** (work starts at 5f7dd38777a72ad90b7d2219b45e405ac74f7223; test-only commit ef603c9)
+- `src/pathly_orchestrator/supervisor/consult_deliver.py` (new): `deliver(conn, question, role, run_id, kind, text, decision, post)`, `capped`, `ANSWER_MAX = 4000`, `ANSWER_CUT_LINE`, `DECISION_ROLES` (moved).
+- `src/pathly_orchestrator/supervisor/consult_run.py`: `_deliver` removed; `_poster(conn, question, role, run_id)` builds the stamped post closure; `_run_consult` now wraps `_consult` (the old body) and ends a still-`running` route through `_fail` (reason `the consult raised <type>`) on any exception. 400 -> 384 lines.
+- `src/pathly_orchestrator/db/queries/consult_routes.py`: `route_decision` person rule = `(to_agent if not None else "*").strip(" ").lower() in ("human","*")`, role echo still `_one_line`; `record_route` raises `ValueError` for a kind other than route/person before writing; `hand_to_person` returns False (no writes, no post) when the row is `human` and its route exists and is not queued/running, checked under the write lock, and the status post now runs inside that lock.
+- `tests/runner_supervisor/test_consult_robustness.py` (new, 15 tests), `src/pathly_orchestrator/CLAUDE.md` (Consult routes, Consult runs, file tree), `tests/INDEX.md`, `tests/runner_supervisor/INDEX.md` (regenerated).
+
+**Proof**
+- `python -m pytest tests/runner_supervisor/test_consult_robustness.py -q -p no:cacheprovider`: 15 passed (at the test commit: 8 failed, 7 passed). Covers blamed raising -> route `failed`, row `human`, one status; 5,000-char answer -> 4,000 x + `\n` + cut line; person's answer posted inside a patched `parse_summary` -> one answer (human), route `answered`/`answered while it ran`; second `hand_to_person` -> False, one status, reason kept; `"human\n"`, `" Human "`, `"HUMAN"`, `"*"`, `" * "`, `"\thuman"`, `"architect"` compared against the SQL `lower(trim(COALESCE(to_agent,'*'))) IN ('human','*')` on the stored row; `record_route` with `none` -> ValueError, no route row.
+- `python -m pytest tests/runner_supervisor tests/comms_board -q -p no:cacheprovider`: 2066 passed, exit 0. The named consult tests plus `test_comms_provenance.py` and `tests/dag_goals/test_loop_role_questions.py`: 237 passed.
+- `python scripts/check_file_size.py`: OK, none new, none grown. `python scripts/gen_test_index.py --check`: up to date. Also black --check src/ tests/ clean, mypy on the three files clean, lint-imports kept.
+
+**Decisions**
+- `consult_stamp` and the `post_message` call stay in `consult_run.py` (`_poster`), and `deliver` takes the closure: `test_consult_stamp_is_called_only_where_the_consult_run_is_started` pins consult_stamp to consult_run.py, so moving the post would have needed a change outside Touches.
+- One step = route check, existing-answer SELECT, `_move` to `answered` and the answer post all inside one `with _get_write_lock(conn)` (the process-wide RLock; `_move` and `post_message` re-enter it). The decision post stays outside the lock.
+- Cap: the kept text is exactly the first 4,000 characters; the cut line is added after a newline (so the posted text is 4,000 + 1 + len(cut line)). `ANSWER_CUT_LINE = "[The consult's answer was cut at 4000 characters.]"`.
+- "Already handed" needs an existing route row: a `human` question with no route is handed (route inserted) the first time, then refused.
+- The waits' COALESCE is followed exactly: an empty `to_agent` ("") is now an unknown role handed to the person, not `none` (SQL treats '' as neither human nor '*').
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- The race test can only hit "after the summary, before delivery" (patched `parse_summary`); a person's answer that arrives after the consult posted still adds a second answer, as `/comms/answer` does not check. Not in this ticket.
