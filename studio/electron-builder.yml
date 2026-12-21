@@ -52,6 +52,7 @@ mac:
   # electron-builder v24+ auto-notarizes when all three Apple env vars are present
 
 linux:
+  icon: resources/icon.png
   target: AppImage
   category: Development
 

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+  <radialGradient id="sky" cx="50%" cy="38%" r="75%">
+    <stop offset="0" stop-color="#161a44"/><stop offset="0.55" stop-color="#0a0d26"/><stop offset="1" stop-color="#03040c"/>
+  </radialGradient>
+  <radialGradient id="halo"><stop offset="0" stop-color="#f3c677" stop-opacity="0.55"/><stop offset="1" stop-color="#f3c677" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="100" height="100" rx="22" fill="url(#sky)"/>
+<ellipse cx="50" cy="51" rx="39" ry="11" transform="rotate(-21 50 51)" stroke="#5bd2c4" stroke-width=".65" fill="none" opacity=".64"/>
+<path d="M28 83L34 71L40 53L44 35L50 17L56 35L60 53L66 71L72 83" fill="none" stroke="#aabcff" stroke-width="0.92" opacity="0.58" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M44 35L56 35L50 44L44 35" fill="none" stroke="#aabcff" stroke-width="0.92" opacity="0.58" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40 53L50 44L60 53L40 53L50 69L60 53" fill="none" stroke="#aabcff" stroke-width="0.92" opacity="0.58" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M34 71L50 69L66 71L50 83L34 71L66 71" fill="none" stroke="#aabcff" stroke-width="0.92" opacity="0.58" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28 83L50 83L72 83" fill="none" stroke="#aabcff" stroke-width="0.92" opacity="0.58" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="50" cy="17" r="12" fill="url(#halo)"/>
+<circle cx="85.84578182926194" cy="40.88111561922868" r="2.1" fill="#86a8ff"/>
+<circle cx="24.18520877186786" cy="68.3243971733617" r="2.5" fill="#5bd2c4"/>
+<circle cx="25.887154147728598" cy="50.60431758109529" r="1.3" fill="#b1a3fc"/>
+<circle cx="78.78815614706848" cy="33.7054381840893" r="1.6" fill="#86a8ff"/>
+<circle cx="50" cy="17" r="3.55" fill="#f3c677"/>
+<circle cx="44" cy="35" r="1.6" fill="#b1a3fc"/>
+<circle cx="56" cy="35" r="1.6" fill="#b1a3fc"/>
+<circle cx="40" cy="53" r="2" fill="#5bd2c4"/>
+<circle cx="60" cy="53" r="2" fill="#86a8ff"/>
+<circle cx="34" cy="71" r="1.6" fill="#5bd2c4"/>
+<circle cx="66" cy="71" r="1.6" fill="#86a8ff"/>
+<circle cx="28" cy="83" r="2.4" fill="#5bd2c4"/>
+<circle cx="72" cy="83" r="2.4" fill="#86a8ff"/>
+<circle cx="50" cy="69" r="1.6" fill="#b1a3fc"/>
+<circle cx="50" cy="44" r="1.6" fill="#b1a3fc"/>
+<circle cx="50" cy="83" r="1.6" fill="#b1a3fc"/></svg>
