@@ -1,7 +1,7 @@
 # The floor gate fails closed when it cannot snapshot the tree
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 21
 Test first: yes
 Level: 3
@@ -113,3 +113,9 @@ Work started at `f0ef66cf19b1953b3e55ee2fa5951303d2525c61`; test-only commit `ef
   really sleep 0.4 s each (they do not patch `tree._sleep`; not in this ticket's Touches).
   A snapshot failure is no longer silent: the event-mirror `EVENTS.tmp` race that learnings (04),
   (06) describe now blocks a transition instead of skipping, if all 3 attempts lose.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+skip: tests/fsm_flows/test_floor_gate_fails_closed.py: SKIPPED = "import pytest\n\n\n@pytest.mark.skip\n" + CLEAN
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
