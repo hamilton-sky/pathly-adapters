@@ -8,12 +8,12 @@ import pytest
 from _paths import SRC
 from directives_support import TEXT, _row, _rows
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_directives import get_binding_decisions
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_directives import get_binding_decisions
 
 
 def test_post_directive_stores_a_binding_decision_of_the_chief():
-    from pathly_orchestrator.db.queries.comms_directives import post_directive
+    from sky_tower_orchestrator.db.queries.comms_directives import post_directive
 
     conn = get_db()
 
@@ -47,7 +47,7 @@ def test_post_directive_stores_a_binding_decision_of_the_chief():
 
 
 def test_post_directive_with_an_unknown_author_source_stores_nothing():
-    from pathly_orchestrator.db.queries.comms_directives import post_directive
+    from sky_tower_orchestrator.db.queries.comms_directives import post_directive
 
     with pytest.raises(ValueError):
         post_directive(get_db(), "/proj", "*", TEXT, author_source="forged")
@@ -56,8 +56,8 @@ def test_post_directive_with_an_unknown_author_source_stores_nothing():
 
 
 def test_update_message_text_answers_binding_and_leaves_the_row_alone():
-    from pathly_orchestrator.db.queries.comms_directives import post_directive
-    from pathly_orchestrator.db.queries.comms_edit import update_message_text
+    from sky_tower_orchestrator.db.queries.comms_directives import post_directive
+    from sky_tower_orchestrator.db.queries.comms_edit import update_message_text
 
     conn = get_db()
     mid = post_directive(conn, "/proj", "*", TEXT, author_source="token")
@@ -80,7 +80,7 @@ def test_update_message_text_answers_binding_and_leaves_the_row_alone():
 # stamp), and nothing built from the body. A second ``caller_identity`` call inside ``stamp(...)``
 # is a second lookup: it can answer differently once the session has closed.
 
-PKG = SRC / "pathly_orchestrator"
+PKG = SRC / "sky_tower_orchestrator"
 
 
 def _name(call) -> str | None:

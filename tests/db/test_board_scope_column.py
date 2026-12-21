@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from pathly_orchestrator.db import append_event, get_db
+from sky_tower_orchestrator.db import append_event, get_db
 
 # Isolation is handled by the _isolate_db autouse fixture in conftest.py.
 _PROJECT_ROOT = "/project/run-identity"
@@ -13,7 +13,7 @@ _PROJECT_ROOT = "/project/run-identity"
 
 def test_board_scope_migration_idempotent(tmp_path: Path) -> None:
     """The ALTER TABLE migration must run clean twice on an existing DB."""
-    from pathly_orchestrator.db.migrations import _run_migrations
+    from sky_tower_orchestrator.db.migrations import _run_migrations
 
     conn = get_db()  # first migration pass already ran inside get_db()
     _run_migrations(conn)  # second pass — must be a clean no-op

@@ -18,14 +18,14 @@ CHECK_BLOCK = (
 @pytest.fixture(autouse=True)
 def _no_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -34,9 +34,9 @@ def client():
 
 def _mint(run_id, role):
     """A live run token of ``role``; a chief token also gets its open session row."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries import chief as sessions
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries import chief as sessions
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     token = mint_run_token(
         get_db(), run_id, role, "feat-a", "/proj", "feature", "feat-a"
@@ -58,7 +58,7 @@ def _mint(run_id, role):
 
 
 def _task_count(marker):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -74,14 +74,14 @@ def _task_count(marker):
 def _post(client, text, role=None, **extra):
     headers = {}
     if role is not None:
-        headers["X-Pathly-Run-Token"] = _mint("run-" + role, role)
+        headers["X-Tower-Run-Token"] = _mint("run-" + role, role)
     body = {
         "feature": "feat-a",
         "from": "planner",
         "type": "task",
         "text": text,
         "project_root": "/proj",
-        "context_refs": [{"artifact": "pathly/features/feat-a/DAG_PLAN.md"}],
+        "context_refs": [{"artifact": "tower/features/feat-a/DAG_PLAN.md"}],
     }
     body.update(extra)
     return client.post("/comms/post", json=body, headers=headers)
@@ -142,7 +142,7 @@ def test_an_empty_check_block_counts_as_no_check(client):
 
 
 def test_a_check_block_that_does_not_parse_is_refused_with_the_parser_message(client):
-    from pathly_orchestrator.proof.checks import ParseError, checks_in
+    from sky_tower_orchestrator.proof.checks import ParseError, checks_in
 
     bad = "T5 marker-bad-block\n```check\nexit 0\n$ python -m pytest -q\n```"
     with pytest.raises(ParseError) as parsed:
@@ -166,7 +166,7 @@ def test_a_planner_non_task_post_is_not_linted(client):
     r = client.post(
         "/comms/post",
         json={"feature": "feat-a", "from": "planner", "type": "status", "text": "hi"},
-        headers={"X-Pathly-Run-Token": _mint("run-planner-status", "planner")},
+        headers={"X-Tower-Run-Token": _mint("run-planner-status", "planner")},
     )
     assert r.status_code == 200, r.get_json()
 
@@ -180,7 +180,7 @@ def test_a_task_without_context_refs_still_gets_its_ref_warning(client):
             "type": "task",
             "text": "T7 marker-refless\nCheck: none - docs only",
         },
-        headers={"X-Pathly-Run-Token": _mint("run-planner-refless", "planner")},
+        headers={"X-Tower-Run-Token": _mint("run-planner-refless", "planner")},
     )
     assert r.status_code == 200, r.get_json()
     assert r.get_json()["ref_warning"] == (
@@ -190,7 +190,7 @@ def test_a_task_without_context_refs_still_gets_its_ref_warning(client):
 
 
 def test_ref_warning_helper_matches_the_route():
-    from pathly_orchestrator.http_server.blueprints.comms._task_post_lint import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._task_post_lint import (
         ref_warning,
     )
 

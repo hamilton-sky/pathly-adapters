@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Verify adapter consistency across the three places that must stay in sync.
 
-For every directory under src/pathly_data/adapters/ there must be a matching
+For every directory under src/sky_tower_data/adapters/ there must be a matching
 entry in all three of:
 
   1. install_cli/orchestrate.py   — ALLOWED_HOSTS set
   2. install_cli/detect.py        — host detection dict key
-  3. pathly_orchestrator/fsm/state.py — _KNOWN_ADAPTERS frozenset
+  3. sky_tower_orchestrator/fsm/state.py — _KNOWN_ADAPTERS frozenset
 
 Exits non-zero if any adapter is missing from any of the three.
 """
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-ADAPTERS_DIR = ROOT / "src" / "pathly_data" / "adapters"
+ADAPTERS_DIR = ROOT / "src" / "sky_tower_data" / "adapters"
 
 
 def adapter_dirs() -> set[str]:
@@ -85,12 +85,12 @@ def parse_dict_keys(text: str, var_name: str) -> set[str]:
 def main() -> int:
     adapters = adapter_dirs()
     if not adapters:
-        print("ERROR: no adapter directories found under src/pathly_data/adapters/")
+        print("ERROR: no adapter directories found under src/sky_tower_data/adapters/")
         return 1
 
     orchestrate_text = (ROOT / "src" / "install_cli" / "orchestrate.py").read_text(encoding="utf-8")
     detect_text      = (ROOT / "src" / "install_cli" / "detect.py").read_text(encoding="utf-8")
-    state_text       = (ROOT / "src" / "pathly_orchestrator" / "fsm" / "state.py").read_text(encoding="utf-8")
+    state_text       = (ROOT / "src" / "sky_tower_orchestrator" / "fsm" / "state.py").read_text(encoding="utf-8")
 
     allowed_hosts   = parse_set_literal(orchestrate_text, "ALLOWED_HOSTS")
     detected_hosts  = parse_dict_keys(detect_text, "_HOST_MARKERS")
@@ -99,7 +99,7 @@ def main() -> int:
     checks = {
         "install_cli/orchestrate.py  (ALLOWED_HOSTS)":        allowed_hosts,
         "install_cli/detect.py       (host detection dict)":  detected_hosts,
-        "pathly_orchestrator/fsm/state.py (_KNOWN_ADAPTERS)": known_adapters,
+        "sky_tower_orchestrator/fsm/state.py (_KNOWN_ADAPTERS)": known_adapters,
     }
 
     errors = []

@@ -17,14 +17,14 @@ import pytest
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting never spawns background threads during tests."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -32,7 +32,7 @@ def client():
 
 
 def _make_goal(conn, scope, executor="single", text="Goal: x"):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         conn,
@@ -46,7 +46,7 @@ def _make_goal(conn, scope, executor="single", text="Goal: x"):
 
 
 def _make_task(conn, scope, text, goal_id):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         conn,
@@ -66,7 +66,7 @@ def _make_task(conn, scope, text, goal_id):
 
 def test_stop_goal_nothing_running(client):
     """Stopping a goal when no run is active returns stopped:false, reason:not_running."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     goal = _make_goal(conn, "gs_idle")
@@ -86,8 +86,8 @@ def test_stop_goal_nothing_running(client):
 
 def test_stop_goal_with_board_lock_held(client):
     """Stopping a goal whose board lock is held releases the lock and returns stopped:true."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor import board_lock
 
     conn = get_db()
     scope = "gs_locked"
@@ -131,7 +131,7 @@ def test_stop_goal_not_found(client):
 
 def test_stop_non_goal_message(client):
     """Pointing stop at a task (not a goal) returns 400."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "gs_nongoal"

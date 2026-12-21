@@ -1,7 +1,7 @@
 import { Marked } from 'marked'
 
 // Markdown → HTML for UNTRUSTED text: a local model's answer, board posts, artifact
-// bodies, agent results, composed prompts. This renderer can reach window.pathly
+// bodies, agent results, composed prompts. This renderer can reach window.tower
 // (terminal spawn), so injected HTML must never go live: raw HTML is escaped, links
 // are limited to http(s)/mailto (they open in the system browser — main's
 // windowSecurity.ts denies any in-app navigation), and images show as their alt text

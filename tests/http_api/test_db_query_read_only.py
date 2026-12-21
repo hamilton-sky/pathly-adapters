@@ -30,7 +30,7 @@ _WITH_DELETE = (
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -39,7 +39,7 @@ def client():
 
 @pytest.fixture()
 def conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
@@ -47,7 +47,7 @@ def conn():
 @pytest.fixture()
 def seeded(conn):
     """One board row with a builder stamp, so an UPDATE or DELETE has something to hit."""
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     post_message(
         conn,
@@ -133,7 +133,7 @@ def test_pragma_is_off_again_after_every_outcome(client, seeded):
 
 
 def test_normal_write_on_the_same_thread_works_after_a_refused_one(client, seeded):
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     assert _query(client, _WITH_INSERT).status_code == 400
     before = _snapshot(seeded)

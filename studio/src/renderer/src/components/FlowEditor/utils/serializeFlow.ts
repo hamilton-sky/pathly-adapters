@@ -4,13 +4,13 @@ import type { FlowYaml } from '../../../types'
 /**
  * Adapter injected as `adapter_map.default` when a flow declares per-state adapters
  * but no default. Mirrors `_DEFAULT_ADAPTER` in
- * `src/pathly_orchestrator/db/queries/flow_graph_ops.py`.
+ * `src/sky_tower_orchestrator/db/queries/flow_graph_ops.py`.
  */
 const DEFAULT_ADAPTER = 'claude'
 
 /**
  * Normalize an `adapter_map` so a serialized flow always passes the FSM validator
- * (`src/pathly_orchestrator/fsm/state.py`), which requires a `default` key whenever
+ * (`src/sky_tower_orchestrator/fsm/state.py`), which requires a `default` key whenever
  * `adapter_map` is present:
  *   - absent / empty → `undefined` (the key is optional — drop it entirely)
  *   - has `default`  → returned unchanged

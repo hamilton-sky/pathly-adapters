@@ -21,23 +21,23 @@ export const EDITOR_CLIS: CliOption[] = ADAPTER_META.map((m) => ({
 
 // Engine choice is persisted per action so AI Split and AI Analyze can use
 // different engines independently.
-export const CLI_KEY_SPLIT   = 'pathly.notebook.cli.split'
-export const CLI_KEY_ANALYZE = 'pathly.notebook.cli.analyze'
-const CLI_KEY_EVAL    = 'pathly.comms.cli.eval'
-export const CLI_KEY_GOAL    = 'pathly.comms.cli.goal'
-export const CLI_KEY_TASK    = 'pathly.comms.cli.task'
+export const CLI_KEY_SPLIT   = 'tower.notebook.cli.split'
+export const CLI_KEY_ANALYZE = 'tower.notebook.cli.analyze'
+const CLI_KEY_EVAL    = 'tower.comms.cli.eval'
+export const CLI_KEY_GOAL    = 'tower.comms.cli.goal'
+export const CLI_KEY_TASK    = 'tower.comms.cli.task'
 
-export const CLI_KEY_COMMENT = 'pathly.editor.cli.comment'
+export const CLI_KEY_COMMENT = 'tower.editor.cli.comment'
 
 // Preset name is persisted per action independently of the prompt text override.
-export const PRESET_KEY_SPLIT    = 'pathly.notebook.preset.split'
-export const PRESET_KEY_ANALYZE  = 'pathly.notebook.preset.analyze'
-export const PRESET_KEY_COMMENT  = 'pathly.editor.preset.comment'
+export const PRESET_KEY_SPLIT    = 'tower.notebook.preset.split'
+export const PRESET_KEY_ANALYZE  = 'tower.notebook.preset.analyze'
+export const PRESET_KEY_COMMENT  = 'tower.editor.preset.comment'
 
 // Comment-defaults config: persisted extra-instructions + prompt-framing override
 // (string load/save reuses loadPreset/savePreset).
-export const COMMENT_EXTRA_KEY  = 'pathly.editor.comment.extra'
-export const COMMENT_PROMPT_KEY = 'pathly.editor.comment.prompt'
+export const COMMENT_EXTRA_KEY  = 'tower.editor.comment.extra'
+export const COMMENT_PROMPT_KEY = 'tower.editor.comment.prompt'
 
 export function loadPreset(key: string, fallback = ''): string {
   try { return localStorage.getItem(key) ?? fallback } catch { return fallback }

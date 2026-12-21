@@ -107,7 +107,7 @@ def test_a_code_query_target_with_backslashes_is_the_projects_on_windows_only(
     the gate refuses it (round 7); it used to read it as ``proj-a/src/a.py``.
     """
     monkeypatch.setattr(
-        "pathly_orchestrator.scope_names.host_is_windows",
+        "sky_tower_orchestrator.scope_names.host_is_windows",
         lambda: windows,
         raising=False,
     )
@@ -146,11 +146,11 @@ def test_a_code_query_names_its_project_even_for_an_absolute_target(client, proj
         {"artifact_path": "OTHER/secret.md", "type": "note"},
         {"artifact_path": "/etc/passwd"},
         {"artifact_path": "C:\\Users\\someone\\secret.md"},
-        {"artifact_path": "pathly/features/x/PLAN.md"},
+        {"artifact_path": "tower/features/x/PLAN.md"},
         {"artifact_path": "OWN/../proj-b/secret.md"},
         {"text": "report is at OTHER/secret.md"},
-        {"text": "report is at pathly/features/x/PLAN.md"},
-        {"artifact_path": "  ", "text": "report is at pathly/features/x/PLAN.md"},
+        {"text": "report is at tower/features/x/PLAN.md"},
+        {"artifact_path": "  ", "text": "report is at tower/features/x/PLAN.md"},
     ],
     ids=lambda f: ",".join(f"{k}={v}"[:44] for k, v in f.items()),
 )
@@ -181,7 +181,7 @@ def test_a_post_of_a_file_inside_its_project_passes(client, project):
         json=_msg(
             "artifact",
             text="the plan",
-            artifact_path=str(project / "pathly" / "PLAN.md"),
+            artifact_path=str(project / "tower" / "PLAN.md"),
         ),
         headers=chief.headers,
     )
@@ -195,7 +195,7 @@ def test_a_note_that_mentions_a_path_is_not_an_artifact(client, project):
 
     resp = client.post(
         "/comms/post",
-        json=_msg("note", text="see pathly/features/x/PLAN.md"),
+        json=_msg("note", text="see tower/features/x/PLAN.md"),
         headers=chief.headers,
     )
 
@@ -206,7 +206,7 @@ def test_context_refs_resolve_against_the_server_directory_unless_the_root_is_na
     client, project
 ):
     chief = _chief("operator", project)
-    refs = [{"artifact": "pathly/features/x/PLAN.md", "anchor": "goal"}]
+    refs = [{"artifact": "tower/features/x/PLAN.md", "anchor": "goal"}]
 
     unnamed = client.post(
         "/comms/post", json=_msg("note", context_refs=refs), headers=chief.headers

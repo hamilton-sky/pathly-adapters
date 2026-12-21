@@ -5,7 +5,7 @@ import { spawn } from 'child_process'
 import { getPythonPath } from './python'
 
 function markerPath(): string {
-  return join(app.getPath('userData'), `pathly-setup-${app.getVersion()}.done`)
+  return join(app.getPath('userData'), `tower-setup-${app.getVersion()}.done`)
 }
 
 function isSetupDone(): boolean {
@@ -17,8 +17,8 @@ function getPreviousVersion(): string | null {
   const current = app.getVersion()
   try {
     const prev = readdirSync(userData)
-      .filter((f) => f.startsWith('pathly-setup-') && f.endsWith('.done'))
-      .map((f) => f.slice('pathly-setup-'.length, -'.done'.length))
+      .filter((f) => f.startsWith('tower-setup-') && f.endsWith('.done'))
+      .map((f) => f.slice('tower-setup-'.length, -'.done'.length))
       .find((v) => v !== current)
     return prev ?? null
   } catch {
@@ -59,11 +59,11 @@ async function runSetup(onProgress: (msg: string) => void): Promise<void> {
     '-m', 'pip', 'install',
     '--no-index',
     '--find-links', wheelsDir,
-    'pathly-adapters',
+    'sky-tower',
     '--quiet'
   ], onProgress)
 
-  onProgress('Configuring Pathly for Claude Code…')
+  onProgress('Configuring Sky Tower for Claude Code…')
   await spawnLogged(python, ['-m', 'install_cli', '--apply'], onProgress)
 
   writeFileSync(markerPath(), app.getVersion())

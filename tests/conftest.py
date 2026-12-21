@@ -19,7 +19,7 @@ import _paths  # noqa: E402  (depends on the sys.path insert above)
 # not loaded before the tests patch it). When Studio runs, a live server listens there.
 LIVE_FSM_PORT = 8765
 _LOOPBACK = ("::1", "localhost", "0.0.0.0", "::ffff:127.0.0.1")
-FSM_SERVER_MODULE = "pathly_orchestrator.http_server"
+FSM_SERVER_MODULE = "sky_tower_orchestrator.http_server"
 
 
 def _no_live_fsm_server(event: str, args: tuple) -> None:
@@ -27,7 +27,7 @@ def _no_live_fsm_server(event: str, args: tuple) -> None:
 
     The supervisor loop calls ``/next_action`` on 127.0.0.1:8765 through ``fsm_http_client``;
     when nothing answers, ``ensure_server_running`` starts ``python -m
-    pathly_orchestrator.http_server`` detached from the test process, with the real HOME. A
+    sky_tower_orchestrator.http_server`` detached from the test process, with the real HOME. A
     test that leaves a real loop running (one did) then wrote a fake goal run into the
     developer's live server, or left a server of its own running after pytest. This refuses
     both: a connection to a loopback address on 8765 fails as a refused connection, and
@@ -55,7 +55,7 @@ def _no_live_fsm_server(event: str, args: tuple) -> None:
             starts_server = any(
                 words[i] == "-m" and words[i + 1] == FSM_SERVER_MODULE
                 for i in range(len(words) - 1)
-            ) or (words and os.path.basename(words[0]) == "pathly-fsm-http")
+            ) or (words and os.path.basename(words[0]) == "tower-fsm-http")
             if starts_server:
                 raise PermissionError(
                     "tests/conftest.py: tests do not start the FSM server process"
@@ -68,7 +68,7 @@ sys.addaudithook(_no_live_fsm_server)
 def _tmp_root() -> Path:
     default_root = r"C:\tmp" if os.name == "nt" else tempfile.gettempdir()
     tmp_root = Path(os.environ.get("PYTEST_TMPDIR", default_root)).resolve()
-    tmp_root = tmp_root / "pathly-tests"
+    tmp_root = tmp_root / "tower-tests"
     tmp_root.mkdir(parents=True, exist_ok=True)
     return tmp_root
 
@@ -82,13 +82,13 @@ def pytest_configure(config):
     ``_isolate_db`` patches ``Path.home()`` for each test and restores it at teardown,
     so between two tests it answered the developer's real home. A thread that outlives
     its test (the board and event mirror flushers run for the life of the process) then
-    opened the real ``~/.pathly/pathly.db``, migrated it and wrote to it. With this in
+    opened the real ``~/.sky-tower/tower.db``, migrated it and wrote to it. With this in
     place the per-test patch restores to the throwaway home, never the real one. It is
     never undone: a daemon thread can still run while the process exits.
     """
     global _session_home
     _session_home = Path(tempfile.mkdtemp(prefix="session-home-", dir=_tmp_root()))
-    (_session_home / ".pathly").mkdir()
+    (_session_home / ".sky-tower").mkdir()
     home = _session_home.resolve()
     Path.home = staticmethod(lambda: home)
 
@@ -127,11 +127,11 @@ def _no_async_embed(monkeypatch, request):
     writes embeddings concurrently — it races the per-test DB and causes
     intermittent 'database is locked' failures in the concurrency tests.
     """
-    if request.node.get_closest_marker("no_pathly_autouse"):
+    if request.node.get_closest_marker("no_tower_autouse"):
         yield
         return
     try:
-        import pathly_orchestrator.runner.embeddings as _emb_mod
+        import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
         monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
     except Exception:
@@ -141,19 +141,19 @@ def _no_async_embed(monkeypatch, request):
 
 @pytest.fixture(autouse=True)
 def _isolate_db(monkeypatch, request):
-    """Redirect ~/.pathly/pathly.db to a per-test temp dir for isolation.
+    """Redirect ~/.sky-tower/tower.db to a per-test temp dir for isolation.
 
-    Patches Path.home() so get_db() writes to tmp_path/.pathly/pathly.db.
+    Patches Path.home() so get_db() writes to tmp_path/.sky-tower/tower.db.
     Clears the db connection cache before and after each test.
     """
-    if request.node.get_closest_marker("no_pathly_autouse"):
+    if request.node.get_closest_marker("no_tower_autouse"):
         yield
         return
-    import pathly_orchestrator.db.connection as _conn_mod
+    import sky_tower_orchestrator.db.connection as _conn_mod
 
     tmp_path = request.getfixturevalue("tmp_path")
     fake_home = tmp_path
-    (fake_home / ".pathly").mkdir(parents=True, exist_ok=True)
+    (fake_home / ".sky-tower").mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(Path, "home", staticmethod(lambda: fake_home))
 
     def _reset_conn_state():
@@ -179,7 +179,7 @@ def _isolate_db(monkeypatch, request):
         # The mirror flushers live for the whole process: a board or event log this test
         # left dirty would be written on their next tick, into whichever home and project
         # folders exist then (a later test's, or a deleted temp dir they recreate).
-        from pathly_orchestrator import board_mirror, event_mirror
+        from sky_tower_orchestrator import board_mirror, event_mirror
 
         for mirror in (board_mirror, event_mirror):
             with mirror._dirty_lock:
@@ -196,7 +196,7 @@ def _reset_rate_limiter(request):
     """Clear the module-level per-IP rate-limit counters around each test.
 
     `middleware._rate_counters` is a global deque keyed by client IP and is NOT
-    reset between tests; rate limiting is on by default (PATHLY_FF_RATE_LIMITING
+    reset between tests; rate limiting is on by default (SKY_TOWER_FF_RATE_LIMITING
     defaults True). A large test group (e.g. all tests/test_comms_*) therefore
     accumulates >120 requests per IP inside the 60s window and every later request
     429s — which made write_perm/tasks_claim_fail pass alone but fail in the group.
@@ -204,13 +204,13 @@ def _reset_rate_limiter(request):
     still trip the limit because they make their own 120+ requests after this reset.
     """
 
-    if request.node.get_closest_marker("no_pathly_autouse"):
+    if request.node.get_closest_marker("no_tower_autouse"):
         yield
         return
 
     def _clear():
         try:
-            from pathly_orchestrator.http_server import middleware as _mw
+            from sky_tower_orchestrator.http_server import middleware as _mw
 
             with _mw._rate_lock:
                 _mw._rate_counters.clear()

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../../store'
-import { readFile, writeFile } from '../../../services/pathlyApi'
+import { readFile, writeFile } from '../../../services/towerApi'
 import type { BlockMap } from '../types'
 import { BlockAuthorForm } from '../BlockAuthorForm/BlockAuthorForm'
 import styles from './Step4Agents.module.css'
@@ -24,13 +24,13 @@ export function Step4Agents({
   blockMap,
   onUpdateBlock,
 }: Step4AgentsProps): JSX.Element {
-  const { pathlyUserHome } = useStore()
+  const { towerUserHome } = useStore()
   const [userBlocks, setUserBlocks] = useState<string[]>([])
   const [showBlockForm, setShowBlockForm] = useState(false)
 
   useEffect(() => {
-    if (!pathlyUserHome) return
-    const filePath = `${pathlyUserHome}/user-blocks.json`
+    if (!towerUserHome) return
+    const filePath = `${towerUserHome}/user-blocks.json`
     readFile(filePath).then((content) => {
       if (!content) return
       try {
@@ -42,11 +42,11 @@ export function Step4Agents({
     }).catch(() => {
       console.warn('Step4Agents: user-blocks.json not found or unreadable')
     })
-  }, [pathlyUserHome])
+  }, [towerUserHome])
 
   async function handleBlockSave(name: string, entries: string[]): Promise<void> {
-    if (!pathlyUserHome) return
-    const filePath = `${pathlyUserHome}/user-blocks.json`
+    if (!towerUserHome) return
+    const filePath = `${towerUserHome}/user-blocks.json`
     let existing: { blocks: Record<string, string[]> } = { blocks: {} }
     try {
       const content = await readFile(filePath)

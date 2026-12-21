@@ -1,16 +1,16 @@
 # plan
 
-This is the canonical, tool-agnostic Pathly behavior for the plan workflow.
+This is the canonical, tool-agnostic Sky Tower behavior for the plan workflow.
 Adapter skills should load and follow this prompt instead of duplicating workflow logic.
 
 ## Workflow Surface
 
-This core prompt uses host-neutral Pathly route names. Adapters are responsible
+This core prompt uses host-neutral Sky Tower route names. Adapters are responsible
 for rendering those routes in their host-native form.
 
 ## Skill Contract
 
-**Consumes (optional):** `pathly/features/STORM_SEED.md` - pre-filled answers for the interview
+**Consumes (optional):** `tower/features/STORM_SEED.md` - pre-filled answers for the interview
 **Produces:** `$PLAN_DIR/` - FEATURE_INDEX.md + 2 files in lite, FEATURE_INDEX.md + 6 files in standard/strict (Step 0.5 resolves `PLAN_DIR`: the feature folder in feature mode, the **goal folder** in goal-decompose mode)
 **Consumed by:** the board task DAG seeded in Step 6 (each task's `text` is the authoritative builder prompt); if the board is unreachable, the build path falls back to `$PLAN_DIR/IMPLEMENTATION_PLAN.md` phases
 
@@ -35,13 +35,13 @@ Storage path provided by the launch context (substituted at compose time):
 
 - **Flow / decompose mode:** if the line above shows a real path, set `PLAN_DIR` to it
   exactly. For a goal decompose (e.g. the consultation flow's terminal planner stage) this
-  is the **goal folder** — `pathly/features/<name>/goals/<goal-slug>` — NOT the feature
+  is the **goal folder** — `tower/features/<name>/goals/<goal-slug>` — NOT the feature
   root. The plan and its task DAG belong to the goal; knowledge artifacts live on the
   feature board ("two owners, two homes"). Writing plan files to the feature root in this
   mode silently clobbers sibling goals' plans — never do it.
 - **Interactive mode:** if the line above still literally reads `<feature_path>` (angle
   brackets — nothing was substituted), there is no flow context. Set
-  `PLAN_DIR = pathly/features/$FEATURE`.
+  `PLAN_DIR = tower/features/$FEATURE`.
 
 All Step 4 file writes, Step 5 checks, and Step 6 `artifact_path` values use `$PLAN_DIR/`.
 
@@ -53,14 +53,14 @@ If `$PLAN_DIR/FEATURE_INDEX.md` already exists, treat this as a rigor change or 
 
 ## Step 1: Apply Active Lessons
 
-If `pathly/lessons/LESSONS.md` exists, read it now.
+If `tower/lessons/LESSONS.md` exists, read it now.
 Apply the `Injection` field of each lesson when generating the relevant plan file.
 Do not restate lesson reasoning - just apply the injection silently.
 If two lessons conflict, prefer the one with more sources listed.
 
 ## Step 2: Understand The Feature
 
-Check if `pathly/features/STORM_SEED.md` exists.
+Check if `tower/features/STORM_SEED.md` exists.
 
 If it exists: read it, pre-fill interview answers, confirm with user, then delete the seed file.
 
@@ -110,7 +110,7 @@ log-phase PHASE_DONE plan
 
 Before reading any template file, resolve `TEMPLATE_BASE` using this fallback chain — stop at the first path that successfully returns content:
 
-1. `{{TEMPLATES_DIR}}/plan/` — the adapter-installed path (Claude: `~/.claude/plugins/pathly/templates/plan/`, Codex: `~/.codex/plugins/pathly/templates/plan/`, Copilot: `~/.vscode/extensions/pathly/templates/plan/`)
+1. `{{TEMPLATES_DIR}}/plan/` — the adapter-installed path (Claude: `~/.claude/plugins/tower/templates/plan/`, Codex: `~/.codex/plugins/tower/templates/plan/`, Copilot: `~/.vscode/extensions/tower/templates/plan/`)
 2. Replace `~` in path 1 with `$HOME` — Linux / macOS env var (Codex, Copilot, Claude in worktrees on Mac)
 3. Replace `~` in path 1 with `$USERPROFILE` — Windows env var (Copilot, Claude in worktrees on Windows)
 4. `.claude/templates/plan/` — project-local copy; works for any agent in any worktree if templates are committed to the repo
@@ -151,7 +151,7 @@ Strict produces the same 7 files plus stronger audit expectations:
 - Keep all assumptions and unresolved questions visible.
 - Do not mark ambiguous requirements as implementation-ready.
 
-Conversation cap rule: max 4 conversations per folder. If more are needed, split into `pathly/features/$FEATURE-part-1/` and `pathly/features/$FEATURE-part-2/`.
+Conversation cap rule: max 4 conversations per folder. If more are needed, split into `tower/features/$FEATURE-part-1/` and `tower/features/$FEATURE-part-2/`.
 
 ### 4a. FEATURE_INDEX.md ← write this first
 
@@ -291,7 +291,7 @@ After all plan files are verified, seed the comms board DAG so the builder can p
 `GET /comms/tasks?ready=true` and Studio can visualize task progress. The DAG hangs off
 a **goal message** (`type=goal`): you post the goal first, then stamp every phase task
 with `goal_id` pointing at it.
-Send `-H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"` on every board call in this step.
+Send `-H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"` on every board call in this step.
 
 **Advisory artifact heading convention (anchor-addressable phases).** When writing
 `EDGE_CASES.md`, `HAPPY_FLOW.md`, and `PLAN_ARCHITECTURE.md`, you MUST use `## Phase N`
@@ -306,7 +306,7 @@ phase-agnostic note may use descriptive headings instead.
 **Idempotency guard — skip only if THIS goal already has a task DAG.** After you resolve
 `$GOAL_ID` (the "Find OR create the goal" block just below), check for tasks **scoped to that goal**:
 ```
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/tasks?goal_id=$GOAL_ID"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/tasks?goal_id=$GOAL_ID"
 ```
 Skip the task-posting only if **this goal** already has tasks. Do NOT skip just because some
 *other* goal on the feature has tasks — a feature-wide check is what previously made a fresh
@@ -316,7 +316,7 @@ decompose of a new goal silently seed nothing.
 goal card you were launched from — its `goal_id` may be named in your prompt) OR a fresh plan.
 Look the goal up first:
 ```
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms?feature=$FEATURE&scope=$FEATURE&type=goal"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms?feature=$FEATURE&scope=$FEATURE&type=goal"
 ```
 - **If a `type=goal` message exists** (or your prompt names a `goal_id`): use its `id` as
   `$GOAL_ID`. Do **NOT** post a duplicate goal — you are only adding its task children.
@@ -326,7 +326,7 @@ curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms?
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "$FEATURE",
@@ -351,7 +351,7 @@ refused branch as the rest of Step 6.
 ```bash
 # Post EDGE_CASES.md if it exists
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "$FEATURE",
@@ -366,7 +366,7 @@ curl -s -X POST http://127.0.0.1:8765/comms/post \
 
 # Post HAPPY_FLOW.md if it exists
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "$FEATURE",
@@ -381,7 +381,7 @@ curl -s -X POST http://127.0.0.1:8765/comms/post \
 
 # Post PLAN_ARCHITECTURE.md if it exists
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "$FEATURE",
@@ -454,7 +454,7 @@ pipeline event. When you encounter one (or an inline `Run:` bash block replacing
 Run:
 ```bash
 # On PHASE_START:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -462,7 +462,7 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 
 # On PHASE_DONE:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -470,24 +470,24 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 ```
 
-- `<feature>` — the feature slug (folder name under `pathly/features/`)
+- `<feature>` — the feature slug (folder name under `tower/features/`)
 - `<agent>` — the current agent role (`builder`, `reviewer`, `tester`, `designer`, etc.)
 - `<phase>` — one of `analyze`, `scout`, `implement`, `review`, `test`, `plan`, `design`, `storm`
 
 **Server availability — start-if-needed (same contract as log-agent-done):**
 
-If `pathly-fsm-call` fails or the server is not reachable:
-1. Start the server in the background: `pathly-fsm-http`
+If `tower-fsm-call` fails or the server is not reachable:
+1. Start the server in the background: `tower-fsm-http`
 2. Wait 2 seconds, then retry the `record-phase` call once.
 3. If the retry also fails: skip silently and continue — phase logging must never block execution.
 
 This makes phase logging reliable on any adapter (Codex, Copilot, CLI) where the
 FSM server is not automatically managed by the host environment.
 
-## Code intelligence (ask Pathly's code graph before Grep)
+## Code intelligence (ask Sky Tower's code graph before Grep)
 
 When you need to understand code **structure** — where a symbol is defined, who calls it, or the
-blast radius of a change — ask Pathly's code-knowledge graph first. It is precise and fast, and each
+blast radius of a change — ask Sky Tower's code-knowledge graph first. It is precise and fast, and each
 query is logged to the board as shared context for other agents.
 
 **Reach it whichever way your tools allow — check your own tool list, don't assume:**
@@ -554,7 +554,7 @@ skip silently — the on-disk `<out_path>` file is the source of truth, and the 
 artifact reconciliation attaches it to the board from the FSM's own record after the stage.
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"feature": "<feature>", "from": "<agent>", "type": "artifact", "board": "feature",
        "scope": "<feature>", "text": "<1-2 sentence description>",
@@ -577,7 +577,7 @@ process to exit. So this is the **last thing you do**, with NOTHING after it:
   the remaining steps, so the DAG you were supposed to seed never gets posted.
 - The skill supplies only the *content* (role, result, conversation, summary, the `*_START` time);
   this fragment owns *when* (last) and *how* (below).
-- Never print environment variables or tokens (`PATHLY_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
+- Never print environment variables or tokens (`SKY_TOWER_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
 
 ## Set `outcome` — success or failed (REQUIRED)
 
@@ -608,7 +608,7 @@ supervisor reads it as the authoritative result.
 ## Estimate cost
 
 3. Compute a **fallback** `cost_usd` from `total_tokens` and `model` (80/20 input/output split).
-   This is ONLY a fallback: Pathly's spawn gate overrides it with the CLI's real cost when the run
+   This is ONLY a fallback: Sky Tower's spawn gate overrides it with the CLI's real cost when the run
    reports one (claude's `total_cost_usd`) or prices codex/agy centrally from tokens (`db/pricing.py`).
    **Never invent a cost for a non-claude model** — leave `other/unknown` at `0.0` and let the gate
    price it. Current rates:
@@ -667,9 +667,9 @@ try:
         'payload': event,
     }).encode('utf-8')
     headers = {'Content-Type': 'application/json'}
-    if os.environ.get('PATHLY_RUN_TOKEN'):
+    if os.environ.get('SKY_TOWER_RUN_TOKEN'):
         # This run's token: a consult's event is accepted only with its own (never printed).
-        headers['X-Pathly-Run-Token'] = os.environ['PATHLY_RUN_TOKEN']
+        headers['X-Tower-Run-Token'] = os.environ['SKY_TOWER_RUN_TOKEN']
     req = urllib.request.Request(
         'http://127.0.0.1:8765/runner/event',
         data=body,
@@ -686,7 +686,7 @@ except Exception:
 # Fallback: write via eventlog (DB-primary; EVENTS.jsonl is a DB->disk export now, not an agent write)
 if not _written:
     try:
-        from pathly_orchestrator.eventlog import append_event as _ae
+        from sky_tower_orchestrator.eventlog import append_event as _ae
         _ae('<feature_path>', event)
         print('AGENT_DONE written to DB (fallback)')
     except Exception as _exc:
@@ -701,7 +701,7 @@ if not _written:
 5. POST to the activity log — non-blocking; skip silently if server is unavailable:
 
 ```bash
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "AGENT_ROLE" \
   --feature "<feature>" \
   --summary "SUMMARY_SENTENCE" \

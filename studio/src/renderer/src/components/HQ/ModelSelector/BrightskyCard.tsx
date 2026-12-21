@@ -47,7 +47,7 @@ export function BrightskyCard({
           className={styles.cacheBtn}
           onClick={(e) => {
             e.stopPropagation()
-            window.pathly?.brightsky?.login(BRIGHTSKY_BASE_URL)
+            window.tower?.brightsky?.login(BRIGHTSKY_BASE_URL)
             onConnect()
           }}
         >

@@ -16,7 +16,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -25,7 +25,7 @@ def client():
 
 def test_export_rejects_absolute_path_skill(client):
     """An absolute path masquerading as a skill name is rejected with 400."""
-    bad = "C:/Users/Yafit/pathly-adapters/pathly/plans/chat-automate-toggle/EDGE_CASES"
+    bad = "C:/Users/Yafit/sky-tower/tower/plans/chat-automate-toggle/EDGE_CASES"
     r = client.put("/skills/export", json={"skill": bad, "fragment_order": []})
     assert r.status_code == 400, r.data
     assert "skill" in json.loads(r.data)["error"].lower()

@@ -45,10 +45,10 @@ def run_install_cli(args: list[str], tmp_path: Path) -> subprocess.CompletedProc
 
 
 def installed_skill_dirs(tmp_path: Path) -> set[str]:
-    """Names of the ``pathly*`` skill directories under the redirected ~/.claude/skills."""
+    """Names of the ``tower*`` skill directories under the redirected ~/.claude/skills."""
     skills = tmp_path / ".claude" / "skills"
     if not skills.is_dir():
         return set()
     return {
-        p.name for p in skills.iterdir() if p.is_dir() and p.name.startswith("pathly")
+        p.name for p in skills.iterdir() if p.is_dir() and p.name.startswith("tower")
     }

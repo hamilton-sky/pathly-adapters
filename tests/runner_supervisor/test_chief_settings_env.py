@@ -19,7 +19,7 @@ from chief_open_support import (
     project,
 )
 
-from pathly_orchestrator.runner.chief_argv import chief_argv, claude_settings
+from sky_tower_orchestrator.runner.chief_argv import chief_argv, claude_settings
 
 SWITCHES = {
     "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
@@ -37,7 +37,7 @@ def test_the_env_block_leaves_the_permissions_and_the_hook_as_they_were():
     settings = claude_settings("echo hook")
 
     assert set(settings) == {"permissions", "hooks", "env"}
-    assert settings["permissions"]["allow"] == ["Bash(pathly *)"]
+    assert settings["permissions"]["allow"] == ["Bash(tower *)"]
     assert "Bash(curl *)" in settings["permissions"]["deny"]
     assert settings["hooks"] == {
         "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "echo hook"}]}]

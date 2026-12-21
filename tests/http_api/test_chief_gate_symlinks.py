@@ -34,7 +34,7 @@ def linked(project, other_project):
     """Project A holds links: to project B, to a file of B, to a folder of A, and one that
     climbs out through ``..``.
     """
-    plan = other_project / "pathly" / "features" / "demo" / "PLAN.md"
+    plan = other_project / "tower" / "features" / "demo" / "PLAN.md"
     plan.parent.mkdir(parents=True)
     plan.write_text("# Secret\n\n## hidden-heading\n")
     (other_project / "sub").mkdir()
@@ -48,7 +48,7 @@ def linked(project, other_project):
 
 
 OUTSIDE = [
-    "OWN/link/pathly/features/demo/PLAN.md",
+    "OWN/link/tower/features/demo/PLAN.md",
     "OWN/link",
     "OWN/file_link.md",
     "OWN/sublink/x.md",
@@ -102,7 +102,7 @@ def test_an_artifact_path_through_a_symlink_inside_the_project_passes(
 @pytest.mark.parametrize(
     "target",
     [
-        "link/pathly/features/demo/PLAN.md",
+        "link/tower/features/demo/PLAN.md",
         "link",
         "file_link.md",
         "sublink/../x.md",
@@ -157,7 +157,7 @@ def test_a_project_reached_through_a_symlinked_root_keeps_its_own_files(
     )
     post = client.post(
         "/comms/post",
-        json=_msg("artifact", artifact_path=str(root / "pathly" / "PLAN.md")),
+        json=_msg("artifact", artifact_path=str(root / "tower" / "PLAN.md")),
         headers=chief.headers,
     )
 

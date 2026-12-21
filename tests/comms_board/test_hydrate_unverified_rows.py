@@ -22,9 +22,9 @@ from __future__ import annotations
 import pytest
 from binding_guard_support import _no_embedding_threads, message, row, write_board
 
-from pathly_orchestrator.board_mirror import hydrate_board
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import insert_message_row
+from sky_tower_orchestrator.board_mirror import hydrate_board
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import insert_message_row
 
 ABSENT = "(absent)"
 SOURCES = [ABSENT, "none", "legacy", "system", "token"]

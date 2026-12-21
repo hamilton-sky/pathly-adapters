@@ -21,17 +21,17 @@ builder discovers the architectural rules and conventions (CLAUDE.md, `.claude/r
 ARCHITECTURE_PROPOSAL.md) that the task text does not carry. Skipping them ships blind.
 
 > After each phase completes, log `log-phase PHASE_DONE <phase>` before starting the next.
-> If `pathly-fsm-call` is unavailable, skip silently — never block execution.
+> If `tower-fsm-call` is unavailable, skip silently — never block execution.
 
 ## FSM operations
 
-Events are logged to the central DB via `pathly_orchestrator.eventlog.append_event`.
+Events are logged to the central DB via `sky_tower_orchestrator.eventlog.append_event`.
 Every event must include `"ts": "<iso-timestamp>"` using the current ISO-8601 UTC time.
 State snapshots are written to `<feature_path>/STATE.json` by the FSM after each transition.
 
-- **Log event:** `python3 -c "from pathly_orchestrator.eventlog import append_event; append_event('<feature_path>', {'type': 'FILE_CREATED', 'file': '<filename>', 'ts': '<iso-timestamp>'})"`
+- **Log event:** `python3 -c "from sky_tower_orchestrator.eventlog import append_event; append_event('<feature_path>', {'type': 'FILE_CREATED', 'file': '<filename>', 'ts': '<iso-timestamp>'})"`
 - **Log retry:** Same pattern with `{'type': 'RETRY', 'key': 'conv-N:FILE.md', 'ts': '<iso-timestamp>'}`.
-- **Check retry count:** `python3 -c "from pathly_orchestrator.db import get_db; c=get_db(); print(c.execute(\"SELECT COUNT(*) FROM fsm_events WHERE feature=? AND event_type='RETRY' AND json_extract(payload,'$.key')=?\",('<feature>','conv-N:FILE.md')).fetchone()[0])"`
+- **Check retry count:** `python3 -c "from sky_tower_orchestrator.db import get_db; c=get_db(); print(c.execute(\"SELECT COUNT(*) FROM fsm_events WHERE feature=? AND event_type='RETRY' AND json_extract(payload,'$.key')=?\",('<feature>','conv-N:FILE.md')).fetchone()[0])"`
 - **Never** append `STATE_TRANSITION` events — the FSM writes all state transitions after your AGENT_DONE.
 
 ## Subagents (BUILDING stage)
@@ -56,11 +56,11 @@ the sole work source (the legacy per-conversation plan files and conversation mo
 ### Board task DAG
 
 ```
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/tasks?ready=true&feature=[feature]&scope=[feature]&goal_id=<goal_id>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/tasks?ready=true&feature=[feature]&scope=[feature]&goal_id=<goal_id>"
 ```
 `<goal_id>` is substituted for you (empty when this run isn't goal-scoped) — always send it as-is,
 so a goal-executor run never claims a ready task that belongs to a different goal on the same board.
-Send `-H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"` on every board call below, as in the line above.
+Send `-H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"` on every board call below, as in the line above.
 
 **If the response is a non-empty list of ready tasks, BUILD FROM THE BOARD** — the DAG is the
 authoritative work list. Build **exactly
@@ -198,7 +198,7 @@ pipeline event. When you encounter one (or an inline `Run:` bash block replacing
 Run:
 ```bash
 # On PHASE_START:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -206,7 +206,7 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 
 # On PHASE_DONE:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -214,14 +214,14 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 ```
 
-- `<feature>` — the feature slug (folder name under `pathly/features/`)
+- `<feature>` — the feature slug (folder name under `tower/features/`)
 - `<agent>` — the current agent role (`builder`, `reviewer`, `tester`, `designer`, etc.)
 - `<phase>` — one of `analyze`, `scout`, `implement`, `review`, `test`, `plan`, `design`, `storm`
 
 **Server availability — start-if-needed (same contract as log-agent-done):**
 
-If `pathly-fsm-call` fails or the server is not reachable:
-1. Start the server in the background: `pathly-fsm-http`
+If `tower-fsm-call` fails or the server is not reachable:
+1. Start the server in the background: `tower-fsm-http`
 2. Wait 2 seconds, then retry the `record-phase` call once.
 3. If the retry also fails: skip silently and continue — phase logging must never block execution.
 
@@ -275,10 +275,10 @@ Keep the report shorter than the diff. Every paragraph defending a simplificatio
 complexity smuggled back in as prose — the exception is explanation the task explicitly
 asked for (a walkthrough, per-phase notes), which is the deliverable, not debt.
 
-## Code intelligence (ask Pathly's code graph before Grep)
+## Code intelligence (ask Sky Tower's code graph before Grep)
 
 When you need to understand code **structure** — where a symbol is defined, who calls it, or the
-blast radius of a change — ask Pathly's code-knowledge graph first. It is precise and fast, and each
+blast radius of a change — ask Sky Tower's code-knowledge graph first. It is precise and fast, and each
 query is logged to the board as shared context for other agents.
 
 **Reach it whichever way your tools allow — check your own tool list, don't assume:**
@@ -345,7 +345,7 @@ skip silently — the on-disk `<out_path>` file is the source of truth, and the 
 artifact reconciliation attaches it to the board from the FSM's own record after the stage.
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"feature": "<feature>", "from": "<agent>", "type": "artifact", "board": "feature",
        "scope": "<feature>", "text": "<1-2 sentence description>",
@@ -368,7 +368,7 @@ process to exit. So this is the **last thing you do**, with NOTHING after it:
   the remaining steps, so the DAG you were supposed to seed never gets posted.
 - The skill supplies only the *content* (role, result, conversation, summary, the `*_START` time);
   this fragment owns *when* (last) and *how* (below).
-- Never print environment variables or tokens (`PATHLY_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
+- Never print environment variables or tokens (`SKY_TOWER_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
 
 ## Set `outcome` — success or failed (REQUIRED)
 
@@ -399,7 +399,7 @@ supervisor reads it as the authoritative result.
 ## Estimate cost
 
 3. Compute a **fallback** `cost_usd` from `total_tokens` and `model` (80/20 input/output split).
-   This is ONLY a fallback: Pathly's spawn gate overrides it with the CLI's real cost when the run
+   This is ONLY a fallback: Sky Tower's spawn gate overrides it with the CLI's real cost when the run
    reports one (claude's `total_cost_usd`) or prices codex/agy centrally from tokens (`db/pricing.py`).
    **Never invent a cost for a non-claude model** — leave `other/unknown` at `0.0` and let the gate
    price it. Current rates:
@@ -458,9 +458,9 @@ try:
         'payload': event,
     }).encode('utf-8')
     headers = {'Content-Type': 'application/json'}
-    if os.environ.get('PATHLY_RUN_TOKEN'):
+    if os.environ.get('SKY_TOWER_RUN_TOKEN'):
         # This run's token: a consult's event is accepted only with its own (never printed).
-        headers['X-Pathly-Run-Token'] = os.environ['PATHLY_RUN_TOKEN']
+        headers['X-Tower-Run-Token'] = os.environ['SKY_TOWER_RUN_TOKEN']
     req = urllib.request.Request(
         'http://127.0.0.1:8765/runner/event',
         data=body,
@@ -477,7 +477,7 @@ except Exception:
 # Fallback: write via eventlog (DB-primary; EVENTS.jsonl is a DB->disk export now, not an agent write)
 if not _written:
     try:
-        from pathly_orchestrator.eventlog import append_event as _ae
+        from sky_tower_orchestrator.eventlog import append_event as _ae
         _ae('<feature_path>', event)
         print('AGENT_DONE written to DB (fallback)')
     except Exception as _exc:
@@ -492,7 +492,7 @@ if not _written:
 5. POST to the activity log — non-blocking; skip silently if server is unavailable:
 
 ```bash
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "AGENT_ROLE" \
   --feature "<feature>" \
   --summary "SUMMARY_SENTENCE" \
@@ -556,7 +556,7 @@ record it immediately — non-blocking, skip if server unavailable:
 ```bash
 # For each scout that returned — replace placeholders with actual values from <usage> block
 # model is claude-haiku-4-5-20251001 for scout/quick agents
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "scout" \
   --feature "<feature>" \
   --summary "<question truncated to 80 chars>" \
@@ -635,7 +635,7 @@ You don't choose the target — the FSM's `route_feedback` resolves it from the 
 `feedback_routing` + `escalation_routing` and the file's retry count. **Your job:** write the
 failure file and report blocked; the FSM routes it to the right role. (Log retry for
 `conv-N:FILE.md` so the count advances. Check it via the central DB if you need to:
-`python3 -c "from pathly_orchestrator.db import get_db; c=get_db(); print(c.execute(\"SELECT COUNT(*) FROM fsm_events WHERE feature=? AND event_type='RETRY' AND json_extract(payload,'$.key')=?\",('<feature>','conv-N:FILE.md')).fetchone()[0])"`)
+`python3 -c "from sky_tower_orchestrator.db import get_db; c=get_db(); print(c.execute(\"SELECT COUNT(*) FROM fsm_events WHERE feature=? AND event_type='RETRY' AND json_extract(payload,'$.key')=?\",('<feature>','conv-N:FILE.md')).fetchone()[0])"`)
 
 **Clarification** requests are exempt from tiering and always go to their owner:
 `IMPL_QUESTIONS.md → planner`, `DESIGN_QUESTIONS.md → architect` (it carries an `[ARCH]`
@@ -661,7 +661,7 @@ POST http://127.0.0.1:8765/comms/post
 { "feature": "<feature>", "board": "<board>", "scope": "<feature>", "from": "<your role>",
   "to": "<role>", "type": "question", "text": "<ONE bounded question — and the assumption you will proceed on>" }
 ```
-Send `-H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN"` on that call.
+Send `-H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN"` on that call.
 
 Who owns what:
 
@@ -677,12 +677,12 @@ Who owns what:
 Rules:
 - Ask exactly ONE bounded question, and state the fallback assumption you will proceed on. **Never
   block** waiting for a reply — the answer comes back asynchronously.
-- A question to a role is answered by a consult run of that role that Pathly starts itself,
+- A question to a role is answered by a consult run of that role that Sky Tower starts itself,
   usually within minutes. What happens next depends on how you are running:
-  - **A loop task** (`execute-task`): Pathly holds your task when you end and runs it again with
+  - **A loop task** (`execute-task`): Sky Tower holds your task when you end and runs it again with
     the answer, so finish this attempt on your fallback assumption.
   - **`drain-dag`**: when the answer decides how to build the task, post the question, leave that
-    task unfinished (do not complete or fail it) and go on with the other ready tasks; Pathly
+    task unfinished (do not complete or fail it) and go on with the other ready tasks; Sky Tower
     parks it until the answer comes, and its next run reads the answer. Otherwise complete it on
     your fallback.
   - **A team stage**: the answer is advice on the board. If you need the specialist to CHANGE an
@@ -726,10 +726,10 @@ they are already hydrated.
 
 ```bash
 # List what's available on your board (already permission-scoped to you)
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts?board=feature&scope=<feature>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts?board=feature&scope=<feature>"
 
 # Read one section (omit &anchor for the whole file)
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts/section?scope=<feature>&artifact=<path>&anchor=<anchor>&trail=<task_id>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/artifacts/section?scope=<feature>&artifact=<path>&anchor=<anchor>&trail=<task_id>"
 ```
 
 Read the returned `text` field — it is the authoritative section, not the `summary`.
@@ -775,7 +775,7 @@ Do **not** search:
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/search \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "<what you actually want to know, in plain words>",

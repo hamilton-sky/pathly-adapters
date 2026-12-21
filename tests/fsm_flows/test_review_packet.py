@@ -31,12 +31,12 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms import post_message
-from pathly_orchestrator.db.queries.comms_messages import update_message_text
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.fsm_compose import build_prompt
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms import post_message
+from sky_tower_orchestrator.db.queries.comms_messages import update_message_text
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.fsm_compose import build_prompt
 
 LIMIT = 48 * 1024
 
@@ -109,7 +109,7 @@ def test_the_packet_names_only_the_tasks_claimed_since_the_build_began(repo, flo
     assert "OTHER-SCOPE-TASK" not in task
 
 
-def test_the_diff_leaves_out_everything_under_pathly(repo, flow):
+def test_the_diff_leaves_out_everything_under_tower(repo, flow):
     _build(repo, flow)
     _as(
         repo,

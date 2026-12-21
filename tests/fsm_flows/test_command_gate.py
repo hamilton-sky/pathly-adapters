@@ -13,14 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.fsm import run_gates
-from pathly_orchestrator.fsm.gates.command import _clip, _to_argv
+from sky_tower_orchestrator.fsm import run_gates
+from sky_tower_orchestrator.fsm.gates.command import _clip, _to_argv
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
 def _storage(tmp_path: Path, topic: str = "cmd-feature") -> Path:
-    p = tmp_path / "pathly" / "features" / topic
+    p = tmp_path / "tower" / "features" / topic
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -29,7 +29,7 @@ def _flow(gate: dict) -> dict:
     return {
         "version": 1,
         "flow": "test",
-        "storage_path": "pathly/features/{topic}/",
+        "storage_path": "tower/features/{topic}/",
         "states": ["A", "B"],
         "transitions": {"A": ["B"], "B": []},
         "agent_map": {"A": "team/build", "B": "team/review"},
@@ -46,7 +46,7 @@ def _py(code: str) -> str:
 
 
 def _events(storage: Path, topic: str = "cmd-feature") -> list[dict]:
-    from pathly_orchestrator import db as _db
+    from sky_tower_orchestrator import db as _db
 
     conn = _db.get_db()
     project_root = str(storage.parent.parent.parent)
@@ -169,7 +169,7 @@ def test_gate_runs_in_the_project_root_not_the_storage_dir(tmp_path):
 
 def test_nested_goal_run_still_resolves_the_repo_root(tmp_path):
     """A goals/<slug> run is 5 levels below the root, not 3 — the gate must still find it."""
-    storage = tmp_path / "pathly" / "features" / "f" / "goals" / "g"
+    storage = tmp_path / "tower" / "features" / "f" / "goals" / "g"
     storage.mkdir(parents=True, exist_ok=True)
     flow = _flow(
         {
@@ -182,7 +182,7 @@ def test_nested_goal_run_still_resolves_the_repo_root(tmp_path):
     run_gates(flow, "A", "B", storage, "g", 1)
     text = (storage / "feedback" / "BUILD_FAILURES.md").read_text(encoding="utf-8")
     assert str(tmp_path) in text
-    assert "pathly/features/f/goals" not in text.replace("\\", "/")
+    assert "tower/features/f/goals" not in text.replace("\\", "/")
 
 
 # ── Fail-open on absent config, fail-closed on broken config ──────────────────
@@ -212,7 +212,7 @@ def test_unexecutable_command_fails_closed(tmp_path):
     flow = _flow(
         {
             "type": "command_gate",
-            "command": "pathly-no-such-binary-xyz --run",
+            "command": "tower-no-such-binary-xyz --run",
             "command_key": "test",
             "on_fail": "BUILD_FAILURES.md",
         }
@@ -248,8 +248,8 @@ def test_timeout_is_a_failure_not_a_crash(tmp_path):
 
 
 def test_command_resolves_from_the_verify_setting(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), "verify.test", _py("raise SystemExit(5)"))
     storage = _storage(tmp_path)
@@ -266,8 +266,8 @@ def test_command_resolves_from_the_verify_setting(tmp_path):
 
 
 def test_yaml_literal_beats_the_setting(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     set_setting(get_db(), "verify.build", _py("raise SystemExit(1)"))
     storage = _storage(tmp_path)

@@ -19,15 +19,15 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-import pathly_orchestrator.fsm_ops as fsm_ops
-from pathly_orchestrator import eventlog
-from pathly_orchestrator.fsm import route_feedback, run_gates
-from pathly_orchestrator.fsm.gates import _proof
-from pathly_orchestrator.fsm_ops import complete_stage
-from pathly_orchestrator.proof import tree
-from pathly_orchestrator.supervisor import spawn_window
+import sky_tower_orchestrator.fsm_ops as fsm_ops
+from sky_tower_orchestrator import eventlog
+from sky_tower_orchestrator.fsm import route_feedback, run_gates
+from sky_tower_orchestrator.fsm.gates import _proof
+from sky_tower_orchestrator.fsm_ops import complete_stage
+from sky_tower_orchestrator.proof import tree
+from sky_tower_orchestrator.supervisor import spawn_window
 
-FEATURE = "pathly/features/demo"
+FEATURE = "tower/features/demo"
 REVIEW = FEATURE + "/REVIEW.md"
 REVIEW_FAILURES = FEATURE + "/feedback/REVIEW_FAILURES.md"
 PASS = "RESULT: PASS\nReviewed: clean.\n"
@@ -71,7 +71,7 @@ def _storage(repo: Path) -> Path:
 
 def _load(name: str) -> dict:
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath(f"core/flows/{name}.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -168,7 +168,7 @@ def test_the_team_flows_route_the_file_to_a_human_right_after_blocked_on_human(n
 
 @pytest.mark.parametrize("name", ["team", "team-build"])
 def test_the_reviewing_prompt_says_to_change_nothing_and_not_commit(name):
-    from pathly_orchestrator.fsm_compose_responses import _exit_requirement
+    from sky_tower_orchestrator.fsm_compose_responses import _exit_requirement
 
     requirement = _exit_requirement(_load(name), "REVIEWING") or ""
 
@@ -197,7 +197,7 @@ def test_a_reviewer_window_that_changed_a_source_file_blocks_review_to_testing(
     text = _feedback(repo).read_text(encoding="utf-8")
     for line in ("M src/app.py", "A src/new.py", "D src/other.py"):
         assert line in text
-    assert "pathly/features/demo/REVIEW.md" not in text
+    assert "tower/features/demo/REVIEW.md" not in text
     assert "judge" in text.lower()
     (event,) = _events(repo, "GATE_FAILED")
     assert event["gate"] == "reviewer_unchanged"

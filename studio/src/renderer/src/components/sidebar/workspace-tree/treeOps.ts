@@ -1,11 +1,11 @@
 // Pure async filesystem helpers for the Workspace tree. No React.
 // Reads go through the services layer (listDir/listDirs); writes/deletes go
-// through the window.pathly.fs IPC bridge — matching the rest of the sidebar.
+// through the window.tower.fs IPC bridge — matching the rest of the sidebar.
 
-import { listDir, listDirs } from '../../../services/pathlyApi'
+import { listDir, listDirs } from '../../../services/towerApi'
 import type { WsListing } from './types'
 
-const fs = (): Window['pathly']['fs'] => window.pathly.fs
+const fs = (): Window['tower']['fs'] => window.tower.fs
 
 /** List a directory into { dirs, files } (files = entries minus subdirs). */
 export async function loadListing(dir: string): Promise<WsListing> {

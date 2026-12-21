@@ -1,7 +1,7 @@
 """Anti-drift guard for the installer's per-adapter skill stitch path.
 
 Converted development/* skills are NOT committed as materialized adapter files —
-``pathly-setup <host> --apply`` writes them to the live install dirs at install
+``tower-setup <host> --apply`` writes them to the live install dirs at install
 time. So the meaningful staleness guard is structural: stitching each converted
 skill through the real installer composition path (`_compose_or_read`, the same
 function `stitch_skill` calls) must, for every adapter, yield the COMPOSED body
@@ -18,12 +18,12 @@ import pytest
 
 from install_cli.resources import core_skills_path
 from install_cli.stitch import _compose_or_read
-from pathly_orchestrator.compose import _read_skill_body
+from sky_tower_orchestrator.compose import _read_skill_body
 
-# Adapters that materialize development/* skills via pathly-setup.
+# Adapters that materialize development/* skills via tower-setup.
 _ADAPTERS = ["claude", "codex", "copilot"]
 
-# Converted skills installed by pathly-setup (group "development").
+# Converted skills installed by tower-setup (group "development").
 _CONVERTED_DEV_SKILLS = ["development/build", "development/review", "development/test"]
 
 _SHARED_SECTIONS = [

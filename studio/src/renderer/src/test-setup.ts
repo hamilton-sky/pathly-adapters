@@ -19,7 +19,7 @@ if (!globalThis.localStorage) {
   Object.defineProperty(globalThis, 'localStorage', { value: shim, writable: true })
 }
 
-Object.defineProperty(window, 'pathly', {
+Object.defineProperty(window, 'tower', {
   value: {
     fs: {
       read: vi.fn().mockResolvedValue(null),

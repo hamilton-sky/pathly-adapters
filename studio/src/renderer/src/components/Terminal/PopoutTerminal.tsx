@@ -36,26 +36,26 @@ export function PopoutTerminal({ tabId, label }: Props): JSX.Element {
     setTimeout(() => {
       try {
         fitAddon.fit()
-        void window.pathly?.terminal?.resize(tabId, xterm.cols, xterm.rows)
+        void window.tower?.terminal?.resize(tabId, xterm.cols, xterm.rows)
       } catch { /* ignore */ }
     }, 100)
 
-    const removeOnData = window.pathly?.terminal?.onData(tabId, (data) => {
+    const removeOnData = window.tower?.terminal?.onData(tabId, (data) => {
       xterm.write(data)
     })
 
     const disposeOnKey = xterm.onData((data) => {
-      window.pathly?.terminal?.write(tabId, data)
+      window.tower?.terminal?.write(tabId, data)
     })
 
-    const removeOnExit = window.pathly?.terminal?.onExit((_id) => {
+    const removeOnExit = window.tower?.terminal?.onExit((_id) => {
       xterm.write('\r\n[process exited]\r\n')
     })
 
     const onResize = (): void => {
       try {
         fitAddon.fit()
-        void window.pathly?.terminal?.resize(tabId, xterm.cols, xterm.rows)
+        void window.tower?.terminal?.resize(tabId, xterm.cols, xterm.rows)
       } catch { /* ignore */ }
     }
     window.addEventListener('resize', onResize)
@@ -63,9 +63,9 @@ export function PopoutTerminal({ tabId, label }: Props): JSX.Element {
     // Clipboard: capture selection before xterm clears it on right-click
     const container = containerRef.current!
     let savedSel = ''
-    const clipWrite = (text: string): void => { void window.pathly?.clipboard?.write(text) }
+    const clipWrite = (text: string): void => { void window.tower?.clipboard?.write(text) }
     const clipRead = (cb: (t: string) => void): void => {
-      void window.pathly?.clipboard?.read().then(cb)
+      void window.tower?.clipboard?.read().then(cb)
     }
 
     xterm.attachCustomKeyEventHandler((event: KeyboardEvent) => {
@@ -74,13 +74,13 @@ export function PopoutTerminal({ tabId, label }: Props): JSX.Element {
         const sel = xterm.getSelection(); if (sel) { clipWrite(sel); return false } return true
       }
       if (event.ctrlKey && !event.shiftKey && event.key === 'v') {
-        clipRead((text) => window.pathly?.terminal?.write(tabId, text)); return false
+        clipRead((text) => window.tower?.terminal?.write(tabId, text)); return false
       }
       if (event.ctrlKey && event.shiftKey && event.key === 'C') {
         const sel = xterm.getSelection(); if (sel) clipWrite(sel); return false
       }
       if (event.ctrlKey && event.shiftKey && event.key === 'V') {
-        clipRead((text) => window.pathly?.terminal?.write(tabId, text)); return false
+        clipRead((text) => window.tower?.terminal?.write(tabId, text)); return false
       }
       return true
     })
@@ -90,7 +90,7 @@ export function PopoutTerminal({ tabId, label }: Props): JSX.Element {
       e.preventDefault()
       const sel = savedSel || xterm.getSelection(); savedSel = ''
       if (sel) clipWrite(sel)
-      else clipRead((text) => window.pathly?.terminal?.write(tabId, text))
+      else clipRead((text) => window.tower?.terminal?.write(tabId, text))
     }
     const onDragEnter = (e: DragEvent): void => { e.preventDefault(); e.stopPropagation() }
     const onDragOver = (e: DragEvent): void => { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy' }
@@ -98,11 +98,11 @@ export function PopoutTerminal({ tabId, label }: Props): JSX.Element {
       e.preventDefault(); e.stopPropagation()
       if (e.dataTransfer?.files.length) {
         const paths = Array.from(e.dataTransfer.files).map((f) => (f as File & { path?: string }).path ?? f.name).join(' ')
-        if (paths) window.pathly?.terminal?.write(tabId, paths)
+        if (paths) window.tower?.terminal?.write(tabId, paths)
         return
       }
       const text = e.dataTransfer?.getData('text/plain') ?? ''
-      if (text) window.pathly?.terminal?.write(tabId, text)
+      if (text) window.tower?.terminal?.write(tabId, text)
     }
     container.addEventListener('mousedown', onMouseDown)
     container.addEventListener('contextmenu', onContextMenu)

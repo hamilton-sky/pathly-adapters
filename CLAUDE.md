@@ -1,21 +1,21 @@
-# Pathly Adapters — Claude Code Context
+# Sky Tower Adapters — Claude Code Context
 
 ## What this repo is
 
-`pathly-adapters` is the monorepo for the **Pathly AI development framework**:
-- Python package (`pathly-adapters` v2.24.x) — FSM orchestrator, telemetry, install CLI
+`sky-tower` is the monorepo for the **Sky Tower AI development framework**:
+- Python package (`sky-tower` v2.24.x) — FSM orchestrator, telemetry, install CLI
 - Electron app (`studio/`) — the supervisory **board / Command Center** through which a human drives *headless* multi-agent runs (the visual flow builder + AI chat panel are surfaces within it)
-- Agent/skill source (`src/pathly_data/`) — canonical role contracts, skill markdown, adapter configs
+- Agent/skill source (`src/sky_tower_data/`) — canonical role contracts, skill markdown, adapter configs
 
-Features move through: **PLAN → DESIGN → BUILD → REVIEW → TEST → RETRO → DONE** (PLANNING is the seed state; STORMING/brainstorm is the interactive `/pathly storm` on-ramp, not a headless team-flow stage)
+Features move through: **PLAN → DESIGN → BUILD → REVIEW → TEST → RETRO → DONE** (PLANNING is the seed state; STORMING/brainstorm is the interactive `/tower storm` on-ramp, not a headless team-flow stage)
 
 ## Primary goal — read this first
 
-**Pathly is a board-driven control plane for orchestrating *headless* multi-agent software development.** A human supervises through the visual **board** (the Command Center) — setting goals, answering questions, adjudicating decisions — while the **app drives agents headlessly**, one step at a time, with **no human in the per-step loop** (`human` target in headless mode is an error). Interactive `/pathly` slash-commands are a **secondary** affordance, not the design center.
+**Sky Tower is a board-driven control plane for orchestrating *headless* multi-agent software development.** A human supervises through the visual **board** (the Command Center) — setting goals, answering questions, adjudicating decisions — while the **app drives agents headlessly**, one step at a time, with **no human in the per-step loop** (`human` target in headless mode is an error). Interactive `/tower` slash-commands are a **secondary** affordance, not the design center.
 
-The board is the substrate (goals → task-DAG → artifacts/decisions → context, read back into every prompt). Agents connect to Pathly through **fragments** — the un-editable system-prompt layer (`core/skills/fragments/`) that owns all board CRUD, context retrieval, progress logging, and completion. The standing direction is that **every prompt Pathly sends to a CLI should flow through fragments**.
+The board is the substrate (goals → task-DAG → artifacts/decisions → context, read back into every prompt). Agents connect to Sky Tower through **fragments** — the un-editable system-prompt layer (`core/skills/fragments/`) that owns all board CRUD, context retrieval, progress logging, and completion. The standing direction is that **every prompt Sky Tower sends to a CLI should flow through fragments**.
 
-Full narrative + diagrams: [docs/WHAT_IS_PATHLY.md](docs/WHAT_IS_PATHLY.md). When writing docs/READMEs, lead with this headless-board framing, not the installer/interactive framing.
+Full narrative + diagrams: [docs/WHAT_IS_SKY_TOWER.md](docs/WHAT_IS_SKY_TOWER.md). When writing docs/READMEs, lead with this headless-board framing, not the installer/interactive framing.
 
 ---
 
@@ -24,24 +24,24 @@ Full narrative + diagrams: [docs/WHAT_IS_PATHLY.md](docs/WHAT_IS_PATHLY.md). Whe
 | Layer | File | Covers |
 |---|---|---|
 | Frontend (Electron/React) | [studio/CLAUDE.md](studio/CLAUDE.md) | TypeScript config, typecheck commands, IPC pattern, build artifacts |
-| Data & Adapters | [src/pathly_data/CLAUDE.md](src/pathly_data/CLAUDE.md) | Core→adapter sync rule, agents, skills, templates, design subsystem |
-| FSM / Orchestrator | [src/pathly_orchestrator/CLAUDE.md](src/pathly_orchestrator/CLAUDE.md) | HTTP server, state machine, curl commands, CLI shortcuts |
+| Data & Adapters | [src/sky_tower_data/CLAUDE.md](src/sky_tower_data/CLAUDE.md) | Core→adapter sync rule, agents, skills, templates, design subsystem |
+| FSM / Orchestrator | [src/sky_tower_orchestrator/CLAUDE.md](src/sky_tower_orchestrator/CLAUDE.md) | HTTP server, state machine, curl commands, CLI shortcuts |
 
 ---
 
 ## Pipeline architecture
 
 ```
-User → /pathly <cmd>           skills (installed at ~/.claude/skills/pathly-*)
-     → pathly-fsm MCP server   HTTP FSM at http://127.0.0.1:8765
+User → /tower <cmd>           skills (installed at ~/.claude/skills/tower-*)
+     → tower-fsm MCP server   HTTP FSM at http://127.0.0.1:8765
      → Agent(subagent_type=…)  Claude Code sub-agents (architect, builder, reviewer, …)
-     → pathly/features/<feature>/  filesystem state (legacy: pathly/plans/<feature>/)
+     → tower/features/<feature>/  filesystem state (legacy: tower/plans/<feature>/)
 
 Studio → Start button          FlowControlBar → POST /runner/start
        → supervisor/            drives FSM + delegates every agent spawn to the spawn host
        → TERMINAL_SPAWN SSE    a SPAWN HOST opens a process per pipeline stage. Two implement the
-                               same contract: Studio (node-pty tab) and `pathly-pty-host`
-                               (src/pathly_orchestrator/pty_host/, plain pipes — server/CI, no
+                               same contract: Studio (node-pty tab) and `tower-pty-host`
+                               (src/sky_tower_orchestrator/pty_host/, plain pipes — server/CI, no
                                desktop). Run exactly one; the supervisor can't tell them apart.
        → terminal:spawn IPC    argv injected from adapters.yaml headless template, e.g.
                                claude: ['claude', '-p', '{prompt}', '--model', '{model}', '--output-format', 'json', '--dangerously-skip-permissions']
@@ -50,24 +50,24 @@ Studio → Start button          FlowControlBar → POST /runner/start
      → fsm_events (DB)      Claude writes AGENT_DONE with `summary` mid-run to the central DB; supervisor reads it after PTY exits as the authoritative semantic result (stdout only used for session_id + cost_usd); EVENTS.jsonl is a downstream DB→disk export
 ```
 
-**Adapter install step:** `pathly-setup <host> --apply` stitches `core/agents/` and `core/skills/` with adapter-specific `_meta/*.yaml` files and writes deployable files to the host's install directory. Four adapters: `claude` → `~/.claude/`, `codex` → `~/.codex/` + `~/.agents/`, `copilot` → `~/.vscode/extensions/pathly/`, `antigravity` → `~/.gemini/antigravity-cli/`.
+**Adapter install step:** `tower-setup <host> --apply` stitches `core/agents/` and `core/skills/` with adapter-specific `_meta/*.yaml` files and writes deployable files to the host's install directory. Four adapters: `claude` → `~/.claude/`, `codex` → `~/.codex/` + `~/.agents/`, `copilot` → `~/.vscode/extensions/tower/`, `antigravity` → `~/.gemini/antigravity-cli/`.
 
 **Skill delivery — two modes:**
 
 | Mode | Trigger | How prompt reaches CLI | Skill files needed on disk? |
 |---|---|---|---|
-| **Interactive** | User types `/pathly build` | CLI reads `~/.claude/skills/pathly-build.md` | Yes — run `pathly-setup claude --apply` |
+| **Interactive** | User types `/tower build` | CLI reads `~/.claude/skills/tower-build.md` | Yes — run `tower-setup claude --apply` |
 | **Runner** | Studio Start button | `supervisor/` injects full prompt via `-p` argv | No — prompt assembled in Python at runtime |
 
-In runner mode Pathly is the single source of truth for skill content. The CLI receives the complete prompt as a command-line argument and exits when done — it never reads a skill file.
+In runner mode Sky Tower is the single source of truth for skill content. The CLI receives the complete prompt as a command-line argument and exits when done — it never reads a skill file.
 
-**Dash-safety:** prompts delivered via CLI argv must never start with `---` (claude parses it as an unknown option). Three mirror implementations enforce this: `_dash_safe_prompt` in `src/pathly_orchestrator/adapters.py` (applied in `resolve_command`); `_strip_leading_frontmatter` in `src/pathly_orchestrator/skills/compose_base.py` (applied during skill composition, re-exported from `skills/compose.py`); and `dashSafePrompt` in `studio/src/renderer/src/services/cliEngine.ts` (applied in `buildHeadlessArgv`).
+**Dash-safety:** prompts delivered via CLI argv must never start with `---` (claude parses it as an unknown option). Three mirror implementations enforce this: `_dash_safe_prompt` in `src/sky_tower_orchestrator/adapters.py` (applied in `resolve_command`); `_strip_leading_frontmatter` in `src/sky_tower_orchestrator/skills/compose_base.py` (applied during skill composition, re-exported from `skills/compose.py`); and `dashSafePrompt` in `studio/src/renderer/src/services/cliEngine.ts` (applied in `buildHeadlessArgv`).
 
 **Studio CLI spawn scheduler (`studio/src/main/ipc/terminal.ts`, with its concerns split across `studio/src/main/ipc/terminal/`):** a dual-cap concurrency gate controls how many CLI engine processes run simultaneously. Default caps: global ≤ 8, headless ≤ 5, interactive ≤ 5 (all configurable at runtime via the SpawnQueuePanel). Headless one-shots are queued (FIFO + priority); interactive sessions are rejected over cap with a toast. A headless run the *provider* refused (rate limit / quota / "at capacity" / 5xx — classified by `main/ipc/engineFailure.ts`, which requires a non-zero exit **or** an engine abort marker so an agent merely writing about rate limits isn't misread) arms a cooldown **and** is re-run up to 2× with backoff, re-entering the gate rather than bypassing it; the retry short-circuits `onExit` so consumers still see one exit per attempt chain. On Windows, headless argv is encoded as a PowerShell temp-script; `codex` headless additionally pipes `$null` as stdin to prevent it stalling on terminal input.
 
 **FSM response contract (`agent_hint`):** Every `/next_action` response includes:
 - `agent_hint.role` — `"worker"` or `"explorer"` (host-neutral delegation signal)
-- `agent_hint.instructions` — full prompt for the next agent (Pathly role, phase, artifacts, limits)
+- `agent_hint.instructions` — full prompt for the next agent (Sky Tower role, phase, artifacts, limits)
 - `AGENT_DONE.summary` in the central DB (`fsm_events`) — authoritative semantic result text (not truncated by PTY buffer); `--output-format=json` stdout is only used for `session_id` and `cost_usd`
 - `AGENT_DONE.outcome` — `"success"` or `"failed"` (+ `error`); the authoritative pass/fail signal the supervisor's loop executor reads via `_outcome_is_failure`. A clean process exit that self-reports `outcome:"failed"` still fails the task (silent-failure guard #2)
 - `decision` — `"continue"` / `"block"` / `"escalate"` (automation gate)
@@ -104,9 +104,9 @@ set `floor.enabled` to `false`. A red base is caught the same way: before the
 first spawn of `team`, `team-build` or `goal-loop` the supervisor runs `verify.smoke` (else
 `verify.build`), and a failure parks the run (`base_red`) with a human escalation before any
 agent is spawned. Detail:
-[src/pathly_orchestrator/CLAUDE.md](src/pathly_orchestrator/CLAUDE.md).
+[src/sky_tower_orchestrator/CLAUDE.md](src/sky_tower_orchestrator/CLAUDE.md).
 
-**Agent roles** (full definitions in `src/pathly_data/core/agents/`):
+**Agent roles** (full definitions in `src/sky_tower_data/core/agents/`):
 
 | Role | Model | Job |
 |---|---|---|
@@ -131,21 +131,21 @@ agent is spawned. Detail:
 
 ## Comms board (orchestration substrate)
 
-A DB-backed message board (`comms_messages` + `comms_artifacts` tables, `/comms/*` routes) where agents and humans post decisions, discoveries, artifacts, and DAG tasks. It is the Studio **Command Center** surface and is injected into every agent prompt as governance + semantic context (`retrieve_board_context`). The **Board → Goals → per-goal Task-DAG → pluggable-executors** model is **live** (`goal_id`/`executor` columns; executors = `single`/`loop`/`team`, dispatched by `supervisor/goal_executor.py` (`goal_run.py` is a thin re-export shim; goals decompose via `goal_decomposer.py`); goals decompose via planner/consultation, run with a per-goal executor + CLI-engine selector, and stop via `/comms/goals/stop`). **Since fsm-fan-out Phase E, `loop` and `team` are both FSM runs** — `loop` runs the `goal-loop` flow (one fan-out `DRAINING` state; flat by design, no review/test round-trip), `team` runs `team-build` (reviewed); only `single` is agent-driven, via `development/drain-dag`. Each `loop` task is proven after it reports success (floor scan of its own diff, frozen task text, its own check blocks); a failure goes through the existing per-task retry with the real output. Also live: a **context-retrieval** layer (per-task `context_refs` manifest → `/comms/artifacts/<id>/section` hydration → Board Catalog → client-side AI-Router summaries) and a **memory-consolidation** layer (relevance-gated context channel, near-duplicate dedup + a manual reflection pass via `/comms/consolidate`). Only **P3** (parallel: across-goal lanes → worktree fan-in) remains. Design + roadmap live in `pathly/features/comms-board/` (see `ROADMAP.md`). Details: [src/pathly_orchestrator/CLAUDE.md](src/pathly_orchestrator/CLAUDE.md).
+A DB-backed message board (`comms_messages` + `comms_artifacts` tables, `/comms/*` routes) where agents and humans post decisions, discoveries, artifacts, and DAG tasks. It is the Studio **Command Center** surface and is injected into every agent prompt as governance + semantic context (`retrieve_board_context`). The **Board → Goals → per-goal Task-DAG → pluggable-executors** model is **live** (`goal_id`/`executor` columns; executors = `single`/`loop`/`team`, dispatched by `supervisor/goal_executor.py` (`goal_run.py` is a thin re-export shim; goals decompose via `goal_decomposer.py`); goals decompose via planner/consultation, run with a per-goal executor + CLI-engine selector, and stop via `/comms/goals/stop`). **Since fsm-fan-out Phase E, `loop` and `team` are both FSM runs** — `loop` runs the `goal-loop` flow (one fan-out `DRAINING` state; flat by design, no review/test round-trip), `team` runs `team-build` (reviewed); only `single` is agent-driven, via `development/drain-dag`. Each `loop` task is proven after it reports success (floor scan of its own diff, frozen task text, its own check blocks); a failure goes through the existing per-task retry with the real output. Also live: a **context-retrieval** layer (per-task `context_refs` manifest → `/comms/artifacts/<id>/section` hydration → Board Catalog → client-side AI-Router summaries) and a **memory-consolidation** layer (relevance-gated context channel, near-duplicate dedup + a manual reflection pass via `/comms/consolidate`). Only **P3** (parallel: across-goal lanes → worktree fan-in) remains. Design + roadmap live in `tower/features/comms-board/` (see `ROADMAP.md`). Details: [src/sky_tower_orchestrator/CLAUDE.md](src/sky_tower_orchestrator/CLAUDE.md).
 
 ---
 
 ## Feature plans (feature-centric layout)
 
 Storage mirrors board scope — **one home per feature**. New features live under
-`pathly/features/<name>/` (flat — no `plans/` subfolder). Phase 3 migrated all feature *data*
-out of `pathly/plans/` and dropped the feature-discovery fallback; the `pathly/plans/` path is
+`tower/features/<name>/` (flat — no `plans/` subfolder). Phase 3 migrated all feature *data*
+out of `tower/plans/` and dropped the feature-discovery fallback; the `tower/plans/` path is
 still referenced by a few subsystems (event log, artifact hydration, feedback/health probes),
 so it is not fully removed from the code.
-Design + phases (shipped, archived): [pathly/features/.archive/storage-restructure/SPEC.md](pathly/features/.archive/storage-restructure/SPEC.md).
+Design + phases (shipped, archived): [tower/features/.archive/storage-restructure/SPEC.md](tower/features/.archive/storage-restructure/SPEC.md).
 
 ```
-pathly/features/<name>/            FEATURE scope — team pipeline files live DIRECTLY here
+tower/features/<name>/            FEATURE scope — team pipeline files live DIRECTLY here
   STATE.json                       current FSM state (DB→disk export; git-trackable)
   BOARD.json                       comms board export (gitignored; DB stays authoritative)
   EVENTS.jsonl                     event-log export (gitignored; DB→disk via event_mirror)
@@ -153,19 +153,19 @@ pathly/features/<name>/            FEATURE scope — team pipeline files live DI
   IMPLEMENTATION_PLAN.md           phase-by-phase plan; each phase → one board task (build work-list = board DAG)
   feedback/                        REVIEW_FAILURES.md, TEST_FAILURES.md
   goals/<slug>/                    per-goal decompose (planner/plan)
-pathly/features/.archive/<name>/   completed features (mirrors the shape above)
-pathly/project/                    PROJECT scope: artifacts/, SEQUENCING.md, BOARD.json (board mirror),
+tower/features/.archive/<name>/   completed features (mirrors the shape above)
+tower/project/                    PROJECT scope: artifacts/, SEQUENCING.md, BOARD.json (board mirror),
                                    and PROJECT-board runs under <kind>/<slug>/ (kind ∈ goals|debugs|explorations|fixes)
-pathly/board-artifacts/            cross-feature board artifacts (e.g. BOARD_EVAL.md)
-pathly/lessons/                    promoted lessons (cross-feature)
-pathly/pipeline-walkthrough/<slug>/  point-in-time pipeline records (never sync these)
+tower/board-artifacts/            cross-feature board artifacts (e.g. BOARD_EVAL.md)
+tower/lessons/                    promoted lessons (cross-feature)
+tower/pipeline-walkthrough/<slug>/  point-in-time pipeline records (never sync these)
 
-# Retired (board-scoped-storage P2+P3): the shared top-level buckets pathly/debugs/,
-# pathly/explorations/, pathly/fixes/ — runs now nest under their board
+# Retired (board-scoped-storage P2+P3): the shared top-level buckets tower/debugs/,
+# tower/explorations/, tower/fixes/ — runs now nest under their board
 # (features/<f>/<kind>/<slug> or project/<kind>/<slug>); discovery no longer scans the old roots.
-~/.pathly/                         GLOBAL scope (cross-project): pathly.db, lessons/, global/BOARD.json
+~/.sky-tower/                         GLOBAL scope (cross-project): tower.db, lessons/, global/BOARD.json
 
-# Legacy, still resolved for back-compat: pathly/plans/<name>/
+# Legacy, still resolved for back-compat: tower/plans/<name>/
 ```
 
 ### Disk-file classification (state-one-authority)
@@ -196,25 +196,25 @@ python -m build                     # rebuilds all adapters from core
 python3 scripts/check_version_sync.py
 python3 scripts/check_file_size.py    # 400-line SOLID ratchet (--update after a split)
 python scripts/gen_test_index.py    # regenerate tests/*/INDEX.md after adding/moving tests
-pathly api GET '/chief/session?project_root=<root>'  # a chief agent's only door to the server (uses $PATHLY_RUN_TOKEN); `pathly help`
+tower api GET '/chief/session?project_root=<root>'  # a chief agent's only door to the server (uses $SKY_TOWER_RUN_TOKEN); `tower help`
 
 # Install / propagate agent+skill changes to ~/.claude
-pathly-setup claude --apply           # first install
-pathly-setup claude --apply --repair  # update already-installed files (fragments, skills, agents)
-pathly-setup claude --list            # skills: default / installed / available (read-only)
-pathly-setup claude --remove <skill>  # drop an installed non-default skill (--dry-run to preview)
+tower-setup claude --apply           # first install
+tower-setup claude --apply --repair  # update already-installed files (fragments, skills, agents)
+tower-setup claude --list            # skills: default / installed / available (read-only)
+tower-setup claude --remove <skill>  # drop an installed non-default skill (--dry-run to preview)
 ```
 Default install = 6 skills (`DEFAULT_EXPOSED_SKILLS`); `--export <skill>` adds more (pulling in what each `requires:`).
-Details + tests: [src/pathly_data/CLAUDE.md](src/pathly_data/CLAUDE.md) "Skill exposure".
+Details + tests: [src/sky_tower_data/CLAUDE.md](src/sky_tower_data/CLAUDE.md) "Skill exposure".
 
-**Test layout:** tests live in domain folders under `tests/` (index: [tests/INDEX.md](tests/INDEX.md)), each with a generated `INDEX.md`. A new test goes in the matching domain folder. To locate a repo file, import `REPO_ROOT`/`SRC`/`SNAPSHOT_DIR` from `tests/_paths.py` (or use the `repo_root`/`snapshot_dir` fixtures) — never `Path(__file__).parent.parent`, which silently resolves to `tests/` once a file is nested. Rerun `scripts/gen_test_index.py` after adding, moving, or removing a test (`--check` fails if an index is stale). **Test file basenames must be unique across all domain folders** (no `__init__.py`, pytest's default import mode) — a clash (e.g. two `test_hooks.py`) only surfaces as a collection error in a *full* `pytest` run, never in a single-folder run, so run the whole suite before pushing. **A test never reaches the real `~/.pathly`:** `tests/conftest.py` points `Path.home()` at a per-test temp home in each test and at a throwaway home for the rest of the process, so a thread that outlives its test (the mirror flushers, a board run's spawn) writes there, not into the developer's database; a module that starts work on a thread imports `_no_watcher_outlives_its_test` from `tests/chief_session_guard.py`, which fails the test whose thread outlives it. Nor does a test reach the developer's FSM server: `tests/conftest.py` refuses a connection to a loopback address on port 8765 and the start of `python -m pathly_orchestrator.http_server` (which `fsm_http_client` would otherwise launch, detached, when nothing answers), so a supervisor loop in a test runs the FSM in process; a test that needs a server starts its own on a free port.
+**Test layout:** tests live in domain folders under `tests/` (index: [tests/INDEX.md](tests/INDEX.md)), each with a generated `INDEX.md`. A new test goes in the matching domain folder. To locate a repo file, import `REPO_ROOT`/`SRC`/`SNAPSHOT_DIR` from `tests/_paths.py` (or use the `repo_root`/`snapshot_dir` fixtures) — never `Path(__file__).parent.parent`, which silently resolves to `tests/` once a file is nested. Rerun `scripts/gen_test_index.py` after adding, moving, or removing a test (`--check` fails if an index is stale). **Test file basenames must be unique across all domain folders** (no `__init__.py`, pytest's default import mode) — a clash (e.g. two `test_hooks.py`) only surfaces as a collection error in a *full* `pytest` run, never in a single-folder run, so run the whole suite before pushing. **A test never reaches the real `~/.sky-tower`:** `tests/conftest.py` points `Path.home()` at a per-test temp home in each test and at a throwaway home for the rest of the process, so a thread that outlives its test (the mirror flushers, a board run's spawn) writes there, not into the developer's database; a module that starts work on a thread imports `_no_watcher_outlives_its_test` from `tests/chief_session_guard.py`, which fails the test whose thread outlives it. Nor does a test reach the developer's FSM server: `tests/conftest.py` refuses a connection to a loopback address on port 8765 and the start of `python -m sky_tower_orchestrator.http_server` (which `fsm_http_client` would otherwise launch, detached, when nothing answers), so a supervisor loop in a test runs the FSM in process; a test that needs a server starts its own on a free port.
 
 ---
 
-## Code intelligence — query through Pathly
+## Code intelligence — query through Sky Tower
 
 Understanding code structure or finding code (who calls X, a file's symbols, blast radius)?
-Query **Pathly's `/code/query` proxy** first, not raw Grep — it's the same path Pathly's
+Query **Sky Tower's `/code/query` proxy** first, not raw Grep — it's the same path Sky Tower's
 agents use: it **self-heals the graph index** (re-indexes on demand), caches, and logs real
 queries to the board as shared context. Use a **parenthesized `scope` like `(interactive)`**
 for ad-hoc exploration — those are NOT board-logged, so they add no board noise.
@@ -223,20 +223,20 @@ for ad-hoc exploration — those are NOT board-logged, so they add no board nois
 # TARGET must be a FILE PATH (the graph is keyed by file — a bare symbol name misses).
 # op ∈ impact | callers | chain | context | symbol | pattern ; role=architect → full tier.
 curl -s -X POST http://127.0.0.1:8765/code/query -H 'Content-Type: application/json' \
- -d '{"op":"impact","target":"src/pathly_orchestrator/http_server/sse.py","role":"architect","project_root":"<repo-root>","scope":"(interactive)"}'
+ -d '{"op":"impact","target":"src/sky_tower_orchestrator/http_server/sse.py","role":"architect","project_root":"<repo-root>","scope":"(interactive)"}'
 ```
 
 The result is an **advisory** block (symbols + caller/callee counts) that says *"verify
 before acting"* — the graph can lag recent edits, so confirm against live code (Read/Grep)
 before relying on it. It returns **safe-null** (never 500s) when the FSM server is down or
-the backend is off → then just use Grep/Read. (`pathly-fsm-call code-query --op … --target …`
+the backend is off → then just use Grep/Read. (`tower-fsm-call code-query --op … --target …`
 is a shim, but the HTTP form passes `project_root`, which the proxy needs to resolve
 relative targets.)
 
 **`codeintel` backend (sketch).** When the `codeintel` package is installed (`pip install codecortex`),
 `auto` resolves to it and `/code/query` hands the op to codeintel unchanged — real caller/callee/impact
 rows and semantic `search` (new ops: `callees`, `search`), instead of the per-file symbol-count block
-below. Pathly calls a running `codeintel serve-http` (`code_context.codeintel_url`, default
+below. Sky Tower calls a running `codeintel serve-http` (`code_context.codeintel_url`, default
 `http://127.0.0.1:8766`; token via `CODEINTEL_TOKEN` or `code_context.codeintel_token`), else one-shot
 `codeintel query --json`. `engine` is forwarded to codeintel (`graph|lsp|semantic|both|all`);
 `engine: cli` still reaches the legacy graph. Prompt injection (`build_block`) still uses the `cli` block.
@@ -255,7 +255,7 @@ The `lsp` backend boots ONE long-lived Serena MCP session **server-side** on fir
 (`runner/code_context_lsp.py`), so the FIRST `engine=lsp` query for a project returns `null`
 (~1 min warm-up → degrade to Grep); later calls are fast, and the session is torn down on root
 change / exit. Serena is ALSO wired as a direct agent MCP tool via
-`src/pathly_data/adapters/*/_mcp/serena.json` (independent of the proxy). Fallback when the FSM
+`src/sky_tower_data/adapters/*/_mcp/serena.json` (independent of the proxy). Fallback when the FSM
 server isn't running: query the graph directly (`codebase-memory-mcp cli <tool> …`).
 
 **Code-intelligence setup on a new machine.** Both `/code/query` backends are **external tools —
@@ -286,7 +286,7 @@ degrades to Grep/Read. Per-project graph indexes cache in `~/.cache/codebase-mem
 
 ## Code architecture — SOLID rules
 
-These rules apply to all Python in `src/pathly_orchestrator/` and all TypeScript in `studio/src/`. Claude Code must enforce them when writing or reviewing code.
+These rules apply to all Python in `src/sky_tower_orchestrator/` and all TypeScript in `studio/src/`. Claude Code must enforce them when writing or reviewing code.
 
 **1. Single Responsibility — one file, one domain.**
 - A blueprint file owns exactly one HTTP domain (messages, tasks, artifacts, runs, goals, settings).
@@ -326,7 +326,7 @@ blueprints/
   code/       query (codebase-intelligence query)
   hq/         context (GET /hq/context — board packet, for inspection) · prompt (POST /hq/prompt — the HQ copilot's model turn: system prompt + board packet + message, or a redirect for an action request; with enabled_actions, the operator turn + the function definitions offered) · actions (GET /hq/actions catalog, PUT /hq/actions/available) · actions_run (POST /hq/actions/check|run|report — operator proposals → confirm cards → execution through the real routes + audit)
   control/    runs_read (unified run read API: GET /runs, /runs/<id>) · runs_control (POST /runs/<id>/stop — run_id-addressed stop · POST /runs/<id>/<action> for pause|resume|advance|reroute|retry|abort — run_id-addressed control, mirrors /runner/* — board-lock runs support only abort)
-  chief/      session (POST /chief/open — open the project's chief agent, 201 / 409 if one is open · POST /chief/close — close it and kill its tab · GET /chief/session?project_root= — is one open; open and close refuse a live run token) · human (POST /chief/human-messages — the chief's UserPromptSubmit hook, `pathly_hooks.chief_prompt`, records the prompts that reach the tab as typed; needs the session's hook secret and claude session id, and a chief token cannot call it) · hook_secret (POST /chief/hook-secret {run_id} — Studio's main process claims a claude chief's hook secret once, tokenless; 200 once, 409 and the chief closed on a second claim, 404 unknown/closed/codex, 403 any run token) · notices (GET /chief/notices?project_root= — the runs a chief started that ended and are unread, with status, outcome, error, cost and open questions to the person · POST /chief/notices/read — mark them read; refuses a run token, a chief's included)
+  chief/      session (POST /chief/open — open the project's chief agent, 201 / 409 if one is open · POST /chief/close — close it and kill its tab · GET /chief/session?project_root= — is one open; open and close refuse a live run token) · human (POST /chief/human-messages — the chief's UserPromptSubmit hook, `sky_tower_hooks.chief_prompt`, records the prompts that reach the tab as typed; needs the session's hook secret and claude session id, and a chief token cannot call it) · hook_secret (POST /chief/hook-secret {run_id} — Studio's main process claims a claude chief's hook secret once, tokenless; 200 once, 409 and the chief closed on a second claim, 404 unknown/closed/codex, 403 any run token) · notices (GET /chief/notices?project_root= — the runs a chief started that ended and are unread, with status, outcome, error, cost and open questions to the person · POST /chief/notices/read — mark them read; refuses a run token, a chief's included)
 ```
 A new endpoint goes into the matching domain file. If no domain matches, create a new domain file — do not add it to an unrelated file.
 
@@ -340,7 +340,7 @@ A new endpoint goes into the matching domain file. If no domain matches, create 
 
 - **Never push to master without explicit user request.**
 - Always confirm branch target before pushing.
-- Plans go in `pathly/features/<feature>/` (feature-centric layout — files directly under the feature dir, no `plans/` subfolder), never bare `plans/<feature>/`. Legacy `pathly/plans/<feature>/` is still resolved for back-compat, but new plans do NOT go there.
+- Plans go in `tower/features/<feature>/` (feature-centric layout — files directly under the feature dir, no `plans/` subfolder), never bare `plans/<feature>/`. Legacy `tower/plans/<feature>/` is still resolved for back-compat, but new plans do NOT go there.
 - `studio/*.tsbuildinfo` files are build artifacts — do not commit them.
 
 ---
@@ -353,12 +353,12 @@ A new endpoint goes into the matching domain file. If no domain matches, create 
 |---|---|
 | Root behavior / architecture / pipeline | this `CLAUDE.md` |
 | Frontend (Electron/React) | [studio/CLAUDE.md](studio/CLAUDE.md) |
-| Data / adapters / skills / composition | [src/pathly_data/CLAUDE.md](src/pathly_data/CLAUDE.md) |
-| FSM / orchestrator / HTTP / supervisor | [src/pathly_orchestrator/CLAUDE.md](src/pathly_orchestrator/CLAUDE.md) |
-| User-facing behavior / install / value | `README.md`, [docs/WHAT_IS_PATHLY.md](docs/WHAT_IS_PATHLY.md) |
+| Data / adapters / skills / composition | [src/sky_tower_data/CLAUDE.md](src/sky_tower_data/CLAUDE.md) |
+| FSM / orchestrator / HTTP / supervisor | [src/sky_tower_orchestrator/CLAUDE.md](src/sky_tower_orchestrator/CLAUDE.md) |
+| User-facing behavior / install / value | `README.md`, [docs/WHAT_IS_SKY_TOWER.md](docs/WHAT_IS_SKY_TOWER.md) |
 
 - **Verify-then-fix, don't rewrite:** check each claim against the code and change only what's demonstrably stale — a blind rewrite introduces drift instead of removing it.
-- **Records are off-limits:** `pathly/features/*/SPEC.md`, retros, `pipeline-walkthrough/`, and `.archive/` are point-in-time records — never "sync" them to current code.
+- **Records are off-limits:** `tower/features/*/SPEC.md`, retros, `pipeline-walkthrough/`, and `.archive/` are point-in-time records — never "sync" them to current code.
 - A doc fix rides in the **same commit** as the code change it describes, not a separate pass.
 
 ---
@@ -400,9 +400,9 @@ for `flow=='goal-loop'`). The projection guards it to the valid set (an unsubsti
 NULL), and `useRecentEngines` prefers it, falling back to the old `scope_tier` heuristic only when
 NULL.
 
-Stop hook (`src/pathly_hooks/stop_telemetry.py`) is now a **fallback for INTERACTIVE claude
+Stop hook (`src/sky_tower_hooks/stop_telemetry.py`) is now a **fallback for INTERACTIVE claude
 only**. It fires after every Claude Code session, but runner spawns carry
-`PATHLY_GATE_BILLED` (set in `terminal.ts` for `runnerTabMeta` tabs), so the hook **skips
+`SKY_TOWER_GATE_BILLED` (set in `terminal.ts` for `runnerTabMeta` tabs), so the hook **skips
 them** — it would otherwise double-bill / mis-attribute (it can only guess the target via
 "the most recently active feature", racy under concurrent/goal runs). Interactive claude
 (no runner tab, no result callback) has no other cost source, so the hook still bills it:

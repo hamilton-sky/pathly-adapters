@@ -21,13 +21,13 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 from chief_bind_support import project_row
-from chief_cli_support import pathly, server
+from chief_cli_support import tower, server
 from chief_gate_support import _chief, project
 from chief_text_support import (
     TEXT_NAMES,
     fenced_blocks,
     norm,
-    pathly_commands,
+    tower_commands,
     text_of,
 )
 
@@ -66,7 +66,7 @@ def test_the_operator_checks_when_the_user_writes_or_asks_and_never_in_a_loop():
     assert "keep watching" not in operator
     assert "when the user writes or asks" in operator
     assert "never check in a loop" in operator
-    assert "if pathly refuses a call, tell the user and stop" in operator
+    assert "if tower refuses a call, tell the user and stop" in operator
 
 
 @pytest.mark.parametrize("name", ["planner", "operator"])
@@ -82,7 +82,7 @@ def test_a_text_that_offers_a_decompose_says_after_it_that_it_costs_money_and_to
 def test_the_operator_style_shows_how_to_list_the_standing_orders():
     reads = [
         target
-        for method, target in pathly_commands(text_of("operator"))
+        for method, target in tower_commands(text_of("operator"))
         if method == "GET"
     ]
 
@@ -99,19 +99,19 @@ def test_the_fragment_tells_the_chief_to_quote_a_path_that_has_a_query_string():
     assert "an & ends the command" in fragment
 
 
-def test_the_fragment_tells_the_chief_to_run_one_pathly_command_per_call():
+def test_the_fragment_tells_the_chief_to_run_one_tower_command_per_call():
     fragment = norm(text_of("chief-connect"))
 
-    assert "one pathly command per call" in fragment
+    assert "one tower command per call" in fragment
     assert "no pipe" in fragment and "$(...)" in fragment
     assert "approved for you ahead of time" in fragment
 
 
 def test_the_fragment_does_not_offer_standard_input_but_the_help_still_describes_it():
     # The one-command rule forbids the pipe that would feed standard input, and the one form
-    # that works under ``Bash(pathly *)`` is unchecked, so the chief is not pointed at it. The
-    # command still accepts ``-``, and ``pathly help`` says so.
-    from pathly_orchestrator.chief_cli import HELP
+    # that works under ``Bash(tower *)`` is unchecked, so the chief is not pointed at it. The
+    # command still accepts ``-``, and ``tower help`` says so.
+    from sky_tower_orchestrator.chief_cli import HELP
 
     assert "standard input" not in norm(text_of("chief-connect"))
     assert "or - to read it from standard input" in norm(HELP)
@@ -134,7 +134,7 @@ def test_the_fragment_says_how_a_root_is_written_in_a_query_and_in_a_body():
 def test_the_last_line_of_the_prompt_does_not_contradict_the_encoding_rule():
     # It says "send the root as written"; the fragment before it names two places where that is
     # not true (a query string and a JSON body), so the line must carry both exceptions.
-    from pathly_orchestrator.supervisor.chief_presets import ROOT_LINE
+    from sky_tower_orchestrator.supervisor.chief_presets import ROOT_LINE
 
     line = norm(ROOT_LINE)
     assert "apart from the percent-encoding a query string needs" in line
@@ -145,7 +145,7 @@ def test_the_last_line_of_the_prompt_does_not_contradict_the_encoding_rule():
 
 @pytest.mark.parametrize("name", TEXT_NAMES)
 def test_every_path_with_a_query_string_in_a_text_is_quoted(name):
-    commands = pathly_commands(text_of(name))
+    commands = tower_commands(text_of(name))
 
     assert commands
     for method, target in commands:
@@ -192,7 +192,7 @@ def test_the_fragment_says_an_escalation_is_the_users_when_it_is_addressed_to_hu
 
 
 def test_the_start_up_escalation_read_lists_a_pending_escalation_to_the_person(
-    server, pathly, project
+    server, tower, project
 ):
     chief = _chief("status", project)
     mine = project_row(project, "escalation", to_agent="human")
@@ -200,7 +200,7 @@ def test_the_start_up_escalation_read_lists_a_pending_escalation_to_the_person(
     command = next(line for line in _start_reads() if ESCALATIONS in line)
     target = re.search(r"'([^']+)'", command).group(1)
 
-    ran = pathly(
+    ran = tower(
         "api",
         "GET",
         target.replace("<root>", quote(str(project), safe="")),
@@ -220,11 +220,11 @@ VERBS = ("GET", "POST", "PUT", "DELETE")
 
 
 def _examples(name: str) -> list[str]:
-    """Each line of a text that is a whole ``pathly api`` command, as a chief copies it."""
+    """Each line of a text that is a whole ``tower api`` command, as a chief copies it."""
     return [
         line.strip()
         for line in text_of(name).splitlines()
-        if line.strip().startswith("pathly api ")
+        if line.strip().startswith("tower api ")
     ]
 
 
@@ -252,7 +252,7 @@ def test_every_example_with_a_root_parses_to_its_arguments_for_a_root_with_an_ap
         argv = shlex.split(written)
         plain = shlex.split(_written(line, "/plain"))
 
-        assert argv[:2] == ["pathly", "api"] and argv[2] in VERBS, written
+        assert argv[:2] == ["tower", "api"] and argv[2] in VERBS, written
         assert len(argv) == len(plain), (written, argv)
         method, target, *rest = argv[2:]
         roots = []
@@ -280,8 +280,8 @@ def test_the_examples_with_a_root_include_a_path_and_a_body():
 
 def test_a_bare_apostrophe_in_a_root_does_not_parse_in_a_quoted_path_or_body():
     """What the rule is for: one apostrophe ends the single quotes the argument is in."""
-    path = "pathly api GET '/runs?project_root=<root>'"
-    body = 'pathly api POST /runs \'{"project_root": "<root>"}\''
+    path = "tower api GET '/runs?project_root=<root>'"
+    body = 'tower api POST /runs \'{"project_root": "<root>"}\''
 
     for line in (path, body):
         with pytest.raises(ValueError):

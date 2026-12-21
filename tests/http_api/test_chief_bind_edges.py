@@ -99,10 +99,10 @@ def test_the_history_decides_when_it_and_the_registry_disagree(
 def _folders_that_would_pass_without_the_name_rule(project) -> None:
     """Make the folder each odd scope below would name exist under the project, so only the rule
     that a feature is one plain folder name refuses it."""
-    features = project / "pathly" / "features"
+    features = project / "tower" / "features"
     for name in (DEMO, ".archive", "demo\\x", "C:", "a/b"):
         (features / name).mkdir(parents=True, exist_ok=True)
-    (project / "pathly" / "proj-b").mkdir()
+    (project / "tower" / "proj-b").mkdir()
 
 
 @pytest.mark.parametrize(

@@ -54,7 +54,7 @@ interface Props {
   /** Hide the "Insert as one cell" secondary action (not meaningful outside the editor). */
   hideInsertOne?: boolean
   /** Heading → prompt LAYER ('skill' | 'ability' | 'fragment'). Drives the layer tabs, the
-   *  per-layer colour, and the LOCK: 'fragment' cells are Pathly's platform layer — always
+   *  per-layer colour, and the LOCK: 'fragment' cells are Sky Tower's platform layer — always
    *  included, never uncheckable (dropping one silently breaks the run: no AGENT_DONE →
    *  vanishes + unbilled; no comms-post → stops posting to the board). */
   headingLayers?: Record<string, PromptLayer>
@@ -121,7 +121,7 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
       setRawContent(rawContentProp)
       setCells(seedUnchecked(parseMdToCells(rawContentProp, splitDepth), initialUnchecked))
     } else if (filePath) {
-      window.pathly.fs.read(filePath).then((content) => {
+      window.tower.fs.read(filePath).then((content) => {
         setRawContent(content ?? '')
         setCells(seedUnchecked(parseMdToCells(content ?? '', splitDepth), initialUnchecked))
       }).catch(() => {})
@@ -140,7 +140,7 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
   const setMdEditorPath = useUiStore((st) => st.setMdEditorPath)
   const setActivePanel = useStore((st) => st.setActivePanel)
 
-  // Every cell belongs to a layer. Pathly's platform fragments (comms-post / completion-report /
+  // Every cell belongs to a layer. Sky Tower's platform fragments (comms-post / completion-report /
   // progress-logging …) are LOCKED — they make the agent report back, so they always count as
   // included whatever the checkbox says. Library cells carry their own `layer`.
   const layerOf = (c: ProposedCell): PromptLayer => c.layer ?? headingLayers?.[c.heading] ?? 'skill'
@@ -200,8 +200,8 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
   const modalSubtitle =
     subtitle ??
     (fileName
-      ? `Dropped ${fileName} — here's how Pathly will split it. Confirm, or insert as a single cell.`
-      : "Here's how Pathly will split this cell. Confirm, or insert as a single cell.")
+      ? `Dropped ${fileName} — here's how Sky Tower will split it. Confirm, or insert as a single cell.`
+      : "Here's how Sky Tower will split this cell. Confirm, or insert as a single cell.")
 
   return (
     <div className={styles.backdrop} onClick={onClose} tabIndex={-1}>
@@ -239,7 +239,7 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
                   ['skill', 'Skill', layerCounts.skill],
                   ['ability', 'Abilities', layerCounts.ability],
                   ['system', 'System', layerCounts.system],
-                  ['fragment', '🔒 Pathly', layerCounts.fragment],
+                  ['fragment', '🔒 Sky Tower', layerCounts.fragment],
                 ] as const).map(([key, label, n]) => (
                   <button
                     key={key}
@@ -272,7 +272,7 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
                       type="checkbox"
                       className={styles.cellCheck}
                       aria-label={isLocked(cell)
-                        ? `${cell.heading} — required by Pathly, always included`
+                        ? `${cell.heading} — required by Sky Tower, always included`
                         : `Include ${cell.type} cell`}
                       checked={cell.checked || isLocked(cell)}
                       disabled={isLocked(cell)}
@@ -284,7 +284,7 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
                       data-layer={layerOf(cell)}
                       title={
                         isLocked(cell)
-                          ? 'Pathly platform fragment — always sent, cannot be removed'
+                          ? 'Sky Tower platform fragment — always sent, cannot be removed'
                           : layerOf(cell) === 'ability'
                             ? 'Layer-3 ability — your approach pack'
                             : layerOf(cell) === 'system'
@@ -293,7 +293,7 @@ export default function SkillSplitModal({ filePath, fileName, rawContent: rawCon
                       }
                     >
                       {isLocked(cell)
-                        ? '🔒 PATHLY'
+                        ? '🔒 SKY_TOWER'
                         : layerOf(cell) === 'ability'
                           ? 'ABILITY'
                           : layerOf(cell) === 'system'

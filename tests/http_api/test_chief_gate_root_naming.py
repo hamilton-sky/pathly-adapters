@@ -194,7 +194,7 @@ def finished_run(monkeypatch, project):
     starts."""
     from types import SimpleNamespace
 
-    from pathly_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor import registry
 
     started_runs: list[dict] = []
 
@@ -207,7 +207,9 @@ def finished_run(monkeypatch, project):
         "retry-topic",
         SimpleNamespace(run_id="run-own-1", status="done", project_root=str(project)),
     )
-    monkeypatch.setattr("pathly_orchestrator.supervisor.api.start_run", fake_start_run)
+    monkeypatch.setattr(
+        "sky_tower_orchestrator.supervisor.api.start_run", fake_start_run
+    )
     return started_runs
 
 

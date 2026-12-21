@@ -1,6 +1,6 @@
 """``floor_gate`` in a run that recorded no spawn windows (build-proof 17).
 
-Only the supervisor records a ``SPAWN_WINDOW``, so an interactive ``/pathly`` run has none. There
+Only the supervisor records a ``SPAWN_WINDOW``, so an interactive ``/tower`` run has none. There
 a plan file another role wrote (the reviewer's ``REVIEW.md``, a planner's edit) cannot be
 attributed, and the gate must not blame it on the builder: a path some role may write is excused
 and ``FLOOR_CHECKED`` carries a note. Every other category is judged as before, a path no role may
@@ -27,10 +27,10 @@ from review_packet_support import (
     repo,
 )
 
-from pathly_orchestrator import eventlog, fsm_ops
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms_tasks import complete_task
-from pathly_orchestrator.fsm.gates import _proof
+from sky_tower_orchestrator import eventlog, fsm_ops
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms_tasks import complete_task
+from sky_tower_orchestrator.fsm.gates import _proof
 
 TESTS = "tests/test_calc.py"
 STORIES = FEATURE + "/USER_STORIES.md"

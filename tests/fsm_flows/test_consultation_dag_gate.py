@@ -11,25 +11,30 @@ from pathlib import Path
 import pytest
 import yaml
 
-import pathly_data
-from pathly_orchestrator.fsm.engine_transitions import evaluate_transition_rules
+import sky_tower_data
+from sky_tower_orchestrator.fsm.engine_transitions import evaluate_transition_rules
 
 
 def _consultation_flow() -> dict:
-    p = Path(pathly_data.__file__).parent / "core" / "flows" / "consultation.flow.yaml"
+    p = (
+        Path(sky_tower_data.__file__).parent
+        / "core"
+        / "flows"
+        / "consultation.flow.yaml"
+    )
     return yaml.safe_load(p.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
 
 def _seed_goal(scope: str) -> str:
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     return post_message(
@@ -61,8 +66,8 @@ def test_planning_routes_to_no_dag_seeded_when_zero_tasks(tmp_path):
 
 def test_planning_completes_when_tasks_seeded(tmp_path):
     gid = _seed_goal("dag-loud-2")
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = get_db()
     tid = post_message(

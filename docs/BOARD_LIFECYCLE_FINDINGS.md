@@ -3,14 +3,14 @@
 _Author: Claude (Opus 5) · Date: 2026-08-24 · Status: **A–D implemented; E/F deferred**_
 
 Evidence base: the `local-usage-meter` feature board in
-`~/Documents/project/token-tracker/pathly/`, read live from the running orchestrator on
+`~/Documents/project/token-tracker/tower/`, read live from the running orchestrator on
 `127.0.0.1:8765` — 71 messages, 4 goals, 14 tasks, 10 billed agent runs, `STATE.json: DONE`.
 
 ---
 
 ## TL;DR
 
-Pathly's context layer is better than most agent frameworks ship. Governance is injected
+Sky Tower's context layer is better than most agent frameworks ship. Governance is injected
 unconditionally, auto-derived context honestly labels itself `UNVERIFIED`, the catalog keeps
 current summaries, and there's a coverage metric for curated refs. Those are the hard parts.
 
@@ -29,7 +29,7 @@ place rather than quietly edited away, as is the part of C that is still open.
 
 ### Fix 1 — Prompt-cache tokens were collapsed into `tokens_in`
 
-**Severity: high.** This is the bug that makes Pathly's cost numbers wrong, and it is the exact
+**Severity: high.** This is the bug that makes Sky Tower's cost numbers wrong, and it is the exact
 bug the `local-usage-meter` brief calls "the top accuracy bug" — sitting inside the tool whose
 feature board is chartered to fix it.
 
@@ -63,7 +63,7 @@ majority of input is cache reads.
 world. Priced that way, this run computes to **$24.20** against the **$8.29** the CLI actually
 reported: a 2.9× overstatement. It was latent rather than charged, because it only fires on rows
 where the CLI reported no cost (`cost_source="estimated"`) — but those rows exist, and they were
-3× wrong. Any Pathly budget, trend line, or cost alert built on estimated rows inherits it.
+3× wrong. Any Sky Tower budget, trend line, or cost alert built on estimated rows inherits it.
 
 **What I changed** (6 files, all additive — `tokens_in` keeps its cache-inclusive meaning so no
 existing reader shifts):
@@ -341,13 +341,13 @@ that closes a task it shouldn't have now does so durably.
 **Fix 1 + Fix 2 (telemetry + governance ordering):**
 
 ```
-src/pathly_orchestrator/runner/output.py            extract_cache_tokens
-src/pathly_orchestrator/runner/events.py            cache fields on BILLING_UPDATE
-src/pathly_orchestrator/supervisor/terminal_billing.py
-src/pathly_orchestrator/db/pricing.py               CACHE_READ/WRITE_MULTIPLIER
-src/pathly_orchestrator/db/queries/invocation_projection.py
-src/pathly_orchestrator/runner/comms_formatters.py  render_governance_lines (extracted)
-src/pathly_orchestrator/runner/comms_context.py     now calls it
+src/sky_tower_orchestrator/runner/output.py            extract_cache_tokens
+src/sky_tower_orchestrator/runner/events.py            cache fields on BILLING_UPDATE
+src/sky_tower_orchestrator/supervisor/terminal_billing.py
+src/sky_tower_orchestrator/db/pricing.py               CACHE_READ/WRITE_MULTIPLIER
+src/sky_tower_orchestrator/db/queries/invocation_projection.py
+src/sky_tower_orchestrator/runner/comms_formatters.py  render_governance_lines (extracted)
+src/sky_tower_orchestrator/runner/comms_context.py     now calls it
 ```
 
 **A / B / D (closure):**
@@ -356,17 +356,17 @@ src/pathly_orchestrator/runner/comms_context.py     now calls it
 http_server/blueprints/comms/_supersede_on_post.py  NEW — supersedes on /comms/post
 http_server/blueprints/comms/tasks_status.py        NEW — POST /comms/tasks/status
 http_server/blueprints/comms/messages_write.py      wiring + validation
-src/pathly_orchestrator/eventlog.py                 stamp `flow` into the state dict
-src/pathly_data/core/flows/team.flow.yaml           ->DONE: require_tasks_done
-src/pathly_data/core/flows/team-build.flow.yaml     ->DONE: require_tasks_done
+src/sky_tower_orchestrator/eventlog.py                 stamp `flow` into the state dict
+src/sky_tower_data/core/flows/team.flow.yaml           ->DONE: require_tasks_done
+src/sky_tower_data/core/flows/team-build.flow.yaml     ->DONE: require_tasks_done
 db/queries/flow_graph_ops.py                        wildcard gates survive the DB round-trip
 db/migrations_incremental.py                        cache-split watermark
 http_server/blueprints/ops/telemetry_phase.py       surfaces the watermark
 core/skills/fragments/comms-post.md                 agents supersede what they replace
 core/skills/planning/evaluate.md                    Step 5 — close what you resolved
-src/pathly_orchestrator/fsm_human_gate.py           NEW — C: human escalation gate
-src/pathly_orchestrator/fsm_ops_complete.py         gate check before the transition commits
-src/pathly_orchestrator/supervisor/board_run.py     dropped its weaker copy of the governance block
+src/sky_tower_orchestrator/fsm_human_gate.py           NEW — C: human escalation gate
+src/sky_tower_orchestrator/fsm_ops_complete.py         gate check before the transition commits
+src/sky_tower_orchestrator/supervisor/board_run.py     dropped its weaker copy of the governance block
 ```
 
 **Split under the 400-line rule** (the two fix commits pushed two files over the ratchet):
@@ -384,7 +384,7 @@ re-exports their symbols under the historical private names, so no call site mov
 nothing):
 
 ```bash
-pathly-setup claude --apply --repair
+tower-setup claude --apply --repair
 ```
 Everything in Part 2 is diagnosis only.
 

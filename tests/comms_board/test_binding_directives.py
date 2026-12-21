@@ -47,7 +47,7 @@ from binding_support import (
 def _recency_path(monkeypatch):
     """No embedding model: the semantic channel falls back to recency, which is the
     channel an ordinary acknowledged decision still shows up in."""
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(emb, "embed_async", lambda *a, **k: None)
     monkeypatch.setattr(emb, "embed", lambda *a, **k: None)
@@ -59,7 +59,7 @@ def _recency_path(monkeypatch):
 @pytest.mark.parametrize("role", ["builder", "reviewer", "tester"])
 def test_acknowledged_star_directive_reaches_every_role(role):
     mid = directive(NO_DEPS)
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     row = (
         get_db()
@@ -150,8 +150,8 @@ def test_every_tier_off_without_a_directive_is_still_empty():
 
 
 def test_get_binding_decisions_rules():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_directives import get_binding_decisions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_directives import get_binding_decisions
 
     conn = get_db()
     # Dated explicitly and posted out of date order: neither the clock nor the row order
@@ -177,8 +177,8 @@ def test_get_binding_decisions_rules():
 
 
 def test_get_binding_decisions_takes_the_lists_as_data():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms_directives import get_binding_decisions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_directives import get_binding_decisions
 
     directive(NO_DEPS)
     conn = get_db()
@@ -190,8 +190,8 @@ def test_get_binding_decisions_takes_the_lists_as_data():
 
 
 def test_governance_decisions_marks_and_dedupes():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.runner.comms_governance import governance_decisions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.runner.comms_governance import governance_decisions
 
     mid = directive(NO_DEPS)
     pending = post("Prefer tabs.", acked=False)
@@ -206,7 +206,7 @@ def test_governance_decisions_marks_and_dedupes():
 
 def test_a_stored_binding_flag_alone_does_not_make_a_standing_order():
     """The formatter trusts the mark the merge sets, not a `binding` value on a row."""
-    from pathly_orchestrator.runner.comms_formatters import render_governance_lines
+    from sky_tower_orchestrator.runner.comms_formatters import render_governance_lines
 
     row = {"id": "d1", "text": "X", "ts": "2026-08-10T15:05:00", "board": "project"}
     plain = "\n".join(render_governance_lines([{**row, "binding": 1}], []))
@@ -258,16 +258,16 @@ def test_a_run_with_only_directives_has_no_ranked_list():
 
 
 def _storage(tmp_path):
-    from pathly_orchestrator.fsm_compose import _project_root_from_storage
+    from sky_tower_orchestrator.fsm_compose import _project_root_from_storage
 
-    storage = tmp_path / "pathly" / "features" / TOPIC
+    storage = tmp_path / "tower" / "features" / TOPIC
     storage.mkdir(parents=True)
     return storage, _project_root_from_storage(storage).replace("\\", "/").rstrip("/")
 
 
 @pytest.mark.parametrize("state", ["BUILDING", "REVIEWING", "TESTING"])
 def test_fsm_prompt_carries_an_acknowledged_star_directive(tmp_path, state):
-    from pathly_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.fsm_compose import build_prompt
 
     storage, root = _storage(tmp_path)
     directive(NO_DEPS, scope=root)
@@ -281,7 +281,7 @@ def test_fsm_prompt_carries_an_acknowledged_star_directive(tmp_path, state):
     [("BUILDING", True), ("REVIEWING", False), ("TESTING", False)],
 )
 def test_fsm_prompt_passes_the_stage_role(tmp_path, state, reaches):
-    from pathly_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.fsm_compose import build_prompt
 
     storage, root = _storage(tmp_path)
     directive(ONLY_BUILDER, to_agent="builder", scope=root)
@@ -289,7 +289,7 @@ def test_fsm_prompt_passes_the_stage_role(tmp_path, state, reaches):
 
 
 def test_fsm_prompt_with_an_empty_role_carries_star_directives_only(tmp_path):
-    from pathly_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.fsm_compose import build_prompt
 
     storage, root = _storage(tmp_path)
     directive(NO_DEPS, scope=root)
@@ -315,7 +315,7 @@ def test_role_of_a_stage_is_pinned_so_a_change_to_the_table_is_deliberate(agent,
     directive addressed to `builder` misses the debug and quick-fix fixers (`build`) and only
     `*` directives reach them. Safe: nothing reaches the wrong role. Change it on purpose.
     """
-    from pathly_orchestrator.fsm_compose_tables import agent_role_of
+    from sky_tower_orchestrator.fsm_compose_tables import agent_role_of
 
     assert agent_role_of(agent) == role
     directive(NO_DEPS)
@@ -326,7 +326,7 @@ def test_role_of_a_stage_is_pinned_so_a_change_to_the_table_is_deliberate(agent,
 
 
 def test_dag_task_prompt_is_read_as_the_builder(tmp_path):
-    from pathly_orchestrator.supervisor.task_prompt import build_task_prompt
+    from sky_tower_orchestrator.supervisor.task_prompt import build_task_prompt
 
     _, root = _storage(tmp_path)
     directive(ONLY_BUILDER, to_agent="builder", scope=root)
@@ -345,7 +345,7 @@ def test_dag_task_prompt_is_read_as_the_builder(tmp_path):
 
 
 def test_board_run_prompt_renders_the_same_standing_orders_block(tmp_path):
-    from pathly_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     _, root = _storage(tmp_path)
     directive(NO_DEPS, scope=root)
@@ -376,8 +376,10 @@ def test_board_run_prompt_renders_the_same_standing_orders_block(tmp_path):
 
 
 def test_migration_adds_binding_and_runs_twice():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.migrations_incremental import _add_additive_migrations
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.migrations_incremental import (
+        _add_additive_migrations,
+    )
 
     conn = get_db()
 

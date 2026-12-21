@@ -49,15 +49,15 @@ FIELD_NAMES = list(_fields("x", "seed"))
 
 @pytest.fixture()
 def demo(project: Path) -> Path:
-    (project / "pathly" / "features" / "demo").mkdir(parents=True)
+    (project / "tower" / "features" / "demo").mkdir(parents=True)
     return project
 
 
 @pytest.fixture()
 def seed(demo: Path) -> str:
     """The id of a message that exists, on the feature board the bodies name."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         get_db(),
@@ -78,7 +78,7 @@ def client(app, monkeypatch):
 
 
 def _rows() -> int:
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db().execute("SELECT COUNT(*) FROM comms_messages").fetchone()[0]
 
@@ -165,7 +165,7 @@ def test_a_surrogate_in_a_key_or_deep_in_the_body_is_refused_too(client, demo, b
 
 
 def _read(app, data: bytes, default=None):
-    from pathly_orchestrator.http_server.blueprints.comms._helpers import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._helpers import (
         read_json_body,
     )
 

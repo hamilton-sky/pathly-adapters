@@ -20,8 +20,8 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.supervisor.registry import get_run
-from pathly_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.supervisor.state import RunnerState
 
 SCOPE = "feat-single-ask"
 DRAIN_DAG_CLAIM = {"run_id": "$GOAL_ID-single"}
@@ -31,7 +31,7 @@ ANSWER_READY = "answer_ready"
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -39,7 +39,7 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_consult(monkeypatch):
     """A role question must never start a real consult here."""
-    import pathly_orchestrator.supervisor.consult_router as _router
+    import sky_tower_orchestrator.supervisor.consult_router as _router
 
     monkeypatch.setattr(
         _router, "start_consult", lambda *a, **k: {"started": False, "reason": "test"}
@@ -49,8 +49,8 @@ def _no_consult(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_reconciliation_window(monkeypatch):
     """The billing window waits for a PTY result that no real process sends here."""
-    import pathly_orchestrator.supervisor.terminal as _terminal
-    from pathly_orchestrator.supervisor.registry import drop_run
+    import sky_tower_orchestrator.supervisor.terminal as _terminal
+    from sky_tower_orchestrator.supervisor.registry import drop_run
 
     monkeypatch.setattr(
         _terminal, "_reconciliation_window", lambda run, *a, **k: drop_run(run.run_id)
@@ -59,7 +59,7 @@ def _no_reconciliation_window(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -67,13 +67,13 @@ def client():
 
 
 def _conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 def _state(tmp_path: Path) -> RunnerState:
-    storage = tmp_path / "pathly" / "features" / SCOPE
+    storage = tmp_path / "tower" / "features" / SCOPE
     storage.mkdir(parents=True, exist_ok=True)
     state = RunnerState(
         topic=SCOPE,
@@ -92,7 +92,7 @@ def _state(tmp_path: Path) -> RunnerState:
 
 
 def _task(text: str = "Build X. Files: a. Done when: b.") -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = _conn()
     tid = post_message(
@@ -148,14 +148,14 @@ def _spawn(
     """One board spawn: its agent claims ``tid`` with drain-dag's body and its run token, asks
     the architect, optionally sees the answer posted (as the consult would) or completes the
     task, then ends without an ``AGENT_DONE`` of its own."""
-    from pathly_orchestrator.supervisor.terminal import _run_stage_via_terminal
+    from sky_tower_orchestrator.supervisor.terminal import _run_stage_via_terminal
 
     seen: dict = {}
 
     def broadcast(_topic, payload):
         if payload.get("type") != "TERMINAL_SPAWN":
             return
-        headers = {"X-Pathly-Run-Token": payload["run_token"]}
+        headers = {"X-Tower-Run-Token": payload["run_token"]}
         r = client.post(
             "/comms/tasks/claim",
             json={"message_id": tid, **DRAIN_DAG_CLAIM},

@@ -1,5 +1,5 @@
 /* ─── Color system ─────────────────────────────────────────────
-   Pathly is dark-first. The default :root is "Pathly Dark".
+   Sky Tower is dark-first. The default :root is "Sky Tower Dark".
    Eleven alternate palettes attach via [data-theme="…"] and
    override only the ~14 base values; every tint, semantic alias
    and pipeline-state colour below is derived with color-mix, so
@@ -17,7 +17,7 @@
 */
 
 :root {
-  /* ── Pathly Dark (default) ── */
+  /* ── Sky Tower Dark (default) ── */
   --bg-base:     #111827;
   --bg-mantle:   #0B0F1A;
   --bg-surface0: #1E2433;
@@ -29,7 +29,7 @@
   --text-muted:     #8899B0;
   --text-disabled:  #4A5568;
 
-  --accent:  #38BDF8;   /* sky-blue — THE Pathly accent ("bright sky") */
+  --accent:  #38BDF8;   /* sky-blue — THE Sky Tower accent ("bright sky") */
   --blue:    #60A5FA;
   --green:   #34D399;
   --red:     #f87171;
@@ -106,7 +106,7 @@
   --brand-gradient: linear-gradient(135deg, #60A5FA 0%, #818CF8 50%, #A78BFA 100%); /* @kind color */
 }
 
-/* ─── Pathly Light ─────────────────────────────────────────────── */
+/* ─── Sky Tower Light ─────────────────────────────────────────────── */
 [data-theme="light"] {
   --bg-base: #F8FAFC; --bg-mantle: #F0F9FF; --bg-surface0: #E2E8F0; --bg-surface1: #CBD5E1; --bg-terminal: #edf2f7;
   --text-primary: #0F172A; --text-secondary: #334155; --text-muted: #475569; --text-disabled: #94A3B8;

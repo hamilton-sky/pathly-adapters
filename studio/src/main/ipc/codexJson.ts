@@ -7,7 +7,7 @@
 // agent-message text (for the RECENT card summary).
 //
 // DEFENSIVE: codex's usage shape varies by CLI version. This mirrors the tolerated layouts in
-// src/pathly_orchestrator/runner/output.py::_codex_usage — a top-level `usage` object, a nested
+// src/sky_tower_orchestrator/runner/output.py::_codex_usage — a top-level `usage` object, a nested
 // `info.total_token_usage`, or a typed `token_count`/`token_usage` event whose own fields ARE the
 // usage; snake_case and camelCase; keeps the LAST non-zero usage seen (later events carry the
 // running/final total). Keep the two implementations in sync.

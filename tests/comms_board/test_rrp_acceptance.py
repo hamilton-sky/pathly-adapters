@@ -3,8 +3,8 @@
 role-read-policy ticket 10: the bar from the plan's map.md, driven through the real spawn path
 (``supervisor/terminal.py``), the real Flask app and the real read policy. One fake broadcaster
 stands in for the spawn host AND the agent: when ``TERMINAL_SPAWN`` goes out it posts with the
-token from the payload, the way a fragment's ``curl`` sends the ``X-Pathly-Run-Token`` header
-on ``POST /comms/post``. So the hosts' ``PATHLY_RUN_TOKEN`` export and the fragments' header are
+token from the payload, the way a fragment's ``curl`` sends the ``X-Tower-Run-Token`` header
+on ``POST /comms/post``. So the hosts' ``SKY_TOWER_RUN_TOKEN`` export and the fragments' header are
 not links this test drives; ``tests/runner_supervisor/test_pty_host.py``,
 ``studio/src/main/ipc/terminal/spawnEnv.test.ts`` and
 ``tests/consistency/test_fragments_run_token.py`` pin those. The read policy of tickets 01 and
@@ -23,19 +23,19 @@ from typing import Any, Callable
 
 import pytest
 
-from pathly_orchestrator.supervisor.registry import get_run
-from pathly_orchestrator.supervisor.state import RunnerState
-from pathly_orchestrator.supervisor.terminal import _run_stage_via_terminal
+from sky_tower_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor.terminal import _run_stage_via_terminal
 
 FEATURE = "feat-rrp"
 BUILDER_RUN = f"{FEATURE}-1-100"
 REVIEWER_RUN = f"{FEATURE}-2-200"
-RUN_TOKEN_HEADER = "X-Pathly-Run-Token"
+RUN_TOKEN_HEADER = "X-Tower-Run-Token"
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     return app.test_client()
@@ -60,7 +60,7 @@ def _post(client, token: str | None, **fields) -> str:
 
 def _stamp(message_id: str) -> tuple:
     """(author_role, author_run_id, author_source) as the server stored them."""
-    from pathly_orchestrator.db import get_db
+    from sky_tower_orchestrator.db import get_db
 
     row = (
         get_db()
@@ -90,13 +90,13 @@ def _spawn(
 
     On ``TERMINAL_SPAWN`` the fake broadcaster (spawn host and agent in one) runs
     ``agent(token)`` with the token from the payload, where a real CLI process would read
-    it from PATHLY_RUN_TOKEN. It then reports the process started and exited 0, so the
+    it from SKY_TOWER_RUN_TOKEN. It then reports the process started and exited 0, so the
     spawn settles and revokes its token.
     """
-    from pathly_orchestrator.db import get_db
-    from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
+    from sky_tower_orchestrator.db import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
 
-    storage = tmp_path / "pathly" / "features" / FEATURE
+    storage = tmp_path / "tower" / "features" / FEATURE
     storage.mkdir(parents=True, exist_ok=True)
     state = RunnerState(
         topic=FEATURE,
@@ -140,8 +140,8 @@ def scenario(tmp_path: Path, client) -> Scenario:
     """A builder stage posts three rows, then a reviewer stage posts one and reads the board."""
     import flask
 
-    from pathly_orchestrator.http_server import app
-    from pathly_orchestrator.http_server.run_identity import caller_identity
+    from sky_tower_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server.run_identity import caller_identity
 
     ids: dict = {}
     reviewer: dict = {}
@@ -207,7 +207,7 @@ def test_spawn_payload_token_resolves_to_the_stage_run_and_role(scenario):
 
 
 def test_post_with_the_token_is_stamped_from_the_token_not_the_body(scenario):
-    from pathly_orchestrator.db import get_db
+    from sky_tower_orchestrator.db import get_db
 
     discovery = scenario.ids["discovery"]
     assert _stamp(discovery) == ("builder", BUILDER_RUN, "token")
@@ -231,8 +231,8 @@ def test_post_with_no_header_is_stored_unverified(scenario):
 
 
 def test_reviewer_wall_withholds_the_builder_row_and_the_unverified_row(scenario):
-    from pathly_orchestrator.db import get_db
-    from pathly_orchestrator.runner.read_policy import (
+    from sky_tower_orchestrator.db import get_db
+    from sky_tower_orchestrator.runner.read_policy import (
         policy_predicate,
         resolve_read_policy,
         row_allowed,
@@ -276,8 +276,8 @@ def test_reviewer_wall_withholds_the_builder_row_and_the_unverified_row(scenario
 
 
 def test_token_resolves_to_none_once_the_spawn_settles(scenario, client):
-    from pathly_orchestrator.db import get_db
-    from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
+    from sky_tower_orchestrator.db import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
 
     for spawn in (scenario.builder, scenario.reviewer):
         assert resolve_run_token(get_db(), spawn.payload["run_token"]) is None
@@ -307,8 +307,8 @@ def test_token_resolves_to_none_once_the_spawn_settles(scenario, client):
 
 
 def test_a_server_restart_keeps_the_stamps(scenario):
-    from pathly_orchestrator.db import get_db
-    from pathly_orchestrator.db.migrations_provenance import add_comms_provenance
+    from sky_tower_orchestrator.db import get_db
+    from sky_tower_orchestrator.db.migrations_provenance import add_comms_provenance
 
     before = {label: _stamp(mid) for label, mid in scenario.ids.items()}
     add_comms_provenance(get_db())  # runs on every server start

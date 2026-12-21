@@ -7,8 +7,8 @@ import threading
 
 import pytest
 
-from pathly_orchestrator.db.migrations import _run_migrations
-from pathly_orchestrator.supervisor.slug import _slugify, ensure_goal_slug
+from sky_tower_orchestrator.db.migrations import _run_migrations
+from sky_tower_orchestrator.supervisor.slug import _slugify, ensure_goal_slug
 
 
 @pytest.fixture

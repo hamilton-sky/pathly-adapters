@@ -56,11 +56,11 @@ export function BoardSection(props: BoardSectionProps) {
   const boardName = getBoardName(section, projectName)
 
   // Tear this board off into its own window: open the pop-out (it reconnects to
-  // the same local Pathly server independently, so it stays live), then hide the
+  // the same local Sky Tower server independently, so it stays live), then hide the
   // section here so the board lives in exactly one place — moved, not duplicated.
   // If the pop-out fails, keep the section visible.
   const handlePopout = (): void => {
-    void window.pathly.board
+    void window.tower.board
       .popout({
         scope: section.scope,
         feature: panelFeature,

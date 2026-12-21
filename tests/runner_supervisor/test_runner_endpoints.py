@@ -14,9 +14,9 @@ import pytest
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     """Flask test client with isolated tmp dirs and a clean supervisor registry."""
-    monkeypatch.setenv("PATHLY_PROJECT_ROOT", str(tmp_path))
-    from pathly_orchestrator.http_server import app, _rate_counters
-    from pathly_orchestrator.supervisor import _lock, _registry
+    monkeypatch.setenv("SKY_TOWER_PROJECT_ROOT", str(tmp_path))
+    from sky_tower_orchestrator.http_server import app, _rate_counters
+    from sky_tower_orchestrator.supervisor import _lock, _registry
 
     _rate_counters.clear()
     with _lock:
@@ -32,7 +32,7 @@ def client(tmp_path, monkeypatch):
 
 
 def _make_runner_dir(tmp_path, topic: str):
-    d = tmp_path / "pathly" / "plans" / topic
+    d = tmp_path / "tower" / "plans" / topic
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -132,7 +132,7 @@ def test_runner_start_launches_run(client, tmp_path):
     mock_state.public_dict.return_value = {"status": "running", "topic": topic}
 
     with patch(
-        "pathly_orchestrator.supervisor.start_run", return_value=mock_state
+        "sky_tower_orchestrator.supervisor.start_run", return_value=mock_state
     ) as mock_start:
         r = c.post(
             "/runner/start",
@@ -169,7 +169,7 @@ def test_runner_start_validates_stage_overrides(client, tmp_path):
     mock_state.public_dict.return_value = {"status": "running", "topic": topic}
 
     with patch(
-        "pathly_orchestrator.supervisor.start_run", return_value=mock_state
+        "sky_tower_orchestrator.supervisor.start_run", return_value=mock_state
     ) as mock_start:
         r = c.post(
             "/runner/start",
@@ -206,7 +206,7 @@ def test_runner_start_omits_stage_overrides_defaults_to_empty(client, tmp_path):
     mock_state.public_dict.return_value = {"status": "running", "topic": topic}
 
     with patch(
-        "pathly_orchestrator.supervisor.start_run", return_value=mock_state
+        "sky_tower_orchestrator.supervisor.start_run", return_value=mock_state
     ) as mock_start:
         r = c.post(
             "/runner/start",
@@ -230,7 +230,7 @@ def test_runner_start_409_when_already_active(client, tmp_path):
     topic = "ep-double-start"
 
     with patch(
-        "pathly_orchestrator.supervisor.start_run",
+        "sky_tower_orchestrator.supervisor.start_run",
         side_effect=ValueError(f"Run for topic {topic!r} is already active"),
     ):
         r = c.post(
@@ -272,8 +272,8 @@ def test_runner_terminal_result_user_initiated_aborts_active_run(client):
     goal run stops re-spawning the next stage; its on_done then fires and clears the
     board's "Decomposing…/Running…" timer pill instead of ticking forever."""
     c, tmp_path = client
-    from pathly_orchestrator.supervisor import _lock, _registry, RunnerState
-    from pathly_orchestrator.supervisor.registry import create_run, drop_run
+    from sky_tower_orchestrator.supervisor import _lock, _registry, RunnerState
+    from sky_tower_orchestrator.supervisor.registry import create_run, drop_run
 
     topic = "ep-kill-active"
     with _lock:
@@ -312,8 +312,8 @@ def test_runner_terminal_result_normal_exit_does_not_abort(client):
     """A normal (non-user) stage exit must NOT abort the run — the supervisor advances to
     the next stage as usual. Only user_initiated kills stop the whole run."""
     c, tmp_path = client
-    from pathly_orchestrator.supervisor import _lock, _registry, RunnerState
-    from pathly_orchestrator.supervisor.registry import create_run, drop_run
+    from sky_tower_orchestrator.supervisor import _lock, _registry, RunnerState
+    from sky_tower_orchestrator.supervisor.registry import create_run, drop_run
 
     topic = "ep-normal-exit"
     with _lock:
@@ -355,11 +355,11 @@ def test_runner_terminal_result_fills_otel_and_invocation_tables(client):
     terminal/result only writes the span. This test seeds the AGENT_DONE the agent
     would have written, then posts terminal/result, and asserts both tables fill."""
     c, tmp_path = client
-    from pathly_orchestrator.supervisor import _lock, _registry, RunnerState
-    from pathly_orchestrator.supervisor.registry import create_run, drop_run
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.fsm_events import append_event
-    from pathly_orchestrator.db.queries.otel_spans import read_otel_spans
+    from sky_tower_orchestrator.supervisor import _lock, _registry, RunnerState
+    from sky_tower_orchestrator.supervisor.registry import create_run, drop_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.fsm_events import append_event
+    from sky_tower_orchestrator.db.queries.otel_spans import read_otel_spans
 
     topic = "tele-feature"
     pr = str(tmp_path)
@@ -446,7 +446,7 @@ def test_runner_decision_topic_not_found(client):
 
 def test_runner_decision_not_awaiting(client):
     c, _ = client
-    from pathly_orchestrator.supervisor import _lock, _registry, RunnerState
+    from sky_tower_orchestrator.supervisor import _lock, _registry, RunnerState
 
     topic = "ep-decision-bad-status"
     with _lock:
@@ -466,7 +466,7 @@ def test_runner_decision_not_awaiting(client):
 
 def test_runner_decision_invalid_option(client):
     c, _ = client
-    from pathly_orchestrator.supervisor import _lock, _registry, RunnerState
+    from sky_tower_orchestrator.supervisor import _lock, _registry, RunnerState
 
     topic = "ep-decision-bad-opt"
     with _lock:
@@ -489,7 +489,7 @@ def test_runner_decision_invalid_option(client):
 
 def test_runner_decision_valid_accepted(client):
     c, _ = client
-    from pathly_orchestrator.supervisor import _lock, _registry, RunnerState
+    from sky_tower_orchestrator.supervisor import _lock, _registry, RunnerState
 
     topic = "ep-decision-ok"
     with _lock:
@@ -504,7 +504,7 @@ def test_runner_decision_valid_accepted(client):
         }
         _registry[topic] = st
 
-    with patch("pathly_orchestrator.supervisor.supply_decision") as mock_supply:
+    with patch("sky_tower_orchestrator.supervisor.supply_decision") as mock_supply:
         r = c.post("/runner/decision", json={"topic": topic, "decision": "a"})
 
     assert r.status_code == 200
@@ -526,7 +526,8 @@ def test_runner_reroute_missing_adapter(client):
 def test_runner_reroute_topic_not_found(client):
     c, _ = client
     with patch(
-        "pathly_orchestrator.supervisor.reroute_run", side_effect=KeyError("no-topic")
+        "sky_tower_orchestrator.supervisor.reroute_run",
+        side_effect=KeyError("no-topic"),
     ):
         r = c.post("/runner/reroute", json={"topic": "no-topic", "adapter": "codex"})
     assert r.status_code == 404
@@ -534,7 +535,7 @@ def test_runner_reroute_topic_not_found(client):
 
 def test_runner_reroute_success(client):
     c, _ = client
-    with patch("pathly_orchestrator.supervisor.reroute_run") as mock_reroute:
+    with patch("sky_tower_orchestrator.supervisor.reroute_run") as mock_reroute:
         r = c.post("/runner/reroute", json={"topic": "my-topic", "adapter": "codex"})
 
     assert r.status_code == 200
@@ -555,14 +556,16 @@ def test_runner_abort_missing_topic(client):
 
 def test_runner_abort_topic_not_found(client):
     c, _ = client
-    with patch("pathly_orchestrator.supervisor.abort_run", side_effect=KeyError("t")):
+    with patch(
+        "sky_tower_orchestrator.supervisor.abort_run", side_effect=KeyError("t")
+    ):
         r = c.post("/runner/abort", json={"topic": "no-topic"})
     assert r.status_code == 404
 
 
 def test_runner_abort_success(client):
     c, _ = client
-    with patch("pathly_orchestrator.supervisor.abort_run") as mock_abort:
+    with patch("sky_tower_orchestrator.supervisor.abort_run") as mock_abort:
         r = c.post("/runner/abort", json={"topic": "my-topic"})
 
     assert r.status_code == 200
@@ -588,7 +591,7 @@ def test_runner_status_not_found(client):
 
 def test_runner_status_returns_public_dict(client):
     c, _ = client
-    from pathly_orchestrator.supervisor import _lock, _registry, RunnerState
+    from sky_tower_orchestrator.supervisor import _lock, _registry, RunnerState
 
     topic = "ep-status-ok"
     with _lock:
@@ -610,7 +613,7 @@ def test_runner_status_returns_public_dict(client):
 
 def test_runner_pause_success(client):
     c, _ = client
-    with patch("pathly_orchestrator.supervisor.pause_run") as mock_pause:
+    with patch("sky_tower_orchestrator.supervisor.pause_run") as mock_pause:
         r = c.post("/runner/pause", json={"topic": "t1"})
     assert r.status_code == 200
     mock_pause.assert_called_once_with("t1")
@@ -618,7 +621,7 @@ def test_runner_pause_success(client):
 
 def test_runner_resume_success(client):
     c, _ = client
-    with patch("pathly_orchestrator.supervisor.resume_run") as mock_resume:
+    with patch("sky_tower_orchestrator.supervisor.resume_run") as mock_resume:
         r = c.post("/runner/resume", json={"topic": "t1"})
     assert r.status_code == 200
     mock_resume.assert_called_once_with("t1")
@@ -626,7 +629,9 @@ def test_runner_resume_success(client):
 
 def test_runner_pause_not_found(client):
     c, _ = client
-    with patch("pathly_orchestrator.supervisor.pause_run", side_effect=KeyError("t")):
+    with patch(
+        "sky_tower_orchestrator.supervisor.pause_run", side_effect=KeyError("t")
+    ):
         r = c.post("/runner/pause", json={"topic": "t"})
     assert r.status_code == 404
 
@@ -642,7 +647,7 @@ def test_runner_events_missing_topic(client):
 
 def test_broadcast_runner_delivers_to_subscriber():
     """_broadcast_runner enqueues a payload that the SSE generator would yield."""
-    from pathly_orchestrator.http_server import (
+    from sky_tower_orchestrator.http_server import (
         _broadcast_runner,
         _runner_clients,
         _runner_lock,
@@ -670,7 +675,7 @@ def test_broadcast_runner_delivers_to_subscriber():
 
 def test_broadcast_runner_ignores_other_topics():
     """_broadcast_runner for topic A does not enqueue to topic B's clients."""
-    from pathly_orchestrator.http_server import (
+    from sky_tower_orchestrator.http_server import (
         _broadcast_runner,
         _runner_clients,
         _runner_lock,
@@ -715,7 +720,7 @@ def test_runner_events_sends_connected_event(client):
 
 def test_broadcast_runner_full_queue_does_not_raise():
     """A full queue is silently skipped — no exception propagates."""
-    from pathly_orchestrator.http_server import (
+    from sky_tower_orchestrator.http_server import (
         _broadcast_runner,
         _runner_clients,
         _runner_lock,

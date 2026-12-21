@@ -10,13 +10,13 @@ chief's hook posts to. One scenario per item of the bar, in the plan's order:
 1. open a chief; 2. an operator acts through the API; 3. a status chief only reads; 4. an answer
 to an agent cites a human message; 5. a standing order reaches the next builder, reviewer and
 tester and only the chief retires it; 6. a run above the ceiling and a call on another project's
-run are refused; 7. ``pathly api`` works from the chief's tab; 8. the raw run token stays off
+run are refused; 7. ``tower api`` works from the chief's tab; 8. the raw run token stays off
 ``/events/runner`` and ``/events/runs``.
 
 What this does not prove is a live claude: the chief's own claude is never started (spike 19 part B
 is the planned hand run with a real claude). Until it has been run these stay unmeasured: that the
 claude chief honours the restricted flags and its two switches, that its hook fires and records
-what the person types, that `pathly api` works from inside the tab, that a cited answer reaches a
+what the person types, that `tower api` works from inside the tab, that a cited answer reaches a
 real waiting agent, that the run limit stops a third run, that the texts lead a real claude to
 sensible first commands, and that closing the chief makes its token 401.
 """
@@ -52,7 +52,7 @@ from chief_acceptance_calls import (
     post_goal,
     put_setting,
     root_line,
-    run_pathly,
+    run_tower,
     session_state,
     standing_orders,
     start_single_run,
@@ -77,7 +77,7 @@ from chief_acceptance_support import (
     wait_for,
 )
 
-from pathly_orchestrator.http_server import chief_budget
+from sky_tower_orchestrator.http_server import chief_budget
 
 # Numbers of the limits scenarios. The defaults are the module's own, so a changed default moves
 # the numbers built from it and not only the assertions.
@@ -98,7 +98,7 @@ PROMPT = f"---\ntier: operator\nname: custom\n---\n{STYLE}\n"
 def test_open_pastes_the_style_and_the_fixed_rules_in_a_restricted_interactive_tab(
     client, spawn_host, project
 ):
-    from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
+    from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
 
     chief = open_chief(client, spawn_host, project, "operator", prompt=PROMPT)
 
@@ -155,8 +155,8 @@ def test_open_pastes_the_style_and_the_fixed_rules_in_a_restricted_interactive_t
 def test_open_without_a_prompt_uses_the_built_in_style_of_the_preset(
     client, spawn_host, project
 ):
-    from pathly_orchestrator.supervisor.chief_presets import BUILT_IN
-    from pathly_orchestrator.supervisor.chief_tiers import strip_front_matter
+    from sky_tower_orchestrator.supervisor.chief_presets import BUILT_IN
+    from sky_tower_orchestrator.supervisor.chief_tiers import strip_front_matter
 
     chief = open_chief(client, spawn_host, project, "status")
 
@@ -185,8 +185,8 @@ def test_a_preset_with_no_built_in_text_needs_a_prompt(client, spawn_host, proje
 def test_an_operator_posts_a_goal_and_starts_a_run_through_the_spawn_path(
     client, spawn_host, project
 ):
-    from pathly_orchestrator.db.queries.run_tokens import resolve_run_token
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.db.queries.run_tokens import resolve_run_token
+    from sky_tower_orchestrator.supervisor import board_lock
 
     chief = open_chief(client, spawn_host, project, "operator", prompt=PROMPT)
     root = str(project)
@@ -336,13 +336,13 @@ def test_an_agent_question_stays_pending_until_the_chief_cites_the_persons_words
     ok = answer("topic-a", cite=typed)
 
     assert ok.status_code == 200, ok.get_data(as_text=True)
-    # Pathly relayed the person's own text, not anything the chief sent.
+    # Sky Tower relayed the person's own text, not anything the chief sent.
     assert first.answer() == WORDS
     reused = answer("topic-b", cite=typed)  # typed after both questions, but spent
     assert reused.status_code == 403
     assert reused.get_json()["error"] == ALREADY
     assert second.still_waiting()
-    # The limit, stated: Pathly guarantees the words are the person's and were relayed once.
+    # The limit, stated: Sky Tower guarantees the words are the person's and were relayed once.
     # It does not guarantee the person meant them for this question; the chief chose that.
     # Had the person's message been meant for "topic-b", the chief could still have cited it
     # there instead.
@@ -548,7 +548,7 @@ def test_a_session_cannot_start_more_runs_than_its_limit(client, spawn_host, pro
 def test_a_chief_cannot_control_a_run_of_another_project(
     client, spawn_host, project, other_project
 ):
-    from pathly_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock
 
     chief = open_chief(client, spawn_host, project, "operator")
     root, elsewhere = str(project), str(other_project)
@@ -595,10 +595,10 @@ def test_a_chief_cannot_control_a_run_of_another_project(
     spawn_host.settle(other_run)
 
 
-# -- 7. pathly api works from the chief's tab ------------------------------------------------
+# -- 7. tower api works from the chief's tab ------------------------------------------------
 
 
-def test_pathly_api_reads_the_session_with_the_chiefs_token(
+def test_tower_api_reads_the_session_with_the_chiefs_token(
     client, spawn_host, project, tmp_path
 ):
     chief = open_chief(client, spawn_host, project, "operator")
@@ -611,7 +611,7 @@ def test_pathly_api_reads_the_session_with_the_chiefs_token(
     with serving() as port:
 
         def run(*args):
-            return run_pathly(list(args), chief.token, port, tmp_path)
+            return run_tower(list(args), chief.token, port, tmp_path)
 
         session = run("GET", target)
         posted = run("POST", "/comms/post", json.dumps(goal))
@@ -647,7 +647,7 @@ def test_pathly_api_reads_the_session_with_the_chiefs_token(
 def test_the_raw_run_token_is_on_the_spawn_stream_and_on_no_other(
     client, spawn_host, project, monkeypatch
 ):
-    from pathly_orchestrator.http_server import sse
+    from sky_tower_orchestrator.http_server import sse
 
     on_topics, on_runs = queue.Queue(), queue.Queue()
     # A client listening on every topic and on every run: the ids do not exist yet.

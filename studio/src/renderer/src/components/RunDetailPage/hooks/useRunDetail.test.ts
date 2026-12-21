@@ -5,7 +5,7 @@ import type { RunDetail } from '../types'
 
 vi.mock('../../../lib/config', () => ({
   apiFetch: vi.fn(),
-  PATHLY_API_BASE: 'http://127.0.0.1:8765',
+  SKY_TOWER_API_BASE: 'http://127.0.0.1:8765',
 }))
 
 import { apiFetch } from '../../../lib/config'

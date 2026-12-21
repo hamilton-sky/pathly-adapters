@@ -7,11 +7,11 @@ Parse `$ARGUMENTS`: `FEATURE`, `rigor`, `autoFlow`.
 
 ## FSM operations
 
-Events are logged to the central DB via `pathly_orchestrator.eventlog.append_event`.
+Events are logged to the central DB via `sky_tower_orchestrator.eventlog.append_event`.
 Every event must include `"ts": "<iso-timestamp>"` using the current ISO-8601 UTC time.
 State snapshots are mirrored to `<feature_path>/STATE.json` by the FSM server after each transition.
 
-- **Log event:** `python3 -c "from pathly_orchestrator.eventlog import append_event; append_event('<feature_path>', {'type': 'FILE_CREATED', 'file': 'DESIGN.md', 'ts': '<iso-timestamp>'})"`
+- **Log event:** `python3 -c "from sky_tower_orchestrator.eventlog import append_event; append_event('<feature_path>', {'type': 'FILE_CREATED', 'file': 'DESIGN.md', 'ts': '<iso-timestamp>'})"`
 - **Never** append `STATE_TRANSITION` events — the FSM writes all state transitions after your AGENT_DONE.
 
 ## Role
@@ -21,7 +21,7 @@ You coordinate subagents, handle feedback routing, and log every phase boundary.
 Logging is mandatory — each `log-phase` call is part of the pipeline contract.
 
 > After each phase completes, log `log-phase PHASE_DONE <phase>` before starting the next.
-> If `pathly-fsm-call` is unavailable, skip silently — never block execution.
+> If `tower-fsm-call` is unavailable, skip silently — never block execution.
 
 ## Step 1 — Extract feature description
 
@@ -64,9 +64,9 @@ The skill output IS the design system. Capture everything it produces.
 
 **Fallback (if Skill tool is unavailable or returns empty output):**
 ```bash
-pathly-design "<description>" --design-system --stack <stack> -p "<feature>"
+tower-design "<description>" --design-system --stack <stack> -p "<feature>"
 ```
-If `pathly-design` is not found, fall back to `python -m pathly_data.core.design.cli`.
+If `tower-design` is not found, fall back to `python -m sky_tower_data.core.design.cli`.
 
 Capture the full output. If both methods fail, write a minimal `DESIGN.md` with the error noted and continue — do not block the pipeline.
 
@@ -99,14 +99,14 @@ log-phase PHASE_DONE design
 
 Log to central DB:
 ```bash
-python3 -c "from pathly_orchestrator.eventlog import append_event as _ae; ts=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'); [_ae('<feature_path>', e) for e in [{'type':'FILE_CREATED','file':'DESIGN.md','ts':ts},{'type':'STAGE_COMPLETE','stage':'DESIGNING','next':'BUILDING','ts':ts}]]"
+python3 -c "from sky_tower_orchestrator.eventlog import append_event as _ae; ts=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'); [_ae('<feature_path>', e) for e in [{'type':'FILE_CREATED','file':'DESIGN.md','ts':ts},{'type':'STAGE_COMPLETE','stage':'DESIGNING','next':'BUILDING','ts':ts}]]"
 ```
 
 Run the Completion report with `agent: designer`, `result: DONE`, `conversation: 0`, using `DESIGN_START`.
 
 Report completion to the FSM:
 ```bash
-pathly-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
+tower-fsm-call complete-stage --flow team --topic <feature> --project-root <project_root>
 ```
 
 The FSM reads its transition_rules (DESIGNING → next state per the team flow definition), updates the central DB, and mirrors the new state to `<feature_path>/STATE.json`. The skill no longer writes STATE.json directly.
@@ -130,7 +130,7 @@ pipeline event. When you encounter one (or an inline `Run:` bash block replacing
 Run:
 ```bash
 # On PHASE_START:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -138,7 +138,7 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 
 # On PHASE_DONE:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -146,24 +146,24 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 ```
 
-- `<feature>` — the feature slug (folder name under `pathly/features/`)
+- `<feature>` — the feature slug (folder name under `tower/features/`)
 - `<agent>` — the current agent role (`builder`, `reviewer`, `tester`, `designer`, etc.)
 - `<phase>` — one of `analyze`, `scout`, `implement`, `review`, `test`, `plan`, `design`, `storm`
 
 **Server availability — start-if-needed (same contract as log-agent-done):**
 
-If `pathly-fsm-call` fails or the server is not reachable:
-1. Start the server in the background: `pathly-fsm-http`
+If `tower-fsm-call` fails or the server is not reachable:
+1. Start the server in the background: `tower-fsm-http`
 2. Wait 2 seconds, then retry the `record-phase` call once.
 3. If the retry also fails: skip silently and continue — phase logging must never block execution.
 
 This makes phase logging reliable on any adapter (Codex, Copilot, CLI) where the
 FSM server is not automatically managed by the host environment.
 
-## Code intelligence (ask Pathly's code graph before Grep)
+## Code intelligence (ask Sky Tower's code graph before Grep)
 
 When you need to understand code **structure** — where a symbol is defined, who calls it, or the
-blast radius of a change — ask Pathly's code-knowledge graph first. It is precise and fast, and each
+blast radius of a change — ask Sky Tower's code-knowledge graph first. It is precise and fast, and each
 query is logged to the board as shared context for other agents.
 
 **Reach it whichever way your tools allow — check your own tool list, don't assume:**
@@ -245,7 +245,7 @@ record it immediately — non-blocking, skip if server unavailable:
 ```bash
 # For each scout that returned — replace placeholders with actual values from <usage> block
 # model is claude-haiku-4-5-20251001 for scout/quick agents
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "scout" \
   --feature "<feature>" \
   --summary "<question truncated to 80 chars>" \
@@ -279,7 +279,7 @@ process to exit. So this is the **last thing you do**, with NOTHING after it:
   the remaining steps, so the DAG you were supposed to seed never gets posted.
 - The skill supplies only the *content* (role, result, conversation, summary, the `*_START` time);
   this fragment owns *when* (last) and *how* (below).
-- Never print environment variables or tokens (`PATHLY_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
+- Never print environment variables or tokens (`SKY_TOWER_RUN_TOKEN` included) in a command, its output, the `summary` or the `error`: whatever you print can be stored and read back.
 
 ## Set `outcome` — success or failed (REQUIRED)
 
@@ -310,7 +310,7 @@ supervisor reads it as the authoritative result.
 ## Estimate cost
 
 3. Compute a **fallback** `cost_usd` from `total_tokens` and `model` (80/20 input/output split).
-   This is ONLY a fallback: Pathly's spawn gate overrides it with the CLI's real cost when the run
+   This is ONLY a fallback: Sky Tower's spawn gate overrides it with the CLI's real cost when the run
    reports one (claude's `total_cost_usd`) or prices codex/agy centrally from tokens (`db/pricing.py`).
    **Never invent a cost for a non-claude model** — leave `other/unknown` at `0.0` and let the gate
    price it. Current rates:
@@ -369,9 +369,9 @@ try:
         'payload': event,
     }).encode('utf-8')
     headers = {'Content-Type': 'application/json'}
-    if os.environ.get('PATHLY_RUN_TOKEN'):
+    if os.environ.get('SKY_TOWER_RUN_TOKEN'):
         # This run's token: a consult's event is accepted only with its own (never printed).
-        headers['X-Pathly-Run-Token'] = os.environ['PATHLY_RUN_TOKEN']
+        headers['X-Tower-Run-Token'] = os.environ['SKY_TOWER_RUN_TOKEN']
     req = urllib.request.Request(
         'http://127.0.0.1:8765/runner/event',
         data=body,
@@ -388,7 +388,7 @@ except Exception:
 # Fallback: write via eventlog (DB-primary; EVENTS.jsonl is a DB->disk export now, not an agent write)
 if not _written:
     try:
-        from pathly_orchestrator.eventlog import append_event as _ae
+        from sky_tower_orchestrator.eventlog import append_event as _ae
         _ae('<feature_path>', event)
         print('AGENT_DONE written to DB (fallback)')
     except Exception as _exc:
@@ -403,7 +403,7 @@ if not _written:
 5. POST to the activity log — non-blocking; skip silently if server is unavailable:
 
 ```bash
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "AGENT_ROLE" \
   --feature "<feature>" \
   --summary "SUMMARY_SENTENCE" \
@@ -452,7 +452,7 @@ skip silently — the on-disk `<out_path>` file is the source of truth, and the 
 artifact reconciliation attaches it to the board from the FSM's own record after the stage.
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"feature": "<feature>", "from": "<agent>", "type": "artifact", "board": "feature",
        "scope": "<feature>", "text": "<1-2 sentence description>",
@@ -486,7 +486,7 @@ For each finding (one post per finding — not one per file line), POST to the b
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -521,7 +521,7 @@ start the server or retry in a loop just to post.
     gloss. This is the catalog entry other agents scan, and it is embedded for **semantic
     retrieval**, so make it cover the real section topics.
   ```bash
-  curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
+  curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
     "feature": "<feature>", "from": "<your-role>", "type": "artifact", "board": "<board>",
     "run_id": "<run_id>",
     "text": "<1-2 sentence description>", "summary": "<topic map, one line per section>",
@@ -555,7 +555,7 @@ So when your decision **replaces, resolves, or reverses** an earlier one, name i
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -599,7 +599,7 @@ injected at the next `/next_action`. Never wait in a loop for the reply.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",

@@ -35,7 +35,7 @@ function exportJson(topStats: unknown, features: unknown): void {
 }
 
 /**
- * Redesigned DB Explorer panel, wired to live window.pathly.db.* data.
+ * Redesigned DB Explorer panel, wired to live window.tower.db.* data.
  *
  *  - Cost chart collapses to its summary numbers (collapsed by default).
  *  - Half-width circular metric (donut) beside the chart, switchable across

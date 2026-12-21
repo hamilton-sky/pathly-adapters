@@ -5,7 +5,7 @@
 // matches + their ancestors survive.
 //
 // `keyPrefix` lets the same subtree be rendered twice with independent
-// expand/rename/create state (e.g. the pinned pathly/ section, prefix 'pin:').
+// expand/rename/create state (e.g. the pinned tower/ section, prefix 'pin:').
 // Row keys are `keyPrefix + fsPath`; fsPath stays real for filesystem ops.
 
 import type { WsListing, WsRow } from './types'
@@ -25,7 +25,7 @@ export interface BuildRowsInput {
   rootName: string
   /** Prefix for row keys — '' for the main tree, 'pin:' for the pinned copy. */
   keyPrefix: string
-  /** Absolute path of pathly/features — its direct children are feature folders. */
+  /** Absolute path of tower/features — its direct children are feature folders. */
   featuresDir: string
   listing: Record<string, WsListing>
   openKeys: Set<string>

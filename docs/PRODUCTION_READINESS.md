@@ -1,18 +1,18 @@
-# Pathly Adapters Production Readiness
+# Sky Tower Adapters Production Readiness
 
 > **Refreshed 2026-07-01 (v2.18.1):** CI confirmed (6 GitHub Actions workflows); Codex local marketplace, Antigravity adapter, and comms-board features (Board→Goals→Task-DAG, context-retrieval, memory consolidation, goal-stop) are shipped; 2.17–2.18 added structured summaries + depth formats, hierarchical chunked retrieval, DB-backed fragment composition, and the CommandCenter board UI. Studio installer code-signing remains still-needed.
 
-Release criteria for pathly-adapters. Until these gates are met, describe
-pathly-adapters publicly as a public beta / technical preview.
+Release criteria for sky-tower. Until these gates are met, describe
+sky-tower publicly as a public beta / technical preview.
 
-> **Framing:** Pathly's primary surface is **board-driven headless orchestration** (Studio Start
-> → supervisor drives the FSM / goal executors; interactive `/pathly` slash-commands are
+> **Framing:** Sky Tower's primary surface is **board-driven headless orchestration** (Studio Start
+> → supervisor drives the FSM / goal executors; interactive `/tower` slash-commands are
 > secondary). The install/adapter gates below are necessary but not sufficient — readiness of
 > the primary runner/board path is tracked in *Runner / Board Readiness* below.
 
 ## Release Position
 
-pathly-adapters is currently at **version 2.24.1**:
+sky-tower is currently at **version 3.0.0**:
 
 - Stable for the core install path (`--dry-run`, `--apply`, `--uninstall`) with
   full rollback on failure.
@@ -28,22 +28,22 @@ pathly-adapters is currently at **version 2.24.1**:
 Required before calling the release production-ready:
 
 - Install scripts work on macOS, Linux, and Windows.
-- `src/pathly_data/adapters/claude/.claude-plugin/plugin.json` parses as valid JSON.
+- `src/sky_tower_data/adapters/claude/.claude-plugin/plugin.json` parses as valid JSON.
 - Plugin manifest validates against the Claude Code plugin schema.
 - Smoke tests confirm every documented skill exists under `~/.claude/skills/`
   after install.
 - Smoke tests confirm every README command maps to a real installed skill.
 - Clean-machine smoke run for Claude Code install and uninstall.
-- `--repair` correctly re-installs Pathly-owned files that were modified or
+- `--repair` correctly re-installs Sky Tower-owned files that were modified or
   deleted.
 
 ## Codex Readiness
 
 Done:
 
-- `src/pathly_data/adapters/codex/.codex-plugin/plugin.json` committed.
+- `src/sky_tower_data/adapters/codex/.codex-plugin/plugin.json` committed.
 - Public Codex marketplace metadata at `.agents/plugins/marketplace.json`.
-- `pathly-setup codex --apply` creates the Codex local marketplace files and refreshes the local marketplace through the Codex CLI when available.
+- `tower-setup codex --apply` creates the Codex local marketplace files and refreshes the local marketplace through the Codex CLI when available.
 
 Still needed:
 
@@ -51,13 +51,13 @@ Still needed:
 - Confirm how Codex displays the skill prompts in the current app build.
 - Add Codex-specific install screenshots or exact UI steps once verified.
 - Keep docs clear that Codex uses natural-language skill prompts, not
-  `/pathly` slash commands in current builds.
+  `/tower` slash commands in current builds.
 - Clean-machine smoke run for Codex local marketplace install.
 
 ## Copilot Readiness
 
 - Copilot destination paths follow the VS Code Copilot agent spec.
-- `pathly-setup copilot --apply` installs agent files as Copilot custom
+- `tower-setup copilot --apply` installs agent files as Copilot custom
   instructions.
 - May require `--repair` after a VS Code update changes the agent spec path.
 - Invocation syntax varies by VS Code / Copilot version — document verified
@@ -67,10 +67,10 @@ Still needed:
 
 Done:
 
-- `src/pathly_data/adapters/antigravity/` committed with `_meta/` YAML files.
-- `pathly-setup antigravity --apply` is wired in `install_cli/orchestrate.py` (`ALLOWED_HOSTS`)
+- `src/sky_tower_data/adapters/antigravity/` committed with `_meta/` YAML files.
+- `tower-setup antigravity --apply` is wired in `install_cli/orchestrate.py` (`ALLOWED_HOSTS`)
   and `install_cli/detect.py` (detects `~/.gemini/antigravity-cli/`).
-- `antigravity` added to `_KNOWN_ADAPTERS` in FSM validator (`pathly_orchestrator/fsm/state.py`).
+- `antigravity` added to `_KNOWN_ADAPTERS` in FSM validator (`sky_tower_orchestrator/fsm/state.py`).
 
 Still needed:
 
@@ -80,22 +80,22 @@ Still needed:
 - Clean-machine smoke run for Antigravity install and uninstall.
 - Document hook surface coverage for Antigravity (hooks.json equivalent, if any).
 
-## pathly-setup Flags
+## tower-setup Flags
 
 Required before production-ready:
 
 - `--dry-run` never writes any files.
-- Dry-run output shows: detected hosts, Pathly version, planned adapter writes,
+- Dry-run output shows: detected hosts, Sky Tower version, planned adapter writes,
   existing files that would be replaced, final start command per host.
 - `--apply` is the only flag that mutates host config.
-- `--repair` overwrites only Pathly-owned files (tracked in manifest).
-- `--force` overwrites all files, including non-Pathly-owned.
-- `--uninstall` removes all Pathly-owned files with no orphan residue.
+- `--repair` overwrites only Sky Tower-owned files (tracked in manifest).
+- `--force` overwrites all files, including non-Sky Tower-owned.
+- `--uninstall` removes all Sky Tower-owned files with no orphan residue.
 - Unsupported or missing hosts produce useful next steps, not a crash.
 
 ## Runner / Board Readiness (primary surface)
 
-The headless runner + Command Center board is Pathly's primary runtime; release gates for it:
+The headless runner + Command Center board is Sky Tower's primary runtime; release gates for it:
 
 - Studio **Start** drives a flow end-to-end headlessly (`/runner/start` → supervisor → visible PTY per stage → `/complete_stage`), with Pause/Resume/Abort working.
 - A goal **decompose → executor run** (`single`/`loop`/`team`) completes and writes task rows + artifacts to the board.
@@ -107,14 +107,14 @@ The headless runner + Command Center board is Pathly's primary runtime; release 
 
 Required before production-ready:
 
-- `python -m build` produces a wheel with all `pathly_data/` assets included.
-- `pip install dist/pathly-adapters-*.whl` in a fresh venv:
-  - `pathly-setup --version` works.
-  - `pathly-setup --dry-run` reports detected hosts without error.
-  - All `pathly_data/` resources are readable from installed wheel.
+- `python -m build` produces a wheel with all `sky_tower_data/` assets included.
+- `pip install dist/sky-tower-*.whl` in a fresh venv:
+  - `tower-setup --version` works.
+  - `tower-setup --dry-run` reports detected hosts without error.
+  - All `sky_tower_data/` resources are readable from installed wheel.
   - No command depends on the source checkout path.
 - `twine upload dist/*` succeeds for PyPI release.
-- PyPI package name `pathly-adapters` reserved.
+- PyPI package name `sky-tower` reserved.
 
 ## Studio Installer Signing
 
@@ -158,21 +158,21 @@ override it. Both are significant friction for first-run adoption.
 
 Required before production-ready:
 
-- `src/pathly_data/adapters/claude/.claude-plugin/plugin.json` parses as valid JSON.
-- `src/pathly_data/adapters/codex/.codex-plugin/plugin.json` parses as valid JSON.
+- `src/sky_tower_data/adapters/claude/.claude-plugin/plugin.json` parses as valid JSON.
+- `src/sky_tower_data/adapters/codex/.codex-plugin/plugin.json` parses as valid JSON.
 - `.agents/plugins/marketplace.json` parses as valid JSON.
 - All three manifests are validated in CI.
 
 ## Naming
 
-Public brand: `Pathly`
-Python distribution: `pathly-adapters`
-CLI command: `pathly-setup`
+Public brand: `Sky Tower`
+Python distribution: `sky-tower`
+CLI command: `tower-setup`
 
 Before publishing broadly:
 
-- Check PyPI package name `pathly-adapters` availability.
-- Keep uninstall cleanup scoped to Pathly-owned files only.
+- Check PyPI package name `sky-tower` availability.
+- Keep uninstall cleanup scoped to Sky Tower-owned files only.
 
 ## Multi-Tool Adapters
 
@@ -208,8 +208,8 @@ Recommended:
 - Changelog for every public release.
 - Version tag before large restructuring.
 - Example walkthroughs:
-  - Claude Code install + first `/pathly help`.
-  - Codex local marketplace install + first `Use Pathly help`.
+  - Claude Code install + first `/tower help`.
+  - Codex local marketplace install + first `Use Sky Tower help`.
 
 ## Security Notes
 
@@ -221,4 +221,4 @@ Before broad distribution, make these explicit in README:
 - No production source files are modified by install scripts.
 - No network access is required after the repository is cloned.
 - `--repair` and `--force` are explicit opt-in — default install never
-  overwrites non-Pathly-owned files.
+  overwrites non-Sky Tower-owned files.

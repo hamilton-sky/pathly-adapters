@@ -89,22 +89,22 @@ export function AgentForm({ running, onRun, onClose }: Props): JSX.Element {
 
   // Prompt previews for the current agent/skill — read the real core/ .md.
   const agentContent = usePromptContent(
-    agent, 'src/pathly_data/core/agents', agentCatalog, AGENT_FILE_PATHS, {}, projectPath,
+    agent, 'src/sky_tower_data/core/agents', agentCatalog, AGENT_FILE_PATHS, {}, projectPath,
   )
   const skillContent = usePromptContent(
-    skill, 'src/pathly_data/core/skills', skillCatalog, SKILL_FILE_PATHS, SKILL_PROMPTS, projectPath,
+    skill, 'src/sky_tower_data/core/skills', skillCatalog, SKILL_FILE_PATHS, SKILL_PROMPTS, projectPath,
   )
 
   const agentMdEditorPath = agent && projectPath
     ? (() => {
       const rel = findPath(agent, agentCatalog, AGENT_FILE_PATHS)
-      return rel ? `${projectPath}/src/pathly_data/core/agents/${rel}.md` : null
+      return rel ? `${projectPath}/src/sky_tower_data/core/agents/${rel}.md` : null
     })()
     : null
   const skillMdEditorPath = skill && projectPath
     ? (() => {
       const rel = findPath(skill, skillCatalog, SKILL_FILE_PATHS)
-      return rel ? `${projectPath}/src/pathly_data/core/skills/${rel}.md` : null
+      return rel ? `${projectPath}/src/sky_tower_data/core/skills/${rel}.md` : null
     })()
     : null
 
@@ -149,7 +149,7 @@ export function AgentForm({ running, onRun, onClose }: Props): JSX.Element {
   }, [previewOpen, skill, engine, projectPath])
 
   // F2 gate preview — the FULL prompt the server will assemble, in the same order
-  // (start_board_run): composed skill body (skill + abilities + Pathly fragments), then the
+  // (start_board_run): composed skill body (skill + abilities + Sky Tower fragments), then the
   // system prompt, the agent role line, and the task. Showing all of it is what lets a Sections
   // trim send the COMPLETE prompt as the override (the server then uses only that, and does NOT
   // re-append system/agent/task — so no duplication). NOTE: only the agent ROLE line is sent for
@@ -167,7 +167,7 @@ export function AgentForm({ running, onRun, onClose }: Props): JSX.Element {
     const parts: string[] = []
     if (message.trim()) parts.push(`# Task\n\n${message.trim()}`)
     if (sysText.trim()) parts.push(`# System prompt\n\n${sysText.trim()}`)
-    if (skill) parts.push(`# Skill: \`${skill}\`\n\n_The skill body + Pathly fragments compose at spawn._`)
+    if (skill) parts.push(`# Skill: \`${skill}\`\n\n_The skill body + Sky Tower fragments compose at spawn._`)
     if (agent) parts.push(`# Agent: \`${agent}\`\n\n_The agent persona is applied at spawn._`)
     parts.push('---\n_Board context is retrieved and prepended when the agent runs, so it is not shown verbatim above._')
     return parts.join('\n\n')

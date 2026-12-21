@@ -1,7 +1,7 @@
 // PlantUML has no in-process JS renderer, so by default we show the source. On explicit click
 // ("Render via <host>") we encode the source and load the SVG from a PlantUML/Kroki server —
 // the destination is named on the button, so clicking is informed consent. The server URL is
-// configurable (localStorage 'pathly:plantumlServer'); default is the public plantuml.com.
+// configurable (localStorage 'tower:plantumlServer'); default is the public plantuml.com.
 
 import React, { useState } from 'react'
 import { AlertTriangle, ExternalLink } from 'lucide-react'
@@ -12,7 +12,7 @@ const DEFAULT_SERVER = 'https://www.plantuml.com/plantuml'
 
 function serverUrl(): string {
   try {
-    return localStorage.getItem('pathly:plantumlServer')?.trim() || DEFAULT_SERVER
+    return localStorage.getItem('tower:plantumlServer')?.trim() || DEFAULT_SERVER
   } catch {
     return DEFAULT_SERVER
   }

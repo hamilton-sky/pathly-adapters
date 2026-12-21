@@ -7,7 +7,7 @@ The structured JSON parse then falls back to an inner ``modelUsage`` entry and r
 ``parse_result`` regex-recovers the numbers from the raw text when the structured parse yields 0.
 """
 
-from pathly_orchestrator.runner.output import (
+from sky_tower_orchestrator.runner.output import (
     _recover_truncated_claude_usage,
     parse_result,
 )

@@ -42,7 +42,7 @@ interface Props {
    *  is assembled elsewhere (e.g. server-side) and the modal is a confirm-and-preview gate. */
   readOnly?: boolean
   /** Heading → prompt layer, for the Sections editor's tabs/colours + the platform LOCK
-   *  (Pathly's fragments are visible but never uncheckable — dropping one breaks the run). */
+   *  (Sky Tower's fragments are visible but never uncheckable — dropping one breaks the run). */
   headingLayers?: Record<string, PromptLayer>
   /** Optional controls rendered in the footer, left of the buttons (e.g. a per-run progress selector). */
   footerSlot?: ReactNode

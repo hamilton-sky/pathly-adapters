@@ -3,7 +3,7 @@
 A consult may write only under its board's ``feedback/`` folder and post board rows. The
 supervisor does not trust that: ``supervisor/consult_window`` snapshots the git working tree and
 ``HEAD`` before and after the consult's spawn and blames each change that is not under the
-feedback folder, not Pathly's own ``pathly/`` storage, and not inside the declared ``files`` of a
+feedback folder, not Sky Tower's own ``tower/`` storage, and not inside the declared ``files`` of a
 task ``in_progress`` at the window's start or posted before it and claimed during it by another
 run. The window closes only once the consult's process exited. A blamed consult gets no answer
 row: its route
@@ -18,13 +18,13 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token
-from pathly_orchestrator.db.queries.task_waits import park_task
-from pathly_orchestrator.supervisor import consult_run, consult_window
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
+from sky_tower_orchestrator.db.queries.task_waits import park_task
+from sky_tower_orchestrator.supervisor import consult_run, consult_window
 
 BOARD, SCOPE = "feature", "feat-consult-read-only"
 TASK_TEXT = "Build the export button. Files: export.py. Done when: it exports."
@@ -34,7 +34,7 @@ ANSWER = "ANSWER: Stream the rows."
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -61,7 +61,7 @@ def _write(root: Path, rel: str, text: str) -> None:
 def plain(tmp_path: Path) -> Path:
     """A project that is not a git repository."""
     root = tmp_path / "plain"
-    (root / "pathly" / "features" / SCOPE).mkdir(parents=True)
+    (root / "tower" / "features" / SCOPE).mkdir(parents=True)
     return root
 
 
@@ -69,7 +69,7 @@ def plain(tmp_path: Path) -> Path:
 def repo(tmp_path: Path) -> Path:
     """A git-initialised project with a tracked ``app.py`` and one commit."""
     root = tmp_path / "repo"
-    (root / "pathly" / "features" / SCOPE).mkdir(parents=True)
+    (root / "tower" / "features" / SCOPE).mkdir(parents=True)
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "test")
@@ -80,7 +80,7 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _storage(project: Path) -> Path:
-    return project / "pathly" / "features" / SCOPE
+    return project / "tower" / "features" / SCOPE
 
 
 def _parked_question(conn, *, to: str = "architect"):
@@ -134,7 +134,7 @@ class EditingSpawn:
             self.edit(self.project)
         if self.summary is None:  # the consult crashed after its edits
             raise RuntimeError("the consult crashed")
-        from pathly_orchestrator.eventlog import append_event
+        from sky_tower_orchestrator.eventlog import append_event
 
         append_event(
             str(_storage(self.project)),
@@ -291,7 +291,7 @@ def test_another_projects_in_progress_files_do_not_exempt_a_change(
     project's ``app.py``: only the project board and its own feature boards count."""
     _, qid = _parked_question(conn)
     other = tmp_path / "other"
-    (other / "pathly" / "features" / "feat-elsewhere").mkdir(parents=True)
+    (other / "tower" / "features" / "feat-elsewhere").mkdir(parents=True)
     scope = "feat-elsewhere" if board == "feature" else str(other)
     _in_progress_task(conn, ["app.py"], board=board, scope=scope)
 
@@ -306,9 +306,9 @@ def test_another_projects_in_progress_files_do_not_exempt_a_change(
 def test_a_feature_scope_that_is_not_a_plain_folder_name_exempts_nothing(
     conn, repo, scope
 ):
-    """``pathly/features/../..`` names the project root itself, and ``project`` is reserved:
+    """``tower/features/../..`` names the project root itself, and ``project`` is reserved:
     neither is a feature board of this project."""
-    (repo / "pathly" / "features" / "project").mkdir()
+    (repo / "tower" / "features" / "project").mkdir()
     _, qid = _parked_question(conn)
     _in_progress_task(conn, ["app.py"], board="feature", scope=scope)
 
@@ -330,7 +330,7 @@ def test_an_in_progress_task_on_the_project_board_exempts_its_files(conn, repo):
 
 
 def test_a_consult_that_writes_only_its_feedback_folder_is_delivered(conn, repo):
-    """The feedback folder sits under ``pathly/``, so this covers both the feedback rule
+    """The feedback folder sits under ``tower/``, so this covers both the feedback rule
     and the own-storage rule (``_is_own_storage``): either one alone lets it through."""
     tid, qid = _parked_question(conn)
     notes = _storage(repo).relative_to(repo) / "feedback" / "NOTES.md"
@@ -362,7 +362,7 @@ def test_a_change_inside_an_in_progress_tasks_files_is_left_out(conn, repo, when
     def builder_edits(project: Path) -> None:
         if when == "at-start":
             _edit_app(project)
-        else:  # a builder Pathly spawned (so minted a token for) claims the task declaring
+        else:  # a builder Sky Tower spawned (so minted a token for) claims the task declaring
             # a folder and writes inside it
             builder = f"sched-{pending}#1"
             mint_run_token(
@@ -483,8 +483,8 @@ class EarlyAdvanceTerminal:
         import threading
         import time
 
-        from pathly_orchestrator.eventlog import append_event
-        from pathly_orchestrator.supervisor.registry import create_run, drop_run
+        from sky_tower_orchestrator.eventlog import append_event
+        from sky_tower_orchestrator.supervisor.registry import create_run, drop_run
 
         run = create_run(run_id)
         append_event(
@@ -514,7 +514,7 @@ class EarlyAdvanceTerminal:
 
 
 def _start_default(qid: str, project: Path, terminal, monkeypatch) -> dict:
-    from pathly_orchestrator.supervisor import terminal as terminal_mod
+    from sky_tower_orchestrator.supervisor import terminal as terminal_mod
 
     monkeypatch.setattr(terminal_mod, "_run_stage_via_terminal", terminal)
     try:

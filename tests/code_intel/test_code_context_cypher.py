@@ -21,8 +21,8 @@ import pytest
 @pytest.fixture()
 def sent(monkeypatch):
     """The Cypher strings a provider sends, with a graph that answers one row to each."""
-    from pathly_orchestrator.runner import code_context_cli
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner import code_context_cli
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     queries: list[str] = []
 
@@ -50,7 +50,7 @@ def test_a_target_with_a_quote_is_not_queried_at_all(sent, path):
     """The tail of the target would sit inside a double-quoted literal. Whether the tool's lexer
     honours a backslash before a quote is not known here, so no query is made for it.
     """
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     section = CliProvider()._file_section("exe", "proj", path)
 
@@ -59,7 +59,7 @@ def test_a_target_with_a_quote_is_not_queried_at_all(sent, path):
 
 
 def test_a_quote_is_refused_by_the_literal_and_a_backslash_is_escaped():
-    from pathly_orchestrator.runner.code_context_cli import _cypher_literal
+    from sky_tower_orchestrator.runner.code_context_cli import _cypher_literal
 
     assert _cypher_literal('a"b') is None
     assert _cypher_literal('"') is None
@@ -68,7 +68,7 @@ def test_a_quote_is_refused_by_the_literal_and_a_backslash_is_escaped():
 
 
 def test_an_ordinary_target_is_matched_as_before(sent):
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     CliProvider()._file_section("exe", "proj", "/work/repo/src/pkg/mod.py")
 
@@ -86,8 +86,8 @@ def test_a_relative_target_is_hashed_under_the_project_not_the_working_directory
     """The cache key is the file's hash, so the file read is observable: the chief's project
     holds one ``src/x.py``, the server's working directory another.
     """
-    from pathly_orchestrator.runner import code_context_cli
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner import code_context_cli
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     project = tmp_path / "proj"
     server = tmp_path / "server"
@@ -108,8 +108,8 @@ def test_a_relative_target_is_hashed_under_the_project_not_the_working_directory
 
 
 def test_build_block_gives_the_project_to_the_section(monkeypatch, tmp_path):
-    from pathly_orchestrator.runner import code_context_cli
-    from pathly_orchestrator.runner.code_context_cli import CliProvider
+    from sky_tower_orchestrator.runner import code_context_cli
+    from sky_tower_orchestrator.runner.code_context_cli import CliProvider
 
     seen = []
 

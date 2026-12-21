@@ -55,9 +55,9 @@ export function TerminalTabView({ tabId, active, open }: TerminalTabViewProps): 
     if (!isHost || !containerRef.current) return
     const container = containerRef.current
 
-    const writeClip = (text: string): void => { void window.pathly?.clipboard?.write(text) }
+    const writeClip = (text: string): void => { void window.tower?.clipboard?.write(text) }
     const readClip = (cb: (text: string) => void): void => {
-      void window.pathly?.clipboard?.read().then(cb)
+      void window.tower?.clipboard?.read().then(cb)
     }
 
     let savedSel = ''
@@ -72,7 +72,7 @@ export function TerminalTabView({ tabId, active, open }: TerminalTabViewProps): 
       if (sel) {
         writeClip(sel)
       } else {
-        readClip((text) => void window.pathly?.terminal?.write(tabId, text))
+        readClip((text) => void window.tower?.terminal?.write(tabId, text))
       }
     }
 
@@ -87,11 +87,11 @@ export function TerminalTabView({ tabId, active, open }: TerminalTabViewProps): 
         const paths = Array.from(e.dataTransfer.files)
           .map((f) => (f as File & { path?: string }).path ?? f.name)
           .join(' ')
-        if (paths) void window.pathly?.terminal?.write(tabId, paths)
+        if (paths) void window.tower?.terminal?.write(tabId, paths)
         return
       }
       const text = e.dataTransfer?.getData('text/plain') ?? ''
-      if (text) void window.pathly?.terminal?.write(tabId, text)
+      if (text) void window.tower?.terminal?.write(tabId, text)
     }
 
     container.addEventListener('mousedown', handleMouseDown)

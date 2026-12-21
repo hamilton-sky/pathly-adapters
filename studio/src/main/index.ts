@@ -23,6 +23,11 @@ import { autoUpdater } from 'electron-updater'
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged
 
+import { importProfile } from './upgrade'
+
+importProfile(app.getPath('appData'), app.getPath('userData'), app.getPath('home'),
+  getPythonPath(), app.isPackaged ? join(process.resourcesPath, 'upgrade.py')
+    : join(app.getAppPath(), '../src/sky_tower_orchestrator/upgrade.py'))
 initApiConfig()
 
 const DS_MIME: Record<string, string> = {
@@ -73,11 +78,11 @@ function startDsFileServer(slidesRoot: string): Promise<number> {
 
 let fsmServer: ChildProcess | null = null
 
-const FSM_BASE = `http://127.0.0.1:${process.env['PATHLY_FSM_HTTP_PORT'] ?? '8765'}`
+const FSM_BASE = `http://127.0.0.1:${process.env['SKY_TOWER_FSM_HTTP_PORT'] ?? '8765'}`
 
 function isFsmRunning(): Promise<boolean> {
   return new Promise((resolve) => {
-    const port = parseInt(process.env['PATHLY_FSM_HTTP_PORT'] ?? '8765', 10)
+    const port = parseInt(process.env['SKY_TOWER_FSM_HTTP_PORT'] ?? '8765', 10)
     const s = net.connect(port, '127.0.0.1', () => { s.destroy(); resolve(true) })
     s.on('error', () => resolve(false))
   })
@@ -88,7 +93,7 @@ async function shutdownExistingFsm(): Promise<void> {
     await fetch(`${FSM_BASE}/shutdown`, {
       method: 'POST',
       signal: AbortSignal.timeout(800),
-      headers: { 'X-Pathly-Secret': getApiSecret() },
+      headers: { 'X-Tower-Secret': getApiSecret() },
     })
     await new Promise((r) => setTimeout(r, 400))
   } catch {
@@ -110,7 +115,7 @@ function forceKillPort(port: number): void {
 }
 
 function startFsmServer(): void {
-  fsmServer = spawn(getPythonPath(), ['-m', 'pathly_orchestrator.http_server'], {
+  fsmServer = spawn(getPythonPath(), ['-m', 'sky_tower_orchestrator.http_server'], {
     env: { ...process.env },
     stdio: 'pipe'
   })
@@ -160,7 +165,7 @@ function createWindow(projectPath?: string): BrowserWindow {
     height: 800,
     minWidth: 920,
     minHeight: 580,
-    title: 'Pathly Studio',
+    title: 'Sky Tower',
     titleBarStyle: 'hidden',
     titleBarOverlay: {
       color: '#0B0F1A',       // darkTheme.bgMantle
@@ -219,7 +224,7 @@ app.whenReady().then(async () => {
     const stillRunning = await isFsmRunning()
     if (stillRunning) {
       console.log('[FSM] graceful shutdown failed — force-killing port')
-      const port = parseInt(process.env['PATHLY_FSM_HTTP_PORT'] ?? '8765', 10)
+      const port = parseInt(process.env['SKY_TOWER_FSM_HTTP_PORT'] ?? '8765', 10)
       forceKillPort(port)
       await new Promise((r) => setTimeout(r, 300))
     }
@@ -301,7 +306,7 @@ function registerIpcHandlers(win: BrowserWindow): void {
     const slideWin = new BrowserWindow({
       width: 1280,
       height: 740,
-      title: 'Pathly Studio',
+      title: 'Sky Tower',
       autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false },
     })
@@ -326,7 +331,7 @@ function registerIpcHandlers(win: BrowserWindow): void {
     const os = await import('os')
     const fsSync = await import('fs')
     const { join } = await import('path')
-    const tmpPath = join(os.tmpdir(), `pathly-img-${Date.now()}.png`)
+    const tmpPath = join(os.tmpdir(), `tower-img-${Date.now()}.png`)
     fsSync.writeFileSync(tmpPath, img.toPNG())
     return tmpPath
   })

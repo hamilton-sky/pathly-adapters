@@ -4,7 +4,7 @@ import type { PromptPreset } from '../shared/PromptActionConfig/presetTypes'
 import { useProjectStore } from '../../store/projectStore'
 
 export const SPLIT_PROMPT_TEMPLATE = [
-  `You are restructuring a Pathly skill file into well-organized sections.`,
+  `You are restructuring a Sky Tower skill file into well-organized sections.`,
   ``,
   `Read the file at: {{FILE}}`,
   ``,
@@ -47,7 +47,7 @@ export function deriveLineNumber(fileBody: string, anchorText: string): number {
 export function getSpawnCwd(filePath: string): string {
   // Prefer the OPEN project root. One-shot telemetry is grouped (and shown in the Monitor's
   // RECENT list) by EXACT project_root — so a spawn cwd of the file's OWN directory (a file in
-  // docs/ or src/, outside any /pathly/ feature tree) mis-scoped the run's invocation and it
+  // docs/ or src/, outside any /tower/ feature tree) mis-scoped the run's invocation and it
   // never appeared in history. Editor actions address the file by ABSOLUTE path, so running the
   // CLI at the project root is safe and makes the scope consistent.
   try {
@@ -57,13 +57,13 @@ export function getSpawnCwd(filePath: string): string {
     /* store unavailable — fall back to the path heuristic below */
   }
   const norm = filePath.replace(/\\/g, '/')
-  // Fallback: anchor on the /pathly/ segment (features/, plans/, debugs/, …); else the file dir.
-  const pathlyIdx = norm.indexOf('/pathly/')
-  return pathlyIdx !== -1 ? norm.slice(0, pathlyIdx) : norm.slice(0, norm.lastIndexOf('/'))
+  // Fallback: anchor on the /tower/ segment (features/, plans/, debugs/, …); else the file dir.
+  const towerIdx = norm.indexOf('/tower/')
+  return towerIdx !== -1 ? norm.slice(0, towerIdx) : norm.slice(0, norm.lastIndexOf('/'))
 }
 
-export const STORAGE_KEY_SPLIT   = 'pathly:prompt_override_split'
-export const STORAGE_KEY_ANALYZE = 'pathly:prompt_override_analyze'
+export const STORAGE_KEY_SPLIT   = 'tower:prompt_override_split'
+export const STORAGE_KEY_ANALYZE = 'tower:prompt_override_analyze'
 
 const snippet = (s: string, n = 160): string => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
@@ -76,7 +76,7 @@ const snippet = (s: string, n = 160): string => (s.length > n ? s.slice(0, n - 1
 // main/ipc/engineFailure.ts, which the spawn gate uses to decide whether to RETRY. The two
 // cannot share a module — tsconfig scopes the main and renderer bundles apart. If the gate
 // retries a class of failure this function still calls "no file written", the toast blames
-// Pathly for an upstream fault, which is exactly the confusion this wording exists to prevent.
+// Sky Tower for an upstream fault, which is exactly the confusion this wording exists to prevent.
 export function describeAgentFailure(action: string, fileName: string, exitCode?: number, tail?: string): string {
   const last = (tail ?? '').trim()
   const low = last.toLowerCase()

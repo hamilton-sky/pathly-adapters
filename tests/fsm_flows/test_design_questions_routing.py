@@ -33,7 +33,7 @@ FLOWS = [
 
 def _routing(flow: str) -> dict:
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath(f"core/flows/{flow}.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -64,7 +64,7 @@ def test_designer_keeps_an_inbound_file_wherever_a_designer_runs(flow):
     """Routing DESIGN_QUESTIONS away from the designer must not strand the role: every
     flow with a designer stage still has DESIGN_FEEDBACK.md pointed at them."""
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath(f"core/flows/{flow}.flow.yaml")
         .read_text(encoding="utf-8")
     )

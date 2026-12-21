@@ -1,4 +1,4 @@
-"""Unit tests for pathly_orchestrator.runner."""
+"""Unit tests for sky_tower_orchestrator.runner."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 
-import pathly_orchestrator.runner as runner_mod
-from pathly_orchestrator.runner import (
+import sky_tower_orchestrator.runner as runner_mod
+from sky_tower_orchestrator.runner import (
     handle_blocked,
     handle_decide,
     invoke_agent,
@@ -20,9 +20,9 @@ from pathly_orchestrator.runner import (
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-_NEXT_ACTION_PATH = "pathly_orchestrator.runner.next_action"
-_COMPLETE_STAGE_PATH = "pathly_orchestrator.runner.complete_stage"
-_INVOKE_AGENT_PATH = "pathly_orchestrator.runner.invoke_agent"
+_NEXT_ACTION_PATH = "sky_tower_orchestrator.runner.next_action"
+_COMPLETE_STAGE_PATH = "sky_tower_orchestrator.runner.complete_stage"
+_INVOKE_AGENT_PATH = "sky_tower_orchestrator.runner.invoke_agent"
 
 
 def _na_state(state: str = "STORMING") -> dict:
@@ -195,7 +195,7 @@ def test_resolve_stage_exceeds_max_feedback_rounds(tmp_path):
     with (
         patch(_COMPLETE_STAGE_PATH, side_effect=cs_calls),
         patch(_INVOKE_AGENT_PATH),
-        patch("pathly_orchestrator.runner._storage_path", return_value=tmp_path),
+        patch("sky_tower_orchestrator.runner._storage_path", return_value=tmp_path),
         patch("builtins.input", return_value=""),
     ):
         result = resolve_stage(
@@ -233,14 +233,14 @@ def test_invoke_agent_nonzero_exit():
             invoke_agent("do stuff", "/proj", "claude-sonnet-4-6")
 
 
-# ── invoke_agent: PATHLY_PROJECT_ROOT reaches the child (billing fallback) ───
+# ── invoke_agent: SKY_TOWER_PROJECT_ROOT reaches the child (billing fallback) ───
 
 
-def test_invoke_agent_sets_pathly_project_root_for_the_stop_hook():
-    """pathly-run has no gate-billing chokepoint (no /runner/terminal/result — it
+def test_invoke_agent_sets_tower_project_root_for_the_stop_hook():
+    """tower-run has no gate-billing chokepoint (no /runner/terminal/result — it
     invokes the adapter directly) — the interactive stop hook is its ONLY cost
-    source, and the hook needs PATHLY_PROJECT_ROOT in ITS OWN env to find the
-    active feature. Without this, a pathly-run session billed nothing at all."""
+    source, and the hook needs SKY_TOWER_PROJECT_ROOT in ITS OWN env to find the
+    active feature. Without this, a tower-run session billed nothing at all."""
     mock_proc = MagicMock()
     mock_proc.communicate.return_value = (b"{}", None)
     mock_proc.returncode = 0
@@ -248,7 +248,7 @@ def test_invoke_agent_sets_pathly_project_root_for_the_stop_hook():
         invoke_agent("do stuff", "/proj/root", "claude-sonnet-4-6")
 
     _, kwargs = mock_popen.call_args
-    assert kwargs["env"]["PATHLY_PROJECT_ROOT"] == "/proj/root"
+    assert kwargs["env"]["SKY_TOWER_PROJECT_ROOT"] == "/proj/root"
 
 
 def test_invoke_agent_preserves_the_rest_of_the_parent_environment():
@@ -362,7 +362,7 @@ def test_tail_agent_done_yields_and_stops(tmp_path):
     import threading
     import time
     import json
-    from pathly_orchestrator.runner import tail_agent_done
+    from sky_tower_orchestrator.runner import tail_agent_done
 
     events_file = tmp_path / "EVENTS.jsonl"
     build_start = {"type": "BUILD_START", "ts": "2026-01-01T00:00:00Z"}
@@ -401,7 +401,7 @@ def test_tail_agent_done_yields_and_stops(tmp_path):
 
 def test_pipeline_history_block_format(tmp_path):
     import json
-    from pathly_orchestrator.runner import build_pipeline_history_block
+    from sky_tower_orchestrator.runner import build_pipeline_history_block
 
     events_path = tmp_path / "EVENTS.jsonl"
     entries = [
@@ -444,7 +444,7 @@ def test_pipeline_history_block_format(tmp_path):
 
 def test_pipeline_history_empty_when_no_events(tmp_path):
     import json
-    from pathly_orchestrator.runner import build_pipeline_history_block
+    from sky_tower_orchestrator.runner import build_pipeline_history_block
 
     # Non-existent path returns ""
     assert build_pipeline_history_block(str(tmp_path / "nonexistent.jsonl")) == ""

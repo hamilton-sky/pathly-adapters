@@ -48,7 +48,7 @@ export function attachProgress(
   let detail = ''
   let lastPushed = ''
   let lastPushTs = 0
-  const dataUnsub = window.pathly.terminal.onData(tabId, (chunk: string) => {
+  const dataUnsub = window.tower.terminal.onData(tabId, (chunk: string) => {
     const line = lastMeaningfulLine(chunk)
     if (!line) return
     detail = line

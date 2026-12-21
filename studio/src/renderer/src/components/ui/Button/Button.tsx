@@ -33,7 +33,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={clsx('pathly-btn', styles.btn, styles[variant], styles[size], uiStyles.focusVisible, loading && styles.loading)}
+      className={clsx('tower-btn', styles.btn, styles[variant], styles[size], uiStyles.focusVisible, loading && styles.loading)}
       style={style}
       disabled={disabled || loading}
       onClick={onClick}

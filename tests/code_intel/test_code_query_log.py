@@ -6,7 +6,7 @@ alone means the backend is *wired*; the `hit`/`miss` marker is what tells a watc
 the query got *usable structure* (or degraded to Grep). This locks that marker.
 """
 
-from pathly_orchestrator.http_server.blueprints.code.query import _query_log_text
+from sky_tower_orchestrator.http_server.blueprints.code.query import _query_log_text
 
 
 def test_log_text_marks_hit_when_backend_returned_data():

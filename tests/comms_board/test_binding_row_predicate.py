@@ -26,7 +26,7 @@ from binding_support import (
 @pytest.fixture(autouse=True)
 def _recency_path(monkeypatch):
     """No embedding model: the Context channel falls back to recency (and no download is tried)."""
-    import pathly_orchestrator.runner.embeddings as emb
+    import sky_tower_orchestrator.runner.embeddings as emb
 
     monkeypatch.setattr(emb, "embed_async", lambda *a, **k: None)
     monkeypatch.setattr(emb, "embed", lambda *a, **k: None)
@@ -45,13 +45,13 @@ def _recency_path(monkeypatch):
     ],
 )
 def test_only_a_binding_of_one_is_binding(row, expected):
-    from pathly_orchestrator.runner.comms_binding import is_binding_row
+    from sky_tower_orchestrator.runner.comms_binding import is_binding_row
 
     assert is_binding_row(row) is expected
 
 
 def test_the_mark_is_defined_once_and_the_three_modules_use_it():
-    from pathly_orchestrator.runner import (
+    from sky_tower_orchestrator.runner import (
         comms_binding,
         comms_context,
         comms_formatters,
@@ -66,7 +66,7 @@ def test_the_mark_is_defined_once_and_the_three_modules_use_it():
 
 
 def test_the_governance_module_imports_the_formatter_at_the_top_of_the_file():
-    from pathly_orchestrator.runner import comms_governance
+    from sky_tower_orchestrator.runner import comms_governance
 
     top = ast.parse(inspect.getsource(comms_governance)).body
     names = [
@@ -79,8 +79,8 @@ def test_the_governance_module_imports_the_formatter_at_the_top_of_the_file():
 
 
 def test_a_pending_row_with_a_binding_of_two_stays_in_the_pending_half():
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.runner.comms_governance import governance_decisions
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.runner.comms_governance import governance_decisions
 
     ordinary = post("An ordinary pending decision.", acked=False)
     odd = post("A pending decision whose binding is two.", binding=2, acked=False)

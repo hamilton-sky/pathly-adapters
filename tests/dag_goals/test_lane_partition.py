@@ -18,7 +18,7 @@ import json
 
 import pytest
 
-from pathly_orchestrator.supervisor.lane_partition import audit_lane_partition
+from sky_tower_orchestrator.supervisor.lane_partition import audit_lane_partition
 
 
 def _post(client, **over):
@@ -35,14 +35,14 @@ def _post(client, **over):
 
 @pytest.fixture
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     with app.test_client() as c:
         yield c
 
 
 def _task(conn, scope, text, lane=None, files=None, depends_on=None):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -64,7 +64,7 @@ def _task(conn, scope, text, lane=None, files=None, depends_on=None):
 
 
 def test_post_message_persists_lane_and_files():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     mid = _task(conn, "w1", "t", lane="backend", files=["src/api.py"])
@@ -77,7 +77,7 @@ def test_post_message_persists_lane_and_files():
 
 def test_comms_post_route_forwards_lane_and_files(client):
     """The route is the ONLY path an agent has — a column it drops may as well not exist."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     resp = _post(
         client,
@@ -99,7 +99,7 @@ def test_comms_post_route_forwards_lane_and_files(client):
 
 def test_omitting_both_is_still_accepted(client):
     """Back-compat: every existing caller posts neither field."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     assert _post(client, text="no footprint").status_code == 200
     row = (
@@ -131,7 +131,7 @@ def test_route_rejects_malformed_lane_or_files(client, bad, field):
 
 
 def test_disjoint_lanes_are_safe():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     _task(conn, "ok", "backend work", lane="backend", files=["src/api.py"])
@@ -145,7 +145,7 @@ def test_disjoint_lanes_are_safe():
 
 def test_overlapping_files_in_different_lanes_is_a_conflict():
     """The exact hazard: two lanes, same file — the scheduler would run them at once."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     a = _task(conn, "clash", "A", lane="backend", files=["src/api.py"])
@@ -161,7 +161,7 @@ def test_overlapping_files_in_different_lanes_is_a_conflict():
 
 def test_overlapping_files_in_the_SAME_lane_is_safe():
     """Same lane is exactly how a planner declares 'these must not run together'."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     _task(conn, "sharedlane", "A", lane="backend", files=["src/api.py"])
@@ -173,7 +173,7 @@ def test_overlapping_files_in_the_SAME_lane_is_safe():
 
 def test_directory_containment_counts_as_overlap():
     """`file_claims` treats `src/api` as covering `src/api/routes.py` — so must the audit."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     _task(conn, "dirs", "A", lane="one", files=["src/api"])
@@ -184,7 +184,7 @@ def test_directory_containment_counts_as_overlap():
 
 def test_an_undeclared_footprint_is_unsafe_not_assumed_fine():
     """No declared files = unknown footprint = the WILDCARD that overlaps everything."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     _task(conn, "undecl", "A", lane="backend", files=["src/api.py"])
@@ -202,7 +202,7 @@ def test_todays_production_dag_audits_as_unsafe():
     This is why Phase D could not be a one-line isolation swap — on this data
     `LaneIsolation` would have run every task at once with no footprint to check.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     for n in range(4):
@@ -215,14 +215,14 @@ def test_todays_production_dag_audits_as_unsafe():
 
 def test_an_empty_frontier_is_safe():
     """A drained board must not read as unsafe — that would block on nothing."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     assert audit_lane_partition(get_db(), "feature", "nothing-here")["safe"] is True
 
 
 def test_blocked_tasks_are_not_audited():
     """Only the READY frontier can run concurrently; `depends_on` already serialises the rest."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     first = _task(conn, "dep", "first", lane="one", files=["src/shared.py"])

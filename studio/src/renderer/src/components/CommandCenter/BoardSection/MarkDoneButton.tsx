@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, CheckCircle2 } from 'lucide-react'
-import { markFeatureDone } from '../../../services/pathlyApi'
+import { markFeatureDone } from '../../../services/towerApi'
 import s from './MarkDoneButton.module.css'
 
 type Phase = 'idle' | 'confirm' | 'busy' | 'done'

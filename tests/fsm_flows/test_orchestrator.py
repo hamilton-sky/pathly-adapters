@@ -9,10 +9,10 @@ import jsonschema
 import pytest
 
 from _paths import SRC
-from pathly_orchestrator.state import VALID_STATES, TRANSITIONS, STATES
-from pathly_orchestrator import eventlog as el
+from sky_tower_orchestrator.state import VALID_STATES, TRANSITIONS, STATES
+from sky_tower_orchestrator import eventlog as el
 
-SCHEMA_PATH = SRC / "pathly_data" / "schemas" / "state.schema.json"
+SCHEMA_PATH = SRC / "sky_tower_data" / "schemas" / "state.schema.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
@@ -122,7 +122,7 @@ def test_write_state_accepts_valid_state(tmp_path):
     _write_state_in_tmp(
         tmp_path, "feat", {"current": "BUILDING", "feature": "feat", "rigor": "lite"}
     )
-    # Read back via public API — works in both normal and PATHLY_DB_ONLY=1 mode
+    # Read back via public API — works in both normal and SKY_TOWER_DB_ONLY=1 mode
     original_plans = el._plans_dir
     el._plans_dir = lambda: tmp_path / "plans"
     try:

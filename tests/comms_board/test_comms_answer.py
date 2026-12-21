@@ -18,7 +18,7 @@ import pytest
 def _no_async_embed(monkeypatch):
     """Stub embed_async so posting a message never spawns a daemon thread that
     races the per-test DB reset (mirrors test_comms_supersede)."""
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -26,7 +26,7 @@ def _no_async_embed(monkeypatch):
 @pytest.fixture()
 def client():
     """Flask test client. DB is isolated per-test by the autouse conftest fixture."""
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -37,7 +37,7 @@ def client():
 def spy(monkeypatch):
     """Spy on the comms SSE broadcast as imported into messages_crud — the answer
     route calls _broadcast_comms(scope, payload) through that module-bound name."""
-    import pathly_orchestrator.http_server.blueprints.comms.messages_crud as mc
+    import sky_tower_orchestrator.http_server.blueprints.comms.messages_crud as mc
 
     events: list[tuple[str, dict]] = []
     monkeypatch.setattr(

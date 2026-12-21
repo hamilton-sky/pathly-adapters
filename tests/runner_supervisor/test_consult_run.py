@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.app_settings import set_agent_model
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.comms_tasks import claim_task
-from pathly_orchestrator.db.queries.task_waits import park_task
-from pathly_orchestrator.supervisor import consult_run
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.app_settings import set_agent_model
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+from sky_tower_orchestrator.db.queries.task_waits import park_task
+from sky_tower_orchestrator.supervisor import consult_run
 
 BOARD, SCOPE = "feature", "feat-consult-run"
 TASK_TEXT = "Build the export button. Files: export.py. Done when: it exports."
@@ -30,7 +30,7 @@ QUESTION_TEXT = "Should the export stream rows or buffer the whole file?"
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -42,12 +42,12 @@ def conn():
 
 @pytest.fixture()
 def project(tmp_path: Path) -> Path:
-    (tmp_path / "pathly" / "features" / SCOPE).mkdir(parents=True)
+    (tmp_path / "tower" / "features" / SCOPE).mkdir(parents=True)
     return tmp_path
 
 
 def _storage(project: Path) -> Path:
-    return project / "pathly" / "features" / SCOPE
+    return project / "tower" / "features" / SCOPE
 
 
 def _parked_question(conn, *, to: str = "architect", park: bool = True):
@@ -95,7 +95,7 @@ class FakeSpawn:
         if self.error is not None:
             raise self.error
         if self.summary is not None:
-            from pathly_orchestrator.eventlog import append_event
+            from sky_tower_orchestrator.eventlog import append_event
 
             append_event(
                 str(_storage(self.project)),
@@ -337,7 +337,7 @@ def test_otherwise_the_consult_runs_on_claude_sonnet(conn, project, adapter):
 
 
 def _agent_done(project: Path, run_id: str, summary: str, **extra) -> None:
-    from pathly_orchestrator.eventlog import append_event
+    from sky_tower_orchestrator.eventlog import append_event
 
     append_event(
         str(_storage(project)),
@@ -457,7 +457,7 @@ def test_a_spawn_that_fails_after_the_question_moved_on_keeps_its_end(conn, proj
 
 
 def test_a_failed_answer_post_leaves_no_decision_row(conn, project, monkeypatch):
-    from pathly_orchestrator.db.queries import comms_messages as cm
+    from sky_tower_orchestrator.db.queries import comms_messages as cm
 
     _, qid = _parked_question(conn)
     real = cm.post_message

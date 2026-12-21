@@ -1,0 +1,106 @@
+version: 1
+flow: consultation
+storage_path: tower/{topic}/
+# Consultation flow — the HEAVY decomposer (GOALS-DAG-EXECUTORS §2, §6).
+# PO → architect → researcher → designer → planner fills the board with the goal's
+# knowledge artifacts AND the task DAG (the planner is the terminal stage; its
+# plan.md Step 6 seeds type=goal + type=task messages). A human review gate follows.
+# The light alternative is a single planner run (just the DAG, fast).
+states:
+  - PO_DISCUSSING
+  - ARCHITECTING
+  - RESEARCHING
+  - DESIGNING
+  - PLANNING
+  # NO_DAG_SEEDED: the planner ran but posted no task DAG (or no goal_id reached it).
+  # A LOUD terminal failure instead of silently re-looping PLANNING (or falsely
+  # completing) — the DAG-seed depends on the planner AGENT posting tasks, and if it
+  # skips that, the decompose has failed its core deliverable and must stop visibly.
+  - NO_DAG_SEEDED
+  - DONE
+transitions:
+  PO_DISCUSSING:
+    - ARCHITECTING
+  ARCHITECTING:
+    - RESEARCHING
+  RESEARCHING:
+    - DESIGNING
+  DESIGNING:
+    - PLANNING
+  PLANNING:
+    - DONE
+    - NO_DAG_SEEDED
+  NO_DAG_SEEDED: []
+  DONE: []
+agent_map:
+  PO_DISCUSSING: planning/po
+  ARCHITECTING: team/architect
+  RESEARCHING: team/research
+  DESIGNING: team/design
+  PLANNING: planning/plan
+role_map:
+  PO_DISCUSSING: po
+  ARCHITECTING: architect
+  RESEARCHING: web-researcher
+  DESIGNING: designer
+  PLANNING: planner
+# Per-stage CLI routing (multi-adapter). `default` is REQUIRED by the FSM validator
+# (fsm/state.py). PO discussion + design run on codex; the rest fall through to claude.
+adapter_map:
+  default: claude
+  PO_DISCUSSING: codex
+  DESIGNING: codex
+feedback_routing:
+  HUMAN_QUESTIONS: human
+  BLOCKED_ON_HUMAN: human
+  ARCH_QUESTION: architect
+  # utilities/meet.md's escalation writes feedback/ARCH_FEEDBACK.md (its option [1],
+  # "routes to architect") into ANY feature regardless of flow, and it is the canonical
+  # [ARCH] file in fragments/feedback-protocol.md. Unrouted here, it hit the
+  # "Unrecognized feedback file" fallback and reached a human as a generic
+  # review-manually note instead of the architect the user asked for.
+  ARCH_FEEDBACK: architect
+  PO_QUESTIONS: po
+  # DESIGN_QUESTIONS.md is the builder's [ARCH]-tagged technical blocker (written by
+  # team/build.md + development/build.md), so it resolves to the ARCHITECT in every
+  # flow. It used to route to `designer` here, contradicting both its writers' [ARCH]
+  # tag and utilities/meet.md's documented "-> routes to architect". DESIGN_FEEDBACK
+  # keeps the designer reachable, matching team.flow.yaml/team-build.flow.yaml.
+  DESIGN_QUESTIONS: architect
+  DESIGN_FEEDBACK: designer
+  IMPL_QUESTIONS: planner
+# Each stage advances on its default edge once its artifact is written; the stage
+# skill calls `tower-fsm-call complete-stage` to move on. Optional content gates
+# below keep a stage from advancing until its primary artifact exists.
+transition_rules:
+  PO_DISCUSSING:
+    on_content:
+      - file: PO_NOTES.md
+        contains: '#'
+        next: ARCHITECTING
+    default: PO_DISCUSSING
+  ARCHITECTING:
+    default: RESEARCHING
+  RESEARCHING:
+    default: DESIGNING
+  DESIGNING:
+    on_content:
+      - file: DESIGN.md
+        contains: '## Design System Output'
+        next: PLANNING
+    default: DESIGNING
+  PLANNING:
+    on_board_count:
+      op: gt
+      compare_to: 0
+      next: DONE
+    # Planner completed but seeded 0 tasks (or no goal_id) -> route to the loud
+    # NO_DAG_SEEDED terminal instead of silently re-running PLANNING forever.
+    default: NO_DAG_SEEDED
+transition_actions:
+  PLANNING->DONE:
+    - skill: archive-artifacts
+scope_gate:
+  exempt_prefixes: []
+gates: {}
+_comments: []

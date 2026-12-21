@@ -23,14 +23,14 @@ import pytest
 def _no_async(monkeypatch):
     """Stub async indexing so tests stay synchronous."""
     try:
-        import pathly_orchestrator.runner.embeddings as _emb_mod
+        import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
         monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
         monkeypatch.setattr(_emb_mod, "embed", lambda text: None)
     except Exception:
         pass
     try:
-        import pathly_orchestrator.runner.hydrate as _hyd_mod
+        import sky_tower_orchestrator.runner.hydrate as _hyd_mod
 
         monkeypatch.setattr(_hyd_mod, "index_artifact_async", lambda *a, **k: None)
     except Exception:
@@ -39,7 +39,7 @@ def _no_async(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -48,16 +48,16 @@ def client():
 
 @pytest.fixture()
 def conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 @pytest.fixture()
 def plan_dir(tmp_path):
-    """Create pathly/plans/<scope>/ and return (base, scope, plan_root)."""
+    """Create tower/plans/<scope>/ and return (base, scope, plan_root)."""
     scope = "fix-regression-test"
-    plan_root = tmp_path / "pathly" / "plans" / scope
+    plan_root = tmp_path / "tower" / "plans" / scope
     plan_root.mkdir(parents=True)
     return tmp_path, scope, plan_root
 
@@ -72,60 +72,60 @@ class TestSafePlanPath:
 
     def test_dotdot_scope_returns_none(self, tmp_path):
         """A traversal scope like '../../etc' must return None."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         result = safe_plan_path("../../etc", "file.md", str(tmp_path))
         assert result is None
 
     def test_slash_in_scope_returns_none(self, tmp_path):
         """A scope containing a slash ('a/b') must return None."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         result = safe_plan_path("a/b", "file.md", str(tmp_path))
         assert result is None
 
     def test_dotdot_artifact_returns_none(self, tmp_path):
         """An artifact like '../x.md' must return None."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         result = safe_plan_path("my-scope", "../x.md", str(tmp_path))
         assert result is None
 
     def test_absolute_scope_returns_none(self, tmp_path):
         """An absolute scope path must return None."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         result = safe_plan_path("/etc", "file.md", str(tmp_path))
         assert result is None
 
     def test_absolute_artifact_returns_none(self, tmp_path):
         """An absolute artifact path must return None."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         result = safe_plan_path("my-scope", "/etc/passwd", str(tmp_path))
         assert result is None
 
     def test_no_project_root_returns_none(self):
         """When project_root is falsy, safe_plan_path must return None."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         assert safe_plan_path("my-scope", "file.md", None) is None
         assert safe_plan_path("my-scope", "file.md", "") is None
 
     def test_clean_inputs_return_path(self, tmp_path):
         """Clean scope + artifact returns the expected absolute path."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         result = safe_plan_path("my-feature", "PLAN.md", str(tmp_path))
         assert result is not None
         expected = os.path.realpath(
-            os.path.join(str(tmp_path), "pathly", "plans", "my-feature", "PLAN.md")
+            os.path.join(str(tmp_path), "tower", "plans", "my-feature", "PLAN.md")
         )
         assert result == expected
 
     def test_backslash_in_artifact_returns_none(self, tmp_path):
         """A backslash in artifact must be rejected."""
-        from pathly_orchestrator.runner.hydrate import safe_plan_path
+        from sky_tower_orchestrator.runner.hydrate import safe_plan_path
 
         result = safe_plan_path("my-scope", "sub\\file.md", str(tmp_path))
         assert result is None
@@ -140,7 +140,7 @@ class TestFix1Integration:
         """A /comms/post with a traversal scope in context_refs must NOT create
         a comms_artifacts row with a path outside the plan tree."""
         scope = "safe-scope"
-        plan_root = tmp_path / "pathly" / "plans" / scope
+        plan_root = tmp_path / "tower" / "plans" / scope
         plan_root.mkdir(parents=True)
 
         # craft a ref with a malicious scope embedded in the artifact name
@@ -167,7 +167,7 @@ class TestFix1Integration:
             path_val = row["path"] or ""
             norm = path_val.replace("\\", "/")
             assert (
-                "/pathly/plans/" in norm or path_val == ""
+                "/tower/plans/" in norm or path_val == ""
             ), f"Sentinel row with out-of-tree path created: {path_val}"
 
     def test_section_endpoint_traversal_scope_returns_400(
@@ -177,7 +177,7 @@ class TestFix1Integration:
         base, scope, plan_root = plan_dir
 
         monkeypatch.setattr(
-            "pathly_orchestrator.runner.hydrate._resolve_plan_root",
+            "sky_tower_orchestrator.runner.hydrate._resolve_plan_root",
             lambda sc, pr=None: str(plan_root),
         )
 
@@ -205,9 +205,9 @@ class TestFix2StaleIndexWipe:
 
     def test_mtime_bump_preserves_section_index(self, plan_dir, monkeypatch):
         """After mtime-bump (same content), get_artifact_sections still returns rows."""
-        from pathly_orchestrator.db.connection import get_db
-        from pathly_orchestrator.db.queries.comms import get_artifact_sections
-        from pathly_orchestrator.runner.hydrate import ensure_indexed
+        from sky_tower_orchestrator.db.connection import get_db
+        from sky_tower_orchestrator.db.queries.comms import get_artifact_sections
+        from sky_tower_orchestrator.runner.hydrate import ensure_indexed
 
         base, scope, plan_root = plan_dir
         content = "## Phase 1\nbody content here\n## Phase 2\nmore body\n"
@@ -258,12 +258,12 @@ class TestFix3DuplicateExplicitAnchors:
 
     def test_duplicate_explicit_anchors_get_suffix(self):
         """Two sections with the same explicit anchor produce 'dup' and 'dup-2'."""
-        from pathly_orchestrator.runner.sections import parse_sections
+        from sky_tower_orchestrator.runner.sections import parse_sections
 
         text = (
-            '<!-- pathly:anchor id="dup" -->\n'
+            '<!-- tower:anchor id="dup" -->\n'
             "## First Section\nbody1\n"
-            '<!-- pathly:anchor id="dup" -->\n'
+            '<!-- tower:anchor id="dup" -->\n'
             "## Second Section\nbody2\n"
         )
         sections = parse_sections(text)
@@ -275,18 +275,18 @@ class TestFix3DuplicateExplicitAnchors:
     def test_duplicate_explicit_anchors_reindex_no_unique_error(self, plan_dir):
         """reindex_artifact_sections succeeds when two explicit anchors collide."""
         import uuid
-        from pathly_orchestrator.db.connection import get_db
-        from pathly_orchestrator.db.queries.comms import (
+        from sky_tower_orchestrator.db.connection import get_db
+        from sky_tower_orchestrator.db.queries.comms import (
             reindex_artifact_sections,
             find_or_create_artifact_by_path,
         )
-        from pathly_orchestrator.runner.sections import parse_sections
+        from sky_tower_orchestrator.runner.sections import parse_sections
 
         base, scope, plan_root = plan_dir
         text = (
-            '<!-- pathly:anchor id="dup" -->\n'
+            '<!-- tower:anchor id="dup" -->\n'
             "## First Section\nbody1\n"
-            '<!-- pathly:anchor id="dup" -->\n'
+            '<!-- tower:anchor id="dup" -->\n'
             "## Second Section\nbody2\n"
         )
         md_path = plan_root / "DUP_ANCHOR.md"

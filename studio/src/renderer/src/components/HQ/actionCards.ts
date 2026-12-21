@@ -1,4 +1,4 @@
-// Run / Cancel for HQ operator confirm cards (pathly/features/local-operator).
+// Run / Cancel for HQ operator confirm cards (tower/features/local-operator).
 // Nothing runs without the user's click: Run asks the server to revalidate and
 // execute (POST /hq/actions/run — a changed board makes the card `stale`), and
 // a Studio-run action (diagrams) runs here once approved, then is reported for

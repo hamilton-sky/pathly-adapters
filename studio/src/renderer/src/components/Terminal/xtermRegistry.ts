@@ -63,9 +63,9 @@ export function getOrCreate(tabId: string, opts: { fontSize?: number } = {}): Xt
   // Clipboard key handlers — attached once per instance, survives host swaps
   xterm.attachCustomKeyEventHandler((event: KeyboardEvent) => {
     if (event.type !== 'keydown') return true
-    const writeClip = (text: string): void => { void window.pathly?.clipboard?.write(text) }
+    const writeClip = (text: string): void => { void window.tower?.clipboard?.write(text) }
     const readClip = (cb: (text: string) => void): void => {
-      void window.pathly?.clipboard?.read().then(cb)
+      void window.tower?.clipboard?.read().then(cb)
     }
     if (event.ctrlKey && !event.shiftKey && event.key === 'c') {
       const sel = xterm.getSelection()
@@ -74,8 +74,8 @@ export function getOrCreate(tabId: string, opts: { fontSize?: number } = {}): Xt
     }
     if (event.ctrlKey && !event.shiftKey && event.key === 'v') {
       void (async () => {
-        const imgPath = await window.pathly?.clipboard?.readImagePath()
-        if (imgPath) void window.pathly?.terminal?.write(tabId, imgPath)
+        const imgPath = await window.tower?.clipboard?.readImagePath()
+        if (imgPath) void window.tower?.terminal?.write(tabId, imgPath)
         // For plain text, let xterm's native paste event handle it via onData
       })()
       return false
@@ -87,8 +87,8 @@ export function getOrCreate(tabId: string, opts: { fontSize?: number } = {}): Xt
     }
     if (event.ctrlKey && event.shiftKey && event.key === 'V') {
       void (async () => {
-        const imgPath = await window.pathly?.clipboard?.readImagePath()
-        if (imgPath) void window.pathly?.terminal?.write(tabId, imgPath)
+        const imgPath = await window.tower?.clipboard?.readImagePath()
+        if (imgPath) void window.tower?.terminal?.write(tabId, imgPath)
         // For plain text, let xterm's native paste event handle it via onData
       })()
       return false
@@ -106,7 +106,7 @@ export function getOrCreate(tabId: string, opts: { fontSize?: number } = {}): Xt
   }
 
   // PTY data → xterm. ONE writer for this instance, regardless of host.
-  const api = window.pathly?.terminal
+  const api = window.tower?.terminal
   if (api) {
     record.ptyUnsubscribe = api.onData(tabId, (data) => xterm.write(data))
     record.dataDisposer = xterm.onData((data: string) => api.write(tabId, data))
@@ -171,7 +171,7 @@ export function fit(tabId: string, minCols = 1): void {
     const cols = Math.max(minCols, rec.xterm.cols)
     const rows = rec.xterm.rows
     if (cols !== rec.xterm.cols) rec.xterm.resize(cols, rows)
-    void window.pathly?.terminal?.resize(tabId, cols, rows)
+    void window.tower?.terminal?.resize(tabId, cols, rows)
   } catch { /* ignore transient layout failures */ }
 }
 

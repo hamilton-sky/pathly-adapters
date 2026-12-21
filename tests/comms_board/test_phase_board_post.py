@@ -15,7 +15,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -23,7 +23,7 @@ def client():
 
 
 def _phase_messages(scope):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     rows = (
         get_db()
@@ -40,7 +40,7 @@ def _phase_messages(scope):
 def test_record_phase_posts_phase_message_to_board(client, tmp_path):
     feature = f"phasebd-{uuid.uuid4().hex[:8]}"
     # record_phase requires the feature dir to exist.
-    (tmp_path / "pathly" / "features" / feature).mkdir(parents=True)
+    (tmp_path / "tower" / "features" / feature).mkdir(parents=True)
 
     r = client.post(
         "/record_phase",
@@ -64,7 +64,7 @@ def test_record_phase_posts_phase_message_to_board(client, tmp_path):
 
 def test_phase_done_also_posts(client, tmp_path):
     feature = f"phasebd-{uuid.uuid4().hex[:8]}"
-    (tmp_path / "pathly" / "features" / feature).mkdir(parents=True)
+    (tmp_path / "tower" / "features" / feature).mkdir(parents=True)
     root = str(tmp_path).replace("\\", "/")
 
     for evt in ("PHASE_START", "PHASE_DONE"):
@@ -89,7 +89,7 @@ def test_phase_excluded_from_board_context():
     markers never reach injected agent prompts (the headless-prompt guard)."""
     import inspect
 
-    import pathly_orchestrator.runner.comms_context as cc
+    import sky_tower_orchestrator.runner.comms_context as cc
 
     # _is_context is a private closure; assert the exclusion is present in source so
     # a future refactor that drops it trips this regression guard.

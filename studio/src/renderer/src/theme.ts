@@ -363,8 +363,8 @@ export const themes: Record<ThemeName, Theme> = {
 }
 
 export const paletteLabels: Record<ThemeName, string> = {
-  dark: 'Pathly Dark',
-  light: 'Pathly Light',
+  dark: 'Sky Tower Dark',
+  light: 'Sky Tower Light',
   nord: 'Nord',
   mocha: 'Mocha',
   solarized: 'Solarized',

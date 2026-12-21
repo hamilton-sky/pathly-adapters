@@ -1,4 +1,4 @@
-name: Build and release Pathly Studio
+name: Build and release Sky Tower
 
 on:
   push:

@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react'
 
 export type ViewMode = 'cards' | 'list' | 'code' | 'edit'
 
-const STORAGE_KEY = 'pathly.diffViewMode'
+const STORAGE_KEY = 'tower.diffViewMode'
 
 /**
  * Persisted view-mode toggle. Remembers the user's last choice in

@@ -16,7 +16,7 @@ interface Props {
 /**
  * Tier-2 skill picker for the export panel. Pre-checks whatever is currently installed
  * on the host, so checking a row exports it and unchecking removes it on the next Export
- * (the reconcile happens server-side via pathly-setup --repair). Reports the selected set up.
+ * (the reconcile happens server-side via tower-setup --repair). Reports the selected set up.
  */
 export function ExportSkillPicker({ adapter, onChange }: Props): JSX.Element {
   const [skills, setSkills] = useState<SkillRow[]>([])

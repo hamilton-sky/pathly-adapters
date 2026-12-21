@@ -5,27 +5,27 @@ import type { ThemeName } from '../theme'
 
 function loadUserLockedPaths(): Set<string> {
   try {
-    const saved = localStorage.getItem('pathly:userLockedPaths')
+    const saved = localStorage.getItem('tower:userLockedPaths')
     return new Set(saved ? (JSON.parse(saved) as string[]) : [])
   } catch { return new Set() }
 }
 
 function loadUserLockedFolders(): Set<string> {
   try {
-    const saved = localStorage.getItem('pathly:userLockedFolders')
+    const saved = localStorage.getItem('tower:userLockedFolders')
     return new Set(saved ? (JSON.parse(saved) as string[]) : [])
   } catch { return new Set() }
 }
 
 function loadLastUsedFlowPath(): string | null {
   try {
-    return localStorage.getItem('pathly:lastUsedFlowPath')
+    return localStorage.getItem('tower:lastUsedFlowPath')
   } catch { return null }
 }
 
 function loadSidebarTab(): 'library' | 'workspace' {
   try {
-    return localStorage.getItem('pathly:sidebarTab') === 'workspace' ? 'workspace' : 'library'
+    return localStorage.getItem('tower:sidebarTab') === 'workspace' ? 'workspace' : 'library'
   } catch { return 'library' }
 }
 
@@ -71,7 +71,7 @@ function pickRunningActions(
 
 export interface UiState {
   sidebarCollapsed: boolean
-  /** Which tab the expanded sidebar shows — persisted to localStorage 'pathly:sidebarTab' */
+  /** Which tab the expanded sidebar shows — persisted to localStorage 'tower:sidebarTab' */
   sidebarTab: 'library' | 'workspace'
   activePanel: 'plan' | 'editor' | 'flow' | 'monitor' | 'settings' | 'markdown-editor' | 'db-explorer' | 'command-center' | 'skill-composition'
   dirtyItems: Set<string>
@@ -175,7 +175,7 @@ export const useUiStore = create<UiState>()(
       mdEditorRedoRequested: 0,
       setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
       setSidebarTab: (tab) => {
-        try { localStorage.setItem('pathly:sidebarTab', tab) } catch {}
+        try { localStorage.setItem('tower:sidebarTab', tab) } catch {}
         set({ sidebarTab: tab })
       },
       toggleMdEditorPreview: () => set((s) => ({ mdEditorPreviewOpen: !s.mdEditorPreviewOpen })),
@@ -271,7 +271,7 @@ export const useUiStore = create<UiState>()(
           const next = new Set(s.userLockedPaths)
           if (next.has(path)) next.delete(path)
           else next.add(path)
-          try { localStorage.setItem('pathly:userLockedPaths', JSON.stringify([...next])) } catch {}
+          try { localStorage.setItem('tower:userLockedPaths', JSON.stringify([...next])) } catch {}
           return { userLockedPaths: next }
         }),
       toggleFolderLock: (path) =>
@@ -279,7 +279,7 @@ export const useUiStore = create<UiState>()(
           const next = new Set(s.userLockedFolders)
           if (next.has(path)) next.delete(path)
           else next.add(path)
-          try { localStorage.setItem('pathly:userLockedFolders', JSON.stringify([...next])) } catch {}
+          try { localStorage.setItem('tower:userLockedFolders', JSON.stringify([...next])) } catch {}
           return { userLockedFolders: next }
         }),
       setActiveFlowSessions: (updater) =>
@@ -291,16 +291,16 @@ export const useUiStore = create<UiState>()(
       setLastUsedFlowPath: (p) => {
         try {
           if (p === null) {
-            localStorage.removeItem('pathly:lastUsedFlowPath')
+            localStorage.removeItem('tower:lastUsedFlowPath')
           } else {
-            localStorage.setItem('pathly:lastUsedFlowPath', p)
+            localStorage.setItem('tower:lastUsedFlowPath', p)
           }
         } catch {}
         set({ lastUsedFlowPath: p })
       },
     }),
     {
-      name: 'pathly-studio-ui',
+      name: 'tower-studio-ui',
       partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed, theme: s.theme, preferredDark: s.preferredDark, preferredLight: s.preferredLight, mdEditorPreviewOpen: s.mdEditorPreviewOpen, mdEditorActions: pickRunningActions(s.mdEditorActions) }),
     }
   )

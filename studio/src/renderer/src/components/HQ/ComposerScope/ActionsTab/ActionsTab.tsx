@@ -11,7 +11,7 @@ type Selection = ReturnType<typeof useActionSelection>
 export function ActionsTab({ sel }: { sel: Selection }): JSX.Element {
   const capId = useId()
   const { catalog } = sel
-  if (!catalog) return <div className={styles.note}>Loading actions… (needs the Pathly server)</div>
+  if (!catalog) return <div className={styles.note}>Loading actions… (needs the Sky Tower server)</div>
 
   const presets = catalog.presets.filter((p) => p.actions.some((n) => sel.available.some((a) => a.name === n)))
   return (

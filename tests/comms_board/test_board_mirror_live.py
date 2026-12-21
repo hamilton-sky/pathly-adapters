@@ -10,17 +10,17 @@ is exactly this mark->flush path.
 
 from __future__ import annotations
 
-import pathly_orchestrator.board_mirror as bm
-from pathly_orchestrator.board_mirror import (
+import sky_tower_orchestrator.board_mirror as bm
+from sky_tower_orchestrator.board_mirror import (
     board_from_scope,
     board_mirror_path,
     flush_dirty,
     resolve_project_root,
     write_board_mirror,
 )
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.run_history import upsert_run
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
 
 def _reset_dirty() -> None:

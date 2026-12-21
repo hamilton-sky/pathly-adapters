@@ -6,9 +6,9 @@ the anchor lacks one, never overwriting an agent-provided value). Legacy events
 without the field stay NULL — the projector never guesses.
 """
 
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.fsm_events import append_event
-from pathly_orchestrator.db.queries.invocation_projection import (
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.fsm_events import append_event
+from sky_tower_orchestrator.db.queries.invocation_projection import (
     backfill_invocations_from_events,
 )
 

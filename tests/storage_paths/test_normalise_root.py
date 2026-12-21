@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.scope_names import normalise_root
+from sky_tower_orchestrator.scope_names import normalise_root
 
 SPELLINGS = [
     ("/p/", "/p"),
@@ -56,14 +56,14 @@ def test_nothing_else_is_changed():
 
 
 def test_the_chief_keys_a_project_with_it():
-    from pathly_orchestrator.supervisor.chief_session import normalise_project_root
+    from sky_tower_orchestrator.supervisor.chief_session import normalise_project_root
 
     for value, key in SPELLINGS:
         assert normalise_project_root(value) == key
 
 
 def test_the_comms_routes_key_a_project_with_it():
-    from pathly_orchestrator.http_server.blueprints.comms._helpers import (
+    from sky_tower_orchestrator.http_server.blueprints.comms._helpers import (
         norm_project_root,
     )
 
@@ -72,7 +72,7 @@ def test_the_comms_routes_key_a_project_with_it():
 
 
 def test_the_search_tiers_address_the_project_board_with_it():
-    from pathly_orchestrator.runner.board_scope import search_tiers_value
+    from sky_tower_orchestrator.runner.board_scope import search_tiers_value
 
     tiers = {"feature": False, "project": True, "global": False}
     assert search_tiers_value(tiers, "demo", "C:\\") == 'board "project" + scope "C:/"'
@@ -87,7 +87,7 @@ def test_the_search_tiers_address_the_project_board_with_it():
 
 @pytest.mark.parametrize("value,key", SPELLINGS)
 def test_the_board_context_reads_the_project_board_with_it(monkeypatch, value, key):
-    from pathly_orchestrator.runner import comms_context
+    from sky_tower_orchestrator.runner import comms_context
 
     seen: list[str] = []
     monkeypatch.setattr(

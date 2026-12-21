@@ -16,7 +16,7 @@ Cost/token telemetry — invocation projection, pricing, OTel export, observabil
 | `test_invocation_billing_reconcile.py` | Executor invocations must reconcile the real CLI billing (cost/tokens) after early-advance | 3 |
 | `test_invocation_projection.py` | agent_invocations is a faithful projection of the AGENT_DONE event stream | 15 |
 | `test_json_log_formatter.py` | Regression: the JSON log formatter must not crash on non-serializable args | 2 |
-| `test_observability.py` | Tests for pathly-observability Conv 1: /record_phase endpoint and exempt_prefixes | 8 |
+| `test_observability.py` | Tests for tower-observability Conv 1: /record_phase endpoint and exempt_prefixes | 8 |
 | `test_otel_export.py` | covers no op when env unset; span payload structure; span status ok; … | 9 |
 | `test_otel_export_cli.py` | covers cli missing db; cli dry run; cli exports spans; … | 6 |
 | `test_output_parse_recovery.py` | Truncation-recovery for large claude ``--output-format=json`` envelopes (``output.parse_result``) | 4 |

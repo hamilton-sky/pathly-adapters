@@ -19,21 +19,21 @@ from importlib.resources import files
 import pytest
 import yaml
 
-from pathly_orchestrator.fsm import route_feedback
+from sky_tower_orchestrator.fsm import route_feedback
 
 LADDER = [(0, "builder"), (1, "builder"), (2, "scout"), (3, "human"), (5, "human")]
 
 
 def _flow(name: str) -> dict:
     return yaml.safe_load(
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath(f"core/flows/{name}.flow.yaml")
         .read_text(encoding="utf-8")
     )
 
 
 def _route(tmp_path, flow: str, filename: str, retry_count: int | None) -> dict | None:
-    storage = tmp_path / "pathly" / "features" / "topic-a"
+    storage = tmp_path / "tower" / "features" / "topic-a"
     (storage / "feedback").mkdir(parents=True, exist_ok=True)
     (storage / "feedback" / filename).write_text("still failing\n", encoding="utf-8")
     if retry_count is not None:
@@ -85,7 +85,7 @@ def test_without_any_count_source_the_ladder_starts_at_round_one(tmp_path):
 def test_injected_counts_drive_the_same_ladder(tmp_path, retry_count, expected):
     """route_feedback also accepts the counts directly, so a caller that already holds
     them drives the identical ladder without a second read off disk."""
-    storage = tmp_path / "pathly" / "features" / "topic-a"
+    storage = tmp_path / "tower" / "features" / "topic-a"
     (storage / "feedback").mkdir(parents=True, exist_ok=True)
     (storage / "feedback" / "VERIFY_FAILURES.md").write_text("x\n", encoding="utf-8")
     result = route_feedback(

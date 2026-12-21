@@ -1,7 +1,7 @@
 from flask import request
 
-from pathly_orchestrator.chat_agent import handle_chat
-from pathly_orchestrator.http_server import app
+from sky_tower_orchestrator.chat_agent import handle_chat
+from sky_tower_orchestrator.http_server import app
 
 
 def _call_chat(payload: dict):
@@ -9,17 +9,17 @@ def _call_chat(payload: dict):
         return handle_chat(request)
 
 
-def test_pathly_studio_chat_is_plan_aware():
+def test_tower_studio_chat_is_plan_aware():
     response = _call_chat(
         {
             "text": "what should I do next?",
             "context": {
-                "source": "pathly-studio",
+                "source": "tower-studio",
                 "appContext": {
                     "activeFeature": "brightsky-studio-wire",
                     "fsmStage": "BUILDING",
                     "activeConversation": 2,
-                    "nextUncompletedStory": "Build backend PathlyModule",
+                    "nextUncompletedStory": "Build backend SkyTowerModule",
                     "userStoriesSummary": "summary",
                 },
             },
@@ -30,7 +30,7 @@ def test_pathly_studio_chat_is_plan_aware():
     assert data["type"] == "chat"
     assert "brightsky-studio-wire" in data["text"]
     assert "BUILDING" in data["text"]
-    assert "Build backend PathlyModule" in data["text"]
+    assert "Build backend SkyTowerModule" in data["text"]
 
 
 def test_generic_chat_remains_unchanged():

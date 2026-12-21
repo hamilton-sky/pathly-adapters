@@ -36,11 +36,11 @@ from task_checks_support import (
     to_retro,
 )
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms_tasks import complete_task
-from pathly_orchestrator.db.queries.task_proof import get_task, set_floor_allow
-from pathly_orchestrator.fsm.gates._proof_record import record_task_proof
-from pathly_orchestrator.proof.checks import ParseError, checks_in
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms_tasks import complete_task
+from sky_tower_orchestrator.db.queries.task_proof import get_task, set_floor_allow
+from sky_tower_orchestrator.fsm.gates._proof_record import record_task_proof
+from sky_tower_orchestrator.proof.checks import ParseError, checks_in
 
 MALFORMED = "Make x two.\n\n```check\nprints something\n```\n"
 

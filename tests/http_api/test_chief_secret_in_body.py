@@ -37,7 +37,7 @@ def secret() -> str:
 
 @pytest.fixture()
 def chief(project, secret):
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     made = _chief("operator", project)
     conn = get_db()
@@ -136,13 +136,13 @@ def test_another_secret_is_not_this_chiefs(client, chief):
 
 
 def test_a_builder_token_is_unaffected(client, chief, secret, project):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     token = mint_run_token(
         get_db(), "run-b", "builder", "demo", str(project), "feature", "demo"
     )
     before = _count(POSTS)
-    resp = _post(client, {"X-Pathly-Run-Token": token}, secret, **{"from": "builder"})
+    resp = _post(client, {"X-Tower-Run-Token": token}, secret, **{"from": "builder"})
     assert resp.status_code in (200, 201), resp.get_json()
     assert _count(POSTS) == before + 1

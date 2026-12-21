@@ -1,7 +1,7 @@
 """The test process never reaches the developer's FSM server, nor starts one.
 
 When Studio runs, a live FSM server listens on 127.0.0.1:8765, and ``fsm_http_client`` starts
-``python -m pathly_orchestrator.http_server`` detached when nothing answers. A test that left a
+``python -m sky_tower_orchestrator.http_server`` detached when nothing answers. A test that left a
 real supervisor loop running wrote a fake goal run into that server, or left a server of its own
 running after pytest. ``tests/conftest.py`` refuses both (``_no_live_fsm_server``); these tests
 pin it, whether or not a server is running on this machine.
@@ -36,7 +36,7 @@ def test_a_connection_to_any_other_port_still_works():
     "argv",
     [
         [sys.executable, "-m", FSM_SERVER_MODULE],
-        ["pathly-fsm-http", "--port", "8765"],
+        ["tower-fsm-http", "--port", "8765"],
     ],
     ids=["module", "console-script"],
 )
@@ -59,7 +59,7 @@ def test_the_fsm_client_falls_back_in_process_without_starting_a_server(
     tmp_path, monkeypatch
 ):
     """What a supervisor loop in a test gets: the in-process FSM, not a server."""
-    from pathly_orchestrator import fsm_http_client
+    from sky_tower_orchestrator import fsm_http_client
 
     calls = []
     monkeypatch.setattr(

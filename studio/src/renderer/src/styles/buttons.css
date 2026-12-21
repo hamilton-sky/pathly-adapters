@@ -4,8 +4,8 @@
 
 /* ─── Class B: Bordered action button ───────────────────────── */
 /* FlowControlBar, TopBar backBtn/terminalBtn/navBtn,            */
-/* PathlyMenuCard.decisionBtn, SkillsPanel.chip                  */
-.pathly-btn-b {
+/* SkyTowerMenuCard.decisionBtn, SkillsPanel.chip                  */
+.tower-btn-b {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -23,30 +23,30 @@
   transition: background 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
 }
 
-.pathly-btn-b:hover:not(:disabled) {
+.tower-btn-b:hover:not(:disabled) {
   background: var(--btn-b-hover-bg);
   border-color: var(--btn-b-hover-border);
   color: var(--btn-b-hover-color);
 }
 
-.pathly-btn-b:active:not(:disabled) {
+.tower-btn-b:active:not(:disabled) {
   background: var(--btn-b-active-bg);
 }
 
-.pathly-btn-b:focus-visible {
+.tower-btn-b:focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
-.pathly-btn-b:disabled {
+.tower-btn-b:disabled {
   color: var(--text-disabled);
   cursor: not-allowed;
 }
 
 /* ─── Class C: Menu row item ─────────────────────────────────── */
 /* All dropdowns: terminal, target, session, topbar, vsCode,     */
-/* PathlyMenuCard items                                           */
-.pathly-btn-c {
+/* SkyTowerMenuCard items                                           */
+.tower-btn-c {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -63,12 +63,12 @@
   transition: background 100ms ease-out, color 100ms ease-out;
 }
 
-.pathly-btn-c:hover {
+.tower-btn-c:hover {
   background: var(--btn-c-hover-bg);
   color: var(--btn-c-hover-color);
 }
 
-.pathly-btn-c:focus-visible {
+.tower-btn-c:focus-visible {
   outline: var(--focus-ring);
   outline-offset: -2px;
 }

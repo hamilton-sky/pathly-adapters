@@ -73,7 +73,7 @@ export function SlideCarousel({ dsPort, slides }: Props): JSX.Element {
       onMouseLeave={() => setPaused(false)}
     >
       <div className={styles.headerRow}>
-        <span className={styles.eyebrow}>SEE PATHLY</span>
+        <span className={styles.eyebrow}>SEE SKY TOWER</span>
         <span className={styles.counter}>
           {idx + 1}
           <span className={styles.counterSep}> / </span>

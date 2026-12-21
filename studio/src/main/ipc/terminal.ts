@@ -178,7 +178,7 @@ export function registerTerminalHandlers(win: BrowserWindow): void {
       const bare = wanted ? path.basename(wanted).replace(/\.(ps1|cmd|exe)$/, '') : ''
       if (RESOLVABLE_ENGINES.has(bare) && /ENOENT|not found|cannot find/i.test((e as Error).message)) {
         throw new Error(
-          `'${bare}' is not installed, or is not visible to Pathly. ` +
+          `'${bare}' is not installed, or is not visible to Sky Tower. ` +
           `Install it with: ${ENGINE_INSTALL_HINTS[bare] ?? `install ${bare}`}`,
         )
       }

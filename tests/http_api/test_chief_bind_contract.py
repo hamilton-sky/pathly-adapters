@@ -16,7 +16,7 @@ from chief_gate_support import other_project, project
 
 
 def test_target_in_project_says_true_false_or_none(project, other_project):
-    from pathly_orchestrator.http_server.chief_bind import target_in_project
+    from sky_tower_orchestrator.http_server.chief_bind import target_in_project
 
     session = {"project_root": str(project)}
     ours, theirs = project_row(project), project_row(other_project)
@@ -43,7 +43,7 @@ def test_target_in_project_says_true_false_or_none(project, other_project):
 
 
 def test_a_session_with_no_usable_root_is_bound_to_nothing(project):
-    from pathly_orchestrator.http_server.chief_bind import target_in_project
+    from sky_tower_orchestrator.http_server.chief_bind import target_in_project
 
     # A feature row is answered by a folder of the project, which a session with no root has not.
     rows = [project_row(project), feature_row()]
@@ -65,8 +65,8 @@ def test_a_session_with_no_usable_root_is_bound_to_nothing(project):
 
 
 def test_the_table_lists_the_ids_chief_bind_binds_and_the_rest_as_unbound():
-    from pathly_orchestrator.http_server.chief_field_types import ID
-    from pathly_orchestrator.http_server.chief_fields import ROUTE_FIELDS
+    from sky_tower_orchestrator.http_server.chief_field_types import ID
+    from sky_tower_orchestrator.http_server.chief_fields import ROUTE_FIELDS
 
     bound, left = set(), set()
     for (rule, method), fields in ROUTE_FIELDS.items():
@@ -102,8 +102,8 @@ def test_the_table_lists_the_ids_chief_bind_binds_and_the_rest_as_unbound():
 
 def test_a_registry_entry_that_records_no_project_is_not_placed(project, monkeypatch):
     """A run the registry holds but cannot place in a project is refused, never an error."""
-    from pathly_orchestrator.http_server.chief_bind import target_in_project
-    from pathly_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.http_server.chief_bind import target_in_project
+    from sky_tower_orchestrator.supervisor import registry
 
     odd = SimpleNamespace(run_id="run-odd", status="running")
     monkeypatch.setitem(registry._registry, "odd", odd)

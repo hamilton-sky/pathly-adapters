@@ -44,7 +44,7 @@ GOOD = [("5", 5.0), ("0.5", 0.5)]
 
 @pytest.fixture()
 def client(monkeypatch):
-    from pathly_orchestrator.http_server import app, _rate_counters
+    from sky_tower_orchestrator.http_server import app, _rate_counters
 
     _rate_counters.clear()
     app.config["TESTING"] = True
@@ -75,8 +75,8 @@ def _retry(client, cost: str):
 @pytest.fixture()
 def finished_run():
     """A run in the registry that ended in error, the kind ``retry`` accepts."""
-    from pathly_orchestrator.supervisor.registry import _lock, _registry
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     state = RunnerState(
         topic="t-cost",
@@ -103,9 +103,9 @@ def _verb(client, cost: str):
 
 
 ROUTES = {
-    "runner-start": (_start, "pathly_orchestrator.supervisor.start_run"),
-    "runner-retry": (_retry, "pathly_orchestrator.supervisor.start_run"),
-    "retry-verb": (_verb, "pathly_orchestrator.supervisor.api.start_run"),
+    "runner-start": (_start, "sky_tower_orchestrator.supervisor.start_run"),
+    "runner-retry": (_retry, "sky_tower_orchestrator.supervisor.start_run"),
+    "retry-verb": (_verb, "sky_tower_orchestrator.supervisor.api.start_run"),
 }
 
 
@@ -150,7 +150,7 @@ def test_a_finite_number_above_0_starts_the_run_with_that_cap(
 def test_a_missing_cost_is_still_the_missing_field_400(client, finished_run):
     body = b'{"topic": "t-cost", "flow": "team", "project_root": "/p", "max_iterations": 5}'
 
-    with _started("pathly_orchestrator.supervisor.start_run") as start:
+    with _started("sky_tower_orchestrator.supervisor.start_run") as start:
         answer = client.post(
             "/runner/start", data=body, content_type="application/json"
         )

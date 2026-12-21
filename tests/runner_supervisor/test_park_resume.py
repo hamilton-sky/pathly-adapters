@@ -2,7 +2,7 @@
 
 Before this fix, a headless human checkpoint (`complete_stage` returning
 `blocked, target_agent="human"`) called `_fail("human_checkpoint", ...)`: the run died
-with `status="error"` and there was no way back in — Pathly's own "board is a supervisory
+with `status="error"` and there was no way back in — Sky Tower's own "board is a supervisory
 surface a human answers" story broke exactly where a human was actually needed.
 
 These drive the REAL FSM (`fsm_ops.complete_stage`) the same way
@@ -21,8 +21,8 @@ from unittest.mock import patch
 
 import pytest
 
-import pathly_orchestrator.fsm_ops as fsm_ops
-from pathly_orchestrator.fsm_ops import complete_stage
+import sky_tower_orchestrator.fsm_ops as fsm_ops
+from sky_tower_orchestrator.fsm_ops import complete_stage
 
 # ALPHA has an open feedback file routed to "human" from the start, so the very first
 # complete_stage call blocks on it (route_feedback runs before any transition rule) —
@@ -30,7 +30,7 @@ from pathly_orchestrator.fsm_ops import complete_stage
 HUMAN_FLOW = {
     "version": 1,
     "flow": "test-human",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["ALPHA", "DONE"],
     "transitions": {"ALPHA": ["DONE"], "DONE": []},
     "agent_map": {"ALPHA": "team/a"},
@@ -48,7 +48,7 @@ _TERMINAL = {"done", "error", "aborted", "parked"}
 
 
 def _storage(tmp_path: Path, topic: str) -> Path:
-    p = tmp_path / "pathly" / "plans" / topic
+    p = tmp_path / "tower" / "plans" / topic
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -89,8 +89,8 @@ def _patch_flow_and_prompt(monkeypatch):
 
 def _drive(topic: str, tmp_path: Path, *, max_iterations: int = 5):
     """start_run with next_action/complete_stage/spawn wired to the real FSM."""
-    import pathly_orchestrator.fsm_http_client as fhc
-    from pathly_orchestrator.supervisor import start_run
+    import sky_tower_orchestrator.fsm_http_client as fhc
+    from sky_tower_orchestrator.supervisor import start_run
 
     na = {
         "current_state": "ALPHA",
@@ -102,7 +102,7 @@ def _drive(topic: str, tmp_path: Path, *, max_iterations: int = 5):
         patch.object(fhc, "next_action", side_effect=lambda *_: dict(na)),
         patch.object(fhc, "complete_stage", side_effect=complete_stage),
         patch(
-            "pathly_orchestrator.supervisor._run_stage_via_terminal",
+            "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
             return_value={"cost_usd": 0.0, "session_id": "sess-1"},
         ),
     )
@@ -122,7 +122,7 @@ def _drive(topic: str, tmp_path: Path, *, max_iterations: int = 5):
 
 
 def test_human_checkpoint_parks_not_errors(tmp_path):
-    from pathly_orchestrator.supervisor import _lock, _registry
+    from sky_tower_orchestrator.supervisor import _lock, _registry
 
     topic = "park-test-1"
     _seed_parked(tmp_path, topic)
@@ -138,9 +138,9 @@ def test_human_checkpoint_parks_not_errors(tmp_path):
 
 
 def test_human_checkpoint_posts_an_answerable_escalation(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import get_active_escalations
-    from pathly_orchestrator.supervisor import _lock, _registry
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import get_active_escalations
+    from sky_tower_orchestrator.supervisor import _lock, _registry
 
     topic = "park-test-2"
     _seed_parked(tmp_path, topic)
@@ -159,12 +159,12 @@ def test_human_checkpoint_posts_an_answerable_escalation(tmp_path):
 def test_a_non_human_feedback_target_still_fails_normally(tmp_path):
     """Parking is specific to target_agent=='human' — a builder-routed feedback file
     must still behave exactly as before (no accidental universal parking)."""
-    from pathly_orchestrator.supervisor import _lock, _registry
+    from sky_tower_orchestrator.supervisor import _lock, _registry
 
     topic = "park-test-3"
     flow = dict(HUMAN_FLOW)
     flow["feedback_routing"] = {"HUMAN_QUESTIONS": "builder"}  # not "human"
-    import pathly_orchestrator.fsm_ops as _fo
+    import sky_tower_orchestrator.fsm_ops as _fo
 
     with patch.object(_fo, "_load_flow", lambda *_: flow):
         storage = _seed_parked(tmp_path, topic)
@@ -184,7 +184,7 @@ def test_a_non_human_feedback_target_still_fails_normally(tmp_path):
 
 def test_resume_parked_run_reparks_while_unresolved(tmp_path):
     """Resuming re-enters the SAME FSM state; if nothing changed it hits the same wall."""
-    from pathly_orchestrator.supervisor import _lock, _registry, resume_parked_run
+    from sky_tower_orchestrator.supervisor import _lock, _registry, resume_parked_run
 
     topic = "park-test-4"
     _seed_parked(tmp_path, topic)
@@ -194,7 +194,7 @@ def test_resume_parked_run_reparks_while_unresolved(tmp_path):
     first = _drive(topic, tmp_path)
     assert first.status == "parked"
 
-    import pathly_orchestrator.fsm_http_client as fhc
+    import sky_tower_orchestrator.fsm_http_client as fhc
 
     na = {
         "current_state": "ALPHA",
@@ -206,7 +206,7 @@ def test_resume_parked_run_reparks_while_unresolved(tmp_path):
         patch.object(fhc, "next_action", side_effect=lambda *_: dict(na)),
         patch.object(fhc, "complete_stage", side_effect=complete_stage),
         patch(
-            "pathly_orchestrator.supervisor._run_stage_via_terminal",
+            "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
             return_value={"cost_usd": 0.0, "session_id": "sess-2"},
         ),
     ):
@@ -225,7 +225,7 @@ def test_resume_parked_run_advances_once_a_human_resolves_it(tmp_path):
     """The actual point: a human's edit to the feedback file, then resume, reaches DONE —
     with NO separate replay step, because /next_action re-reads the file's current state.
     """
-    from pathly_orchestrator.supervisor import _lock, _registry, resume_parked_run
+    from sky_tower_orchestrator.supervisor import _lock, _registry, resume_parked_run
 
     topic = "park-test-5"
     storage = _seed_parked(tmp_path, topic)
@@ -237,7 +237,7 @@ def test_resume_parked_run_advances_once_a_human_resolves_it(tmp_path):
 
     _resolve_checkpoint(storage)
 
-    import pathly_orchestrator.fsm_http_client as fhc
+    import sky_tower_orchestrator.fsm_http_client as fhc
 
     na = {
         "current_state": "ALPHA",
@@ -249,7 +249,7 @@ def test_resume_parked_run_advances_once_a_human_resolves_it(tmp_path):
         patch.object(fhc, "next_action", side_effect=lambda *_: dict(na)),
         patch.object(fhc, "complete_stage", side_effect=complete_stage),
         patch(
-            "pathly_orchestrator.supervisor._run_stage_via_terminal",
+            "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
             return_value={"cost_usd": 0.0, "session_id": "sess-3"},
         ),
     ):
@@ -265,15 +265,15 @@ def test_resume_parked_run_advances_once_a_human_resolves_it(tmp_path):
 
 
 def test_resume_parked_run_rejects_unknown_topic():
-    from pathly_orchestrator.supervisor import resume_parked_run
+    from sky_tower_orchestrator.supervisor import resume_parked_run
 
     with pytest.raises(KeyError):
         resume_parked_run("no-such-topic-abc123")
 
 
 def test_resume_parked_run_rejects_a_non_parked_run(tmp_path):
-    from pathly_orchestrator.supervisor import _lock, _registry, resume_parked_run
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.supervisor import _lock, _registry, resume_parked_run
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     topic = "park-test-not-parked"
     with _lock:
@@ -299,7 +299,7 @@ def test_resume_parked_run_rejects_a_non_parked_run(tmp_path):
 def test_on_done_receives_error_for_a_parked_run(tmp_path):
     """Every on_done consumer branches on res.get('error') to avoid reporting a
     non-clean stop as success (see goals.py's _on_done) — parked must set it too."""
-    from pathly_orchestrator.supervisor import _lock, _registry
+    from sky_tower_orchestrator.supervisor import _lock, _registry
 
     topic = "park-test-6"
     _seed_parked(tmp_path, topic)
@@ -307,8 +307,8 @@ def test_on_done_receives_error_for_a_parked_run(tmp_path):
         _registry.pop(topic, None)
 
     seen: list[dict] = []
-    import pathly_orchestrator.fsm_http_client as fhc
-    from pathly_orchestrator.supervisor import start_run
+    import sky_tower_orchestrator.fsm_http_client as fhc
+    from sky_tower_orchestrator.supervisor import start_run
 
     na = {
         "current_state": "ALPHA",
@@ -320,7 +320,7 @@ def test_on_done_receives_error_for_a_parked_run(tmp_path):
         patch.object(fhc, "next_action", side_effect=lambda *_: dict(na)),
         patch.object(fhc, "complete_stage", side_effect=complete_stage),
         patch(
-            "pathly_orchestrator.supervisor._run_stage_via_terminal",
+            "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
             return_value={"cost_usd": 0.0, "session_id": "sess-4"},
         ),
     ):

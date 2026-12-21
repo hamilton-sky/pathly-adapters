@@ -2,7 +2,7 @@ import pytest
 
 
 def test_project_root_isolation():
-    from pathly_orchestrator.db import get_db, append_event, read_events
+    from sky_tower_orchestrator.db import get_db, append_event, read_events
 
     conn = get_db()
     append_event(
@@ -31,11 +31,11 @@ def test_get_db_reopens_connection_when_db_path_changes(tmp_path, monkeypatch):
     import sqlite3
     import threading
 
-    import pathly_orchestrator.db.connection as conn_mod
-    from pathly_orchestrator.db.connection import get_db
+    import sky_tower_orchestrator.db.connection as conn_mod
+    from sky_tower_orchestrator.db.connection import get_db
 
-    db1 = tmp_path / "home1" / ".pathly" / "pathly.db"
-    db2 = tmp_path / "home2" / ".pathly" / "pathly.db"
+    db1 = tmp_path / "home1" / ".sky-tower" / "tower.db"
+    db2 = tmp_path / "home2" / ".sky-tower" / "tower.db"
     db1.parent.mkdir(parents=True, exist_ok=True)
     db2.parent.mkdir(parents=True, exist_ok=True)
 
@@ -63,11 +63,11 @@ def test_get_db_reopens_connection_when_db_path_changes(tmp_path, monkeypatch):
     t = threading.Thread(target=worker, name="test-stale-conn-worker")
     t.start()
 
-    monkeypatch.setenv("PATHLY_DB_PATH", str(db1))
+    monkeypatch.setenv("SKY_TOWER_DB_PATH", str(db1))
     go_phase1.set()
     assert phase1_done.wait(5), "worker phase 1 timed out"
 
-    monkeypatch.setenv("PATHLY_DB_PATH", str(db2))
+    monkeypatch.setenv("SKY_TOWER_DB_PATH", str(db2))
     go_phase2.set()
     assert phase2_done.wait(5), "worker phase 2 timed out"
 
@@ -92,11 +92,11 @@ def test_get_db_reopens_connection_when_db_path_changes(tmp_path, monkeypatch):
     )
 
 
-@pytest.mark.no_pathly_autouse
+@pytest.mark.no_tower_autouse
 def test_a_thread_that_runs_between_tests_gets_a_throwaway_home_not_the_real_one():
     """The per-test patch of ``Path.home()`` is undone at teardown, and the mirror flushers and a
     board run's spawn thread outlive their test; between two tests they used to open the
-    developer's real ``~/.pathly/pathly.db``. ``tests/conftest.py`` points ``Path.home()`` at a
+    developer's real ``~/.sky-tower/tower.db``. ``tests/conftest.py`` points ``Path.home()`` at a
     throwaway home for the whole process, so what such a thread sees (here, with the per-test
     patch off) is that home. ``os.path.expanduser`` still reads ``HOME``: the real one.
     """
@@ -111,5 +111,5 @@ def test_a_thread_that_runs_between_tests_gets_a_throwaway_home_not_the_real_one
 
     real = Path(os.path.expanduser("~")).resolve()
     assert seen and seen[0].resolve() != real
-    assert "pathly-tests" in seen[0].parts
-    assert (seen[0] / ".pathly").is_dir()
+    assert "tower-tests" in seen[0].parts
+    assert (seen[0] / ".sky-tower").is_dir()

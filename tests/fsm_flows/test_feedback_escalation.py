@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from pathly_orchestrator.fsm.engine import _resolve_feedback_target, route_feedback
+from sky_tower_orchestrator.fsm.engine import _resolve_feedback_target, route_feedback
 
 ESC = {"REVIEW_FAILURES": "planner", "TEST_FAILURES": "po"}
 
@@ -147,7 +147,7 @@ def test_team_build_flow_declares_escalation():
     import yaml
 
     flow = yaml.safe_load(
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/flows/team-build.flow.yaml")
         .read_text(encoding="utf-8")
     )

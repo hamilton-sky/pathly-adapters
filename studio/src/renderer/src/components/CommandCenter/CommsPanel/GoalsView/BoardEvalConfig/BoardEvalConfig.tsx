@@ -58,10 +58,10 @@ export function BoardEvalConfig({
 
   const evaluateContent = usePromptContent(
     isDefaultLens ? EVAL_SKILL_REL : '',
-    'src/pathly_data/core/skills', skillCatalog,
+    'src/sky_tower_data/core/skills', skillCatalog,
     { [EVAL_SKILL_REL]: EVAL_SKILL_REL }, {}, projectPath,
   )
-  const evaluateMdPath = projectPath ? `${projectPath}/src/pathly_data/core/skills/${EVAL_SKILL_REL}.md` : null
+  const evaluateMdPath = projectPath ? `${projectPath}/src/sky_tower_data/core/skills/${EVAL_SKILL_REL}.md` : null
 
   function openEvaluateSkill(): void {
     if (!evaluateMdPath) return

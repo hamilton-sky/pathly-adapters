@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PathlyItem } from '../../types'
-import { writeFile } from '../../services/pathlyApi'
+import type { SkyTowerItem } from '../../types'
+import { writeFile } from '../../services/towerApi'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import styles from './NewItemDialog.module.css'
 
@@ -8,7 +8,7 @@ interface Props {
   type: 'skill' | 'agent' | 'template' | 'debug' | 'explore'
   dir: string
   onClose: () => void
-  onCreated: (item: PathlyItem) => void
+  onCreated: (item: SkyTowerItem) => void
 }
 
 const ADAPTER_OPTIONS = ['claude', 'codex', 'copilot']

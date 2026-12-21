@@ -27,7 +27,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -39,7 +39,7 @@ def _no_index_daemon(monkeypatch):
     """Stub the section-index daemon (it spawns a thread that touches get_db on
     another thread, racing the per-test DB isolation). insert_artifact + the
     summary_request emit still run synchronously in the post route."""
-    import pathly_orchestrator.runner.hydrate as hyd
+    import sky_tower_orchestrator.runner.hydrate as hyd
 
     monkeypatch.setattr(hyd, "index_artifact_async", lambda *a, **k: None)
 
@@ -53,7 +53,7 @@ def spy(monkeypatch):
     name in messages_write captures BOTH the message-posted COMMS_UPDATE and the
     summary_request emit that _summary_request.emit_summary_request fires through
     broadcast_fn."""
-    import pathly_orchestrator.http_server.blueprints.comms.messages_write as mw
+    import sky_tower_orchestrator.http_server.blueprints.comms.messages_write as mw
 
     events: list[dict] = []
 
@@ -65,8 +65,8 @@ def spy(monkeypatch):
 
 
 def _set_default_selection(selection):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import (
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import (
         set_default_summary_selection,
     )
 

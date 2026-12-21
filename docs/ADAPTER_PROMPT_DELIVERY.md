@@ -5,8 +5,8 @@
 > Antigravity CLI (`agy`) cannot — so on Windows it is a **small-prompt-only** engine until Google
 > adds a stdio/file input channel upstream.
 
-This is a reference spec for how Pathly hands a composed prompt to each CLI adapter in **runner
-(headless) mode**, why one adapter is constrained where the others are not, how Pathly guards
+This is a reference spec for how Sky Tower hands a composed prompt to each CLI adapter in **runner
+(headless) mode**, why one adapter is constrained where the others are not, how Sky Tower guards
 against the resulting failure modes, and the upstream fix paths. It complements
 [MULTI_TOOL_DESIGN.md](MULTI_TOOL_DESIGN.md) (adapter structure) and the spawn-scheduler section of
 [../studio/CLAUDE.md](../studio/CLAUDE.md).
@@ -15,7 +15,7 @@ against the resulting failure modes, and the upstream fix paths. It complements
 
 ## 1. Background — how a composed prompt reaches a CLI
 
-In runner mode Pathly composes the full prompt in Python (skill body + board context + task) and
+In runner mode Sky Tower composes the full prompt in Python (skill body + board context + task) and
 Studio spawns the engine as a PTY (`node-pty`). The engine's `headless` argv template
 (`adapters.yaml`) has a `{prompt}` slot, e.g.:
 
@@ -90,7 +90,7 @@ These are separate problems that get conflated; each needs its own reasoning.
 
 ---
 
-## 4. How Pathly handles it today
+## 4. How Sky Tower handles it today
 
 | Guardrail | Where | Effect |
 |---|---|---|
@@ -119,18 +119,18 @@ Both live on [`google-antigravity/antigravity-cli`](https://github.com/google-an
 `session/prompt` / streaming). The prompt would arrive as a `session/prompt` message over **stdin**,
 so the command-line limit vanishes — and structured stdout also resolves the non-TTY drop. This is
 the standard that claude/codex/Zed/Cursor orchestration is converging on. Bigger lift for Google →
-slower to land. Pathly's move: a supporting comment with the concrete Windows use case.
+slower to land. Sky Tower's move: a supporting comment with the concrete Windows use case.
 
 ### 5b. `--prompt-file` / stdin — tactical
 
 No such issue exists yet. A narrow request: `agy -p --prompt-file <path>` or `cat prompt.md | agy -p -`
 (dash = read prompt from stdin), matching `claude -p` (stdin) and `codex exec -` (stdin). Tiny
 surface area, trivial to implement, does not touch the TUI — **far more likely to ship soon** than
-full ACP, and it is the one that realistically unblocks Pathly on Windows. (It does not fix the
+full ACP, and it is the one that realistically unblocks Sky Tower on Windows. (It does not fix the
 non-TTY stdout drop, but node-pty already covers that for us.)
 
 **Recommendation:** pursue both — they are complementary and hedge on whichever Google ships first.
-Whichever lands, Pathly re-enables agy for headless composed prompts by piping the prompt via the
+Whichever lands, Sky Tower re-enables agy for headless composed prompts by piping the prompt via the
 new channel in `resolveRunnerShell` (same shape as the claude/codex stdin path).
 
 ---

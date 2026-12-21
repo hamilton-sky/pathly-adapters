@@ -7,9 +7,9 @@ import pytest
 import yaml
 
 from _paths import SRC
-from pathly_orchestrator.state import get_transition_actions, validate_flow_cli
+from sky_tower_orchestrator.state import get_transition_actions, validate_flow_cli
 
-FLOWS_DIR = SRC / "pathly_data" / "core" / "flows"
+FLOWS_DIR = SRC / "sky_tower_data" / "core" / "flows"
 
 
 # ── get_transition_actions() ──────────────────────────────────────────────────
@@ -43,7 +43,7 @@ def test_get_transition_actions_returns_empty_dict_when_key_is_falsy():
 
 
 def _run_cli(path: str, monkeypatch) -> int:
-    monkeypatch.setattr(sys, "argv", ["pathly-validate-flow", path])
+    monkeypatch.setattr(sys, "argv", ["tower-validate-flow", path])
     with pytest.raises(SystemExit) as exc_info:
         validate_flow_cli()
     return exc_info.value.code

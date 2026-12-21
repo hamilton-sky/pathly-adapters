@@ -20,18 +20,18 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_consult_start_for_real.py` | chief-autopilot-round-two 19: a server-routed consult starts for real, on the asking run's | 8 |
 | `test_fan_out.py` | supervisor/fan_out.py — the DAG scheduler as an FSM stage executor (fan-out Phase C) | 19 |
 | `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 6 |
-| `test_fsm_port_config.py` | PATHLY_FSM_HTTP_PORT reaches every caller, so Pathly can run beside another server on 8765 | 7 |
+| `test_fsm_port_config.py` | SKY_TOWER_FSM_HTTP_PORT reaches every caller, so Sky Tower can run beside another server on 8765 | 7 |
 | `test_isolation.py` | Tests for supervisor/isolation.py — LaneIsolation workspace seam | 11 |
 | `test_no_live_fsm_server.py` | The test process never reaches the developer's FSM server, nor starts one | 5 |
 | `test_park_resume.py` | Tests for the human-checkpoint "parked" status and its resume path | 8 |
-| `test_pty_host.py` | Tests for the headless spawn host (``pathly-pty-host``) | 19 |
+| `test_pty_host.py` | Tests for the headless spawn host (``tower-pty-host``) | 19 |
 | `test_pty_host_e2e.py` | End-to-end: a supervisor spawn wait satisfied WITHOUT Studio | 5 |
 | `test_pty_host_strips_chief_secret.py` | chief-autopilot round two 18: the headless spawn host never hands on the chief's hook secret | 4 |
 | `test_reviewer_fresh_session.py` | A reviewer stage opens a fresh CLI session instead of resuming the builder's | 7 |
 | `test_run_budget.py` | supervisor/run_budget.py — a goal run's iteration cap follows its DAG (build-proof 12) | 15 |
 | `test_run_identity_stamps.py` | run-identity: server-side run_id + board_scope stamping (supervisor guarantee) | 6 |
 | `test_run_log_seams.py` | run_log write seams — best-effort spawn + result persistence (unified-control-plane P0, | 2 |
-| `test_runner.py` | Unit tests for pathly_orchestrator.runner | 22 |
+| `test_runner.py` | Unit tests for sky_tower_orchestrator.runner | 22 |
 | `test_runner_contract.py` | The runner contract injected by build_prompt — headless agents must never self-drive the FSM | 2 |
 | `test_runner_endpoints.py` | Tests for /runner/* control endpoints and /events/runner SSE (Conv 3 — Phases 8-10) | 38 |
 | `test_runner_fsm_integration.py` | Integration tests: the REAL FSM driven through the REAL driver loops | 5 |
@@ -39,5 +39,5 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_spawn_channel.py` | The topic-independent terminal spawn channel | 4 |
 | `test_spawn_run_token.py` | A spawn mints a run token, sends it in TERMINAL_SPAWN, and revokes it when the spawn ends | 5 |
 | `test_spawn_window.py` | supervisor/spawn_window.py — a ``SPAWN_WINDOW`` event per single-path stage spawn (build-proof 04) | 11 |
-| `test_supervisor.py` | Tests for pathly_orchestrator.supervisor (Conv 2 — Phases 5-7) | 28 |
+| `test_supervisor.py` | Tests for sky_tower_orchestrator.supervisor (Conv 2 — Phases 5-7) | 28 |
 | `test_unfinished_task_outcome.py` | chief-autopilot 05: a single run that leaves its task unfinished is failed, and the task is freed | 7 |

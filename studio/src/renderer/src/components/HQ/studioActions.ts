@@ -1,4 +1,4 @@
-// The HQ operator actions Studio itself runs (pathly/features/local-operator,
+// The HQ operator actions Studio itself runs (tower/features/local-operator,
 // ticket 01: "diagrams run in Studio"). The server has already validated the
 // card and resolved its target (POST /hq/actions/run → approved); this reuses
 // the editor's own diagram code, then the caller reports the result for audit.

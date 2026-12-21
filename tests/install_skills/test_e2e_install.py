@@ -33,7 +33,7 @@ def test_dry_run_exits_0(tmp_path):
 
 @pytest.mark.slow
 def test_apply_creates_expected_files(tmp_path):
-    # --all-skills so the Tier-2 pathly-fix skill installs (fsm-call assertion below).
+    # --all-skills so the Tier-2 tower-fix skill installs (fsm-call assertion below).
     result = _run_install_cli(["claude", "--apply", "--all-skills"], tmp_path)
     assert (
         result.returncode == 0
@@ -41,7 +41,7 @@ def test_apply_creates_expected_files(tmp_path):
 
     # The manifest must exist in the agents destination (~/.claude/agents/)
     agents_dest = tmp_path / ".claude" / "agents"
-    manifest = agents_dest / ".pathly-manifest.json"
+    manifest = agents_dest / ".tower-manifest.json"
     assert manifest.exists(), (
         f"Expected manifest at {manifest} after apply.\n"
         f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
@@ -51,7 +51,7 @@ def test_apply_creates_expected_files(tmp_path):
     all_files = [
         f
         for f in agents_dest.rglob("*")
-        if f.is_file() and f.name != ".pathly-manifest.json"
+        if f.is_file() and f.name != ".tower-manifest.json"
     ]
     assert all_files, (
         f"Expected at least one file under {agents_dest} after apply.\n"
@@ -59,10 +59,10 @@ def test_apply_creates_expected_files(tmp_path):
     )
 
     orchestrator = (agents_dest / "orchestrator.md").read_text(encoding="utf-8")
-    fix_skill = (tmp_path / ".claude" / "skills" / "pathly-fix" / "SKILL.md").read_text(
+    fix_skill = (tmp_path / ".claude" / "skills" / "tower-fix" / "SKILL.md").read_text(
         encoding="utf-8"
     )
-    assert "pathly_orchestrator.http_server" in orchestrator
+    assert "sky_tower_orchestrator.http_server" in orchestrator
     assert "fsm-call" in fix_skill
 
 
@@ -78,25 +78,25 @@ def test_apply_installs_only_tier1_by_default(tmp_path):
     skills = tmp_path / ".claude" / "skills"
     # Tier-1: board on-ramps + dispatcher/help + the status / fsm-call utilities.
     for s in (
-        "pathly-create-feature",
-        "pathly-post",
-        "pathly",
-        "pathly-help",
-        "pathly-status",
-        "pathly-fsm-call",
+        "tower-create-feature",
+        "tower-post",
+        "tower",
+        "tower-help",
+        "tower-status",
+        "tower-fsm-call",
     ):
         assert (skills / s / "SKILL.md").exists(), f"{s} should install by default"
     # Tier-2 pipeline skills are export-only — absent from a default apply.
-    for s in ("pathly-build", "pathly-goalize", "pathly-review"):
+    for s in ("tower-build", "tower-goalize", "tower-review"):
         assert not (skills / s).exists(), f"{s} should be export-only, not default"
     # A fresh-HOME plain apply yields EXACTLY the default tier, nothing else.
-    assert {p.name for p in skills.glob("pathly*") if p.is_dir()} == {
-        "pathly",
-        "pathly-create-feature",
-        "pathly-fsm-call",
-        "pathly-help",
-        "pathly-post",
-        "pathly-status",
+    assert {p.name for p in skills.glob("tower*") if p.is_dir()} == {
+        "tower",
+        "tower-create-feature",
+        "tower-fsm-call",
+        "tower-help",
+        "tower-post",
+        "tower-status",
     }
 
 
@@ -105,10 +105,10 @@ def test_export_installs_named_skill_plus_defaults(tmp_path):
     result = _run_install_cli(["claude", "--export", "build"], tmp_path)
     assert result.returncode == 0, result.stderr
     skills = tmp_path / ".claude" / "skills"
-    assert (skills / "pathly-build" / "SKILL.md").exists()  # requested
-    assert (skills / "pathly-post" / "SKILL.md").exists()  # default set still installed
+    assert (skills / "tower-build" / "SKILL.md").exists()  # requested
+    assert (skills / "tower-post" / "SKILL.md").exists()  # default set still installed
     assert not (
-        skills / "pathly-goalize"
+        skills / "tower-goalize"
     ).exists()  # not requested, not required by build
 
 
@@ -117,7 +117,7 @@ def test_all_skills_installs_everything(tmp_path):
     result = _run_install_cli(["claude", "--apply", "--all-skills"], tmp_path)
     assert result.returncode == 0, result.stderr
     skills = tmp_path / ".claude" / "skills"
-    for s in ("pathly-build", "pathly-review", "pathly-goalize", "pathly-post"):
+    for s in ("tower-build", "tower-review", "tower-goalize", "tower-post"):
         assert (
             skills / s / "SKILL.md"
         ).exists(), f"{s} should install with --all-skills"
@@ -137,7 +137,7 @@ def test_apply_then_uninstall_cleans_up(tmp_path):
 
     agents_dest = tmp_path / ".claude" / "agents"
     assert (
-        agents_dest / ".pathly-manifest.json"
+        agents_dest / ".tower-manifest.json"
     ).exists(), "Manifest should exist after apply"
 
     uninstall_result = _run_install_cli(["claude", "--uninstall"], tmp_path)
@@ -147,7 +147,7 @@ def test_apply_then_uninstall_cleans_up(tmp_path):
 
     # After uninstall the manifest should be gone
     assert not (
-        agents_dest / ".pathly-manifest.json"
+        agents_dest / ".tower-manifest.json"
     ).exists(), "Manifest should be removed after uninstall"
 
     # All tracked files should be gone (agents may be nested in subdirs)

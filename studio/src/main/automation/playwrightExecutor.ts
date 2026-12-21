@@ -32,7 +32,7 @@ export class PlaywrightExecutor {
     }
 
     const tier3Selector = await this.evalInPage<string | null>(
-      `window.__pathlyResolveElement(${JSON.stringify(step.label)})`
+      `window.__towerResolveElement(${JSON.stringify(step.label)})`
     )
     if (tier3Selector) {
       await this.performAction(tier3Selector, step)
@@ -131,7 +131,7 @@ export class PlaywrightExecutor {
         `)
         break
       case 'navigate':
-        await this.evalInPage(`window.__pathlyNavigate(${JSON.stringify(step.label)})`)
+        await this.evalInPage(`window.__towerNavigate(${JSON.stringify(step.label)})`)
         break
     }
   }

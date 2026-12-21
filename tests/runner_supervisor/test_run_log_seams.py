@@ -20,9 +20,9 @@ import pytest
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     """Flask test client with a clean supervisor registry (DB isolated by conftest)."""
-    monkeypatch.setenv("PATHLY_PROJECT_ROOT", str(tmp_path))
-    from pathly_orchestrator.http_server import app
-    from pathly_orchestrator.supervisor import _lock, _registry
+    monkeypatch.setenv("SKY_TOWER_PROJECT_ROOT", str(tmp_path))
+    from sky_tower_orchestrator.http_server import app
+    from sky_tower_orchestrator.supervisor import _lock, _registry
 
     with _lock:
         _registry.clear()
@@ -34,8 +34,8 @@ def client(tmp_path, monkeypatch):
 
 
 def _register_run(tmp_path, topic: str, run_id: str):
-    from pathly_orchestrator.supervisor import RunnerState, _lock, _registry
-    from pathly_orchestrator.supervisor.registry import create_run
+    from sky_tower_orchestrator.supervisor import RunnerState, _lock, _registry
+    from sky_tower_orchestrator.supervisor.registry import create_run
 
     with _lock:
         st = RunnerState(
@@ -57,8 +57,8 @@ def test_result_callback_completes_when_stdout_write_raises(client, monkeypatch)
     c, tmp_path = client
     from unittest.mock import MagicMock
 
-    import pathly_orchestrator.db.queries.run_log as run_log_mod
-    from pathly_orchestrator.supervisor.registry import drop_run
+    import sky_tower_orchestrator.db.queries.run_log as run_log_mod
+    from sky_tower_orchestrator.supervisor.registry import drop_run
 
     monkeypatch.setattr(
         run_log_mod,
@@ -88,9 +88,12 @@ def test_result_callback_fills_stdout_for_run(client):
     """A normal result POST fills the stdout half of the run's spawn-time run_log row,
     leaving the spawn-half fields (prompt_sent) intact."""
     c, tmp_path = client
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.run_log import get_run_log, write_run_log_spawn
-    from pathly_orchestrator.supervisor.registry import drop_run
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_log import (
+        get_run_log,
+        write_run_log_spawn,
+    )
+    from sky_tower_orchestrator.supervisor.registry import drop_run
 
     topic, run_id = "ac6-stdout-fill", "run-ac6-fill"
     _register_run(tmp_path, topic, run_id)

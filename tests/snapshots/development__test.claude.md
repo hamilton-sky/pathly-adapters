@@ -1,6 +1,6 @@
 # test
 
-This is the canonical, tool-agnostic Pathly behavior for the standalone test workflow.
+This is the canonical, tool-agnostic Sky Tower behavior for the standalone test workflow.
 Adapter skills should load and follow this prompt instead of duplicating workflow logic.
 
 > Shared protocols — **Scout choreography** and **Live progress logging** — are composed in
@@ -8,7 +8,7 @@ Adapter skills should load and follow this prompt instead of duplicating workflo
 
 ## Workflow Surface
 
-This core prompt uses host-neutral Pathly route names. Adapters are responsible
+This core prompt uses host-neutral Sky Tower route names. Adapters are responsible
 for rendering those routes in their host-native form.
 
 ## When to use
@@ -24,12 +24,12 @@ Use `team <feature> test` when running within the full pipeline (build → test 
 
 If `$ARGUMENTS` contains a non-keyword word, use it as `FEATURE`.
 Otherwise auto-detect:
-1. Read `pathly/features/*/STATE.json` files, sorted by modification time (newest first).
+1. Read `tower/features/*/STATE.json` files, sorted by modification time (newest first).
    Use the most recent feature whose state is not `IDLE` or `DONE`.
-2. If none found, use the most recently modified `pathly/features/*/` folder (excluding `.archive/`).
+2. If none found, use the most recently modified `tower/features/*/` folder (excluding `.archive/`).
 3. If multiple candidates exist: list them numbered and ask "Which feature? [1/2/…]"
-4. If no `pathly/features/` folder exists or is empty: stop →
-   `No active feature found. Start with /pathly go to describe what you want to build.`
+4. If no `tower/features/` folder exists or is empty: stop →
+   `No active feature found. Start with /tower go to describe what you want to build.`
 
 ## Step 0 — Locate the plan
 
@@ -37,7 +37,7 @@ Parse `$ARGUMENTS` for a plan folder name (FEATURE). If blank, use the auto-dete
 
 Check the build is complete before testing. Query the board task DAG:
 ```
-curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" "http://127.0.0.1:8765/comms/tasks?feature=<feature>&scope=<feature>"
+curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" "http://127.0.0.1:8765/comms/tasks?feature=<feature>&scope=<feature>"
 ```
 If any task's `task_status` is not `done`, stop:
 
@@ -48,7 +48,7 @@ Not all tasks are done for <feature>. Run /build first.
 If the board is unreachable (older / offline plans), skip the completeness check and proceed on the
 plan + repo state.
 
-Read `pathly/features/<feature>/USER_STORIES.md` (required). If missing, stop:
+Read `tower/features/<feature>/USER_STORIES.md` (required). If missing, stop:
 
 ```
 No USER_STORIES.md found for <feature>. Cannot run acceptance tests without stories.
@@ -64,7 +64,7 @@ Spawn the **tester** agent with `phase: analyze`:
 
 ```
 phase: analyze
-Read pathly/features/<feature>/USER_STORIES.md.
+Read tower/features/<feature>/USER_STORIES.md.
 List what test infrastructure and context you need before verifying — output NEEDS_CONTEXT block only.
 ```
 
@@ -93,14 +93,14 @@ Spawn the **tester** agent with `phase: test`:
 
 ```
 phase: test
-Read pathly/features/<feature>/USER_STORIES.md.
+Read tower/features/<feature>/USER_STORIES.md.
 Run the verify command(s) to check each acceptance criterion.
 
 ## Test Context
 [compressed summary from Step 2, or "none"]
 
 For each criterion: PASS / FAIL / NOT COVERED.
-If any FAIL or NOT COVERED: write pathly/features/<feature>/feedback/TEST_FAILURES.md.
+If any FAIL or NOT COVERED: write tower/features/<feature>/feedback/TEST_FAILURES.md.
 ```
 
 log-phase PHASE_DONE test
@@ -120,9 +120,9 @@ Test failures unresolved after 2 fix cycles. Manual intervention required.
 
 Spawn **builder**:
 ```
-Read pathly/features/<feature>/feedback/TEST_FAILURES.md.
+Read tower/features/<feature>/feedback/TEST_FAILURES.md.
 Fix each failing or uncovered criterion.
-Delete pathly/features/<feature>/feedback/TEST_FAILURES.md when resolved.
+Delete tower/features/<feature>/feedback/TEST_FAILURES.md when resolved.
 ```
 
 After builder completes: re-run Step 3.
@@ -162,7 +162,7 @@ pipeline event. When you encounter one (or an inline `Run:` bash block replacing
 Run:
 ```bash
 # On PHASE_START:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -170,7 +170,7 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 
 # On PHASE_DONE:
-pathly-fsm-call record-phase \
+tower-fsm-call record-phase \
   --feature "<feature>" \
   --agent "<agent>" \
   --phase "<phase>" \
@@ -178,24 +178,24 @@ pathly-fsm-call record-phase \
   --project-root "<project_root>"
 ```
 
-- `<feature>` — the feature slug (folder name under `pathly/features/`)
+- `<feature>` — the feature slug (folder name under `tower/features/`)
 - `<agent>` — the current agent role (`builder`, `reviewer`, `tester`, `designer`, etc.)
 - `<phase>` — one of `analyze`, `scout`, `implement`, `review`, `test`, `plan`, `design`, `storm`
 
 **Server availability — start-if-needed (same contract as log-agent-done):**
 
-If `pathly-fsm-call` fails or the server is not reachable:
-1. Start the server in the background: `pathly-fsm-http`
+If `tower-fsm-call` fails or the server is not reachable:
+1. Start the server in the background: `tower-fsm-http`
 2. Wait 2 seconds, then retry the `record-phase` call once.
 3. If the retry also fails: skip silently and continue — phase logging must never block execution.
 
 This makes phase logging reliable on any adapter (Codex, Copilot, CLI) where the
 FSM server is not automatically managed by the host environment.
 
-## Code intelligence (ask Pathly's code graph before Grep)
+## Code intelligence (ask Sky Tower's code graph before Grep)
 
 When you need to understand code **structure** — where a symbol is defined, who calls it, or the
-blast radius of a change — ask Pathly's code-knowledge graph first. It is precise and fast, and each
+blast radius of a change — ask Sky Tower's code-knowledge graph first. It is precise and fast, and each
 query is logged to the board as shared context for other agents.
 
 **Reach it whichever way your tools allow — check your own tool list, don't assume:**
@@ -277,7 +277,7 @@ record it immediately — non-blocking, skip if server unavailable:
 ```bash
 # For each scout that returned — replace placeholders with actual values from <usage> block
 # model is claude-haiku-4-5-20251001 for scout/quick agents
-pathly-fsm-call record-activity \
+tower-fsm-call record-activity \
   --agent "scout" \
   --feature "<feature>" \
   --summary "<question truncated to 80 chars>" \
@@ -322,7 +322,7 @@ For each finding (one post per finding — not one per file line), POST to the b
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -357,7 +357,7 @@ start the server or retry in a loop just to post.
     gloss. This is the catalog entry other agents scan, and it is embedded for **semantic
     retrieval**, so make it cover the real section topics.
   ```bash
-  curl -s -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
+  curl -s -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" -X POST http://127.0.0.1:8765/comms/post -H "Content-Type: application/json" -d '{
     "feature": "<feature>", "from": "<your-role>", "type": "artifact", "board": "<board>",
     "run_id": "<run_id>",
     "text": "<1-2 sentence description>", "summary": "<topic map, one line per section>",
@@ -391,7 +391,7 @@ So when your decision **replaces, resolves, or reverses** an earlier one, name i
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",
@@ -435,7 +435,7 @@ injected at the next `/next_action`. Never wait in a loop for the reply.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8765/comms/post \
-  -H "X-Pathly-Run-Token: $PATHLY_RUN_TOKEN" \
+  -H "X-Tower-Run-Token: $SKY_TOWER_RUN_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "feature": "<feature>",

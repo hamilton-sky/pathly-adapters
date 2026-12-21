@@ -1,6 +1,6 @@
 # DraftDiffViewer
 
-Section-level review modal for agent-generated markdown drafts, in the Pathly
+Section-level review modal for agent-generated markdown drafts, in the Sky Tower
 Studio visual language. A builder agent stages a draft; this modal lets the user
 accept or reject each changed section before the result is written to disk. Four
 layouts, toggled in the header and remembered across sessions: Cards (master-detail),
@@ -14,7 +14,7 @@ folder with a sibling CSS module (no inline styles), against the project tokens.
 
 Root utilities + hooks:
 - index.ts — barrel, public exports
-- useDraftDiff.ts — load + diff + per-hunk accept/review state + setAll (window.pathly.fs)
+- useDraftDiff.ts — load + diff + per-hunk accept/review state + setAll (window.tower.fs)
 - useViewMode.ts — view-mode state ('cards' | 'list' | 'code' | 'edit'), persisted to localStorage
 - diffUtils.ts — computeWordDiff (prose), computeLineDiff (code), countWordChanges
 - hunkLabels.ts — statusBadgeLabel / acceptChipLabel / displayHeading / previewText
@@ -64,15 +64,15 @@ prop if a host wants to control it.
   the modal shows a "No changes to review" state with Discard / Close — it does not
   auto-close (that read as a flicker-and-vanish). Discard removes the stale draft so
   the host's Diff pill stops mis-lighting.
-- Icon-only toggle; choice persisted in localStorage (pathly.diffViewMode).
+- Icon-only toggle; choice persisted in localStorage (tower.diffViewMode).
 - Word-level diff highlights changed words (red strikethrough = removed, green =
   added). DiffCodeBlock mode line gives the classic line diff for code.
 
 ## External integration points
 
-- window.pathly.fs.read (useDraftDiff.ts): Electron preload bridge, global in Studio
+- window.tower.fs.read (useDraftDiff.ts): Electron preload bridge, global in Studio
 - MarkdownRenderer: local minimal renderer; swap for your shared one in-app
 - icons/Icons.tsx: inline SVGs; swap for lucide-react in-app if preferred
 
-All styling resolves from the global Pathly tokens (tokens.css), so the modal
+All styling resolves from the global Sky Tower tokens (tokens.css), so the modal
 re-themes automatically with any data-theme palette.

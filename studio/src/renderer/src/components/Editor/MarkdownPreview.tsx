@@ -7,8 +7,8 @@ interface MarkdownPreviewProps {
   images?: boolean
 }
 
-// Raw HTML is escaped even in the user's own file: files under pathly/ are mostly
-// agent-written, and this renderer can reach window.pathly.
+// Raw HTML is escaped even in the user's own file: files under tower/ are mostly
+// agent-written, and this renderer can reach window.tower.
 export function MarkdownPreview({ content, images = false }: MarkdownPreviewProps): JSX.Element {
   const html = renderSafeMarkdown(content, { breaks: false, images })
 

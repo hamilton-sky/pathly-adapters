@@ -1,0 +1,152 @@
+_comments: []
+adapter_map:
+  BUILDING: claude
+  REVIEWING: claude
+  TESTING: claude
+  default: claude
+agent_map:
+  BUILDING: team/build
+  RETRO: team/retro
+  REVIEWING: team/review
+  TESTING: team/test
+escalation_routing:
+  REVIEW_FAILURES: planner
+  SCOPE_VIOLATION: planner
+  TEST_FAILURES: po
+feedback_priority:
+- HUMAN_QUESTIONS
+- BLOCKED_ON_HUMAN
+- REVIEWER_CHANGED_FILES
+- REQUIREMENT_GAP
+- PLAN_FEEDBACK
+- ARCH_FEEDBACK
+- DESIGN_FEEDBACK
+- REVIEW_FAILURES
+- TEST_FAILURES
+feedback_routing:
+  ACCEPTANCE_QUESTION: po
+  ARCH_FEEDBACK: architect
+  ARCH_QUESTION: architect
+  BLOCKED_ON_HUMAN: human
+  BUILD_FAILURES: builder
+  DESIGN_FEEDBACK: designer
+  # -> architect, NOT designer: this flow's team/build.md writes DESIGN_QUESTIONS.md
+  # [ARCH]-tagged ("how is this possible?") and its own body spawns `architect`, and
+  # team.flow.yaml — same skill — always routed it there. DESIGN_FEEDBACK above is the
+  # designer's UI/UX file; one filename, one meaning across every flow.
+  DESIGN_QUESTIONS: architect
+  FLOOR_FAILURES: builder
+  HUMAN_QUESTIONS: human
+  IMPL_QUESTIONS: planner
+  INCOMPLETE_TASKS: builder
+  PLAN_FEEDBACK: planner
+  PO_QUESTIONS: po
+  REFLECT_CRITIQUE: builder
+  REQUIREMENT_GAP: po
+  REVIEWER_CHANGED_FILES: human
+  REVIEW_FAILURES: builder
+  REVIEW_INCOMPLETE: reviewer
+  SCOPE_VIOLATION: builder
+  TASK_CHECK_FAILURES: builder
+  TEST_FAILURES: builder
+flow: team-build
+gates:
+  BUILDING->REVIEWING:
+  - command_key: build
+    on_fail: BUILD_FAILURES.md
+    type: command_gate
+  # See team.flow.yaml: the whole run's diff is scanned for weakened tests, silenced checks,
+  # edited config and plan edits. The same gate sits on every edge out of REVIEWING, TESTING and
+  # into DONE, because a builder fix round runs inside those states while the FSM stays put.
+  - on_fail: FLOOR_FAILURES.md
+    type: floor_gate
+  # See team.flow.yaml: each task a builder completed has its check block run from the text
+  # frozen at the claim; a task already proven is not run again.
+  - on_fail: TASK_CHECK_FAILURES.md
+    type: task_checks
+  # See team.flow.yaml: the builder's changes must stay inside the claimed tasks' files and
+  # the paths the plan names; its own feedback files and VERIFY.md are allowed.
+  - on_fail: SCOPE_VIOLATION.md
+    scope_file: IMPLEMENTATION_PLAN.md
+    type: scope_gate
+  # See team.flow.yaml: a reviewer judges, it does not edit. Either way out of REVIEWING is
+  # checked, since a failed review leaves through REVIEWING->BUILDING.
+  REVIEWING->BUILDING:
+  - on_fail: REVIEWER_CHANGED_FILES.md
+    type: reviewer_unchanged
+  REVIEWING->TESTING:
+  - artifact: REVIEW.md
+    on_fail: REVIEW_INCOMPLETE.md
+    pass_marker: 'RESULT: PASS'
+    type: verify_gate
+  - on_fail: INCOMPLETE_TASKS.md
+    type: require_tasks_done
+  - on_fail: FLOOR_FAILURES.md
+    type: floor_gate
+  - on_fail: TASK_CHECK_FAILURES.md
+    type: task_checks
+  - on_fail: REVIEWER_CHANGED_FILES.md
+    type: reviewer_unchanged
+  TESTING->RETRO:
+  - command_key: test
+    on_fail: TEST_FAILURES.md
+    type: command_gate
+  - on_fail: FLOOR_FAILURES.md
+    type: floor_gate
+  # See team.flow.yaml: a delivery flow's DONE must not be reachable with unfinished tasks.
+  ->DONE:
+  - on_fail: INCOMPLETE_TASKS.md
+    type: require_tasks_done
+  - on_fail: FLOOR_FAILURES.md
+    type: floor_gate
+  - on_fail: TASK_CHECK_FAILURES.md
+    type: task_checks
+role_map:
+  BUILDING: builder
+  RETRO: retro
+  REVIEWING: reviewer
+  TESTING: tester
+scope_gate:
+  exempt_prefixes: []
+states:
+- BUILDING
+- REVIEWING
+- TESTING
+- RETRO
+- DONE
+storage_path: tower/{topic}/
+transition_actions:
+  BUILDING->REVIEWING:
+  - message: 'feat: complete building stage'
+    skill: commit
+  RETRO->DONE:
+  - skill: archive-artifacts
+transition_rules:
+  BUILDING:
+    default: REVIEWING
+  REVIEWING:
+    default: TESTING
+    on_artifact:
+      REVIEW_FAILURES.md: BUILDING
+    on_board_count:
+      compare_to: 0
+      metric: ready
+      next: BUILDING
+      op: gt
+  TESTING:
+    default: RETRO
+    on_artifact:
+      TEST_FAILURES.md: BUILDING
+transitions:
+  BUILDING:
+  - REVIEWING
+  DONE: []
+  RETRO:
+  - DONE
+  REVIEWING:
+  - BUILDING
+  - TESTING
+  TESTING:
+  - BUILDING
+  - RETRO
+version: 1

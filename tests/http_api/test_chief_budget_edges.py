@@ -225,7 +225,7 @@ CEILINGS = [
 
 @pytest.mark.parametrize("text,expected", CEILINGS, ids=[repr(t) for t, _ in CEILINGS])
 def test_the_ceiling_setting_is_read_defensively(text, expected):
-    from pathly_orchestrator.http_server.chief_budget import ceiling_usd
+    from sky_tower_orchestrator.http_server.chief_budget import ceiling_usd
 
     setting(CEILING_KEY, text)
 
@@ -233,7 +233,7 @@ def test_the_ceiling_setting_is_read_defensively(text, expected):
 
 
 def test_an_absent_ceiling_is_ten_dollars():
-    from pathly_orchestrator.http_server.chief_budget import ceiling_usd
+    from sky_tower_orchestrator.http_server.chief_budget import ceiling_usd
 
     assert ceiling_usd(db()) == 10.0
 
@@ -283,7 +283,7 @@ LIMITS = [
 
 @pytest.mark.parametrize("text,expected", LIMITS, ids=[repr(t) for t, _ in LIMITS])
 def test_the_limit_setting_is_read_defensively(text, expected):
-    from pathly_orchestrator.http_server.chief_budget import run_limit
+    from sky_tower_orchestrator.http_server.chief_budget import run_limit
 
     setting(LIMIT_KEY, text)
 
@@ -291,7 +291,7 @@ def test_the_limit_setting_is_read_defensively(text, expected):
 
 
 def test_an_absent_limit_is_twenty():
-    from pathly_orchestrator.http_server.chief_budget import run_limit
+    from sky_tower_orchestrator.http_server.chief_budget import run_limit
 
     assert run_limit(db()) == 20
 
@@ -419,7 +419,7 @@ def _refund(app, chief, status: int, *, took_slot: bool = True, times: int = 1) 
     from flask import g
     from werkzeug.wrappers import Response
 
-    from pathly_orchestrator.http_server.chief_budget import refund_run_slot
+    from sky_tower_orchestrator.http_server.chief_budget import refund_run_slot
 
     with app.test_request_context("/runs", method="POST"):
         if took_slot:
@@ -562,11 +562,11 @@ def test_threads_mixing_good_and_failing_starts_keep_the_count_true(
 
 
 def test_every_route_of_the_run_action_is_counted_or_decided_by_its_verb():
-    from pathly_orchestrator.http_server.chief_budget import (
+    from sky_tower_orchestrator.http_server.chief_budget import (
         STARTING_VERBS,
         STARTS_A_RUN,
     )
-    from pathly_orchestrator.http_server.chief_routes import (
+    from sky_tower_orchestrator.http_server.chief_routes import (
         ROUTE_ACTIONS,
         RUN_VERB_ACTIONS,
     )

@@ -7,7 +7,7 @@ from urllib.error import URLError
 
 import pytest
 
-from pathly_orchestrator import fsm_http_client as client
+from sky_tower_orchestrator import fsm_http_client as client
 
 
 class _Response:
@@ -58,13 +58,13 @@ def test_next_action_auto_starts_server_and_posts_json(monkeypatch, tmp_path):
     pid_file = tmp_path / "fsm.pid"
     monkeypatch.setattr(client, "_pid_file", lambda: pid_file)
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen", fake_popen
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen", fake_popen
     )
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.time.sleep",
+        "sky_tower_orchestrator.fsm_http_client.time.sleep",
         lambda s: calls.append(("sleep", s)),
     )
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", fake_urlopen)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", fake_urlopen)
 
     result = client.next_action(
         {"flow": "team", "topic": "demo", "project_root": "C:/work/project"}
@@ -76,7 +76,7 @@ def test_next_action_auto_starts_server_and_posts_json(monkeypatch, tmp_path):
     assert net[0][0].endswith("/health")
     assert net[-1][0].endswith("/next_action")
     popen_call = next(c for c in calls if c[0] == "popen")
-    assert popen_call[1] == [sys.executable, "-m", "pathly_orchestrator.http_server"]
+    assert popen_call[1] == [sys.executable, "-m", "sky_tower_orchestrator.http_server"]
     assert pid_file.read_text() == str(_FakeProc.pid)
 
 
@@ -95,7 +95,7 @@ def test_poll_exits_early_on_first_healthy_response(monkeypatch, tmp_path):
 
     monkeypatch.setattr(client, "_pid_file", lambda: tmp_path / "fsm.pid")
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen",
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen",
         lambda *a, **k: _FakeProc(),
     )
     # fsm_http_client.time is the shared time module, so a daemon thread that wakes while
@@ -110,8 +110,8 @@ def test_poll_exits_early_on_first_healthy_response(monkeypatch, tmp_path):
         else:
             real_sleep(seconds)
 
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.time.sleep", fake_sleep)
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", fake_urlopen)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.time.sleep", fake_sleep)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", fake_urlopen)
 
     client.ensure_server_running()
 
@@ -128,13 +128,13 @@ def test_poll_exhausted_raises_runtime_error(monkeypatch, tmp_path):
 
     monkeypatch.setattr(client, "_pid_file", lambda: tmp_path / "fsm.pid")
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen",
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen",
         lambda *a, **k: _FakeProc(),
     )
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.time.sleep", lambda _: None
+        "sky_tower_orchestrator.fsm_http_client.time.sleep", lambda _: None
     )
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", fake_urlopen)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", fake_urlopen)
 
     with pytest.raises(RuntimeError, match="did not start within 7.5 s"):
         client.ensure_server_running()
@@ -156,10 +156,10 @@ def test_pid_file_live_process_skips_spawn(monkeypatch, tmp_path):
 
     monkeypatch.setattr(client, "_pid_file", lambda: pid_file)
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen",
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen",
         lambda *a, **k: spawn_calls.append(True) or _FakeProc(),
     )
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", fake_urlopen)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", fake_urlopen)
 
     client._start_server()
 
@@ -183,10 +183,10 @@ def test_pid_file_stale_process_spawns_fresh(monkeypatch, tmp_path):
 
     monkeypatch.setattr(client, "_pid_file", lambda: pid_file)
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen",
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen",
         lambda *a, **k: spawn_calls.append(True) or _FakeProc(),
     )
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", fake_urlopen)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", fake_urlopen)
 
     client._start_server()
 
@@ -211,9 +211,9 @@ def test_posix_spawn_uses_start_new_session(monkeypatch, tmp_path):
 
     monkeypatch.setattr(client, "_pid_file", lambda: tmp_path / "fsm.pid")
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen", fake_popen
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen", fake_popen
     )
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", always_down)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", always_down)
 
     client._start_server()  # will spawn; health inside _start_server fails, that's ok
 
@@ -237,9 +237,9 @@ def test_windows_spawn_uses_detached_process_flags(monkeypatch, tmp_path):
 
     monkeypatch.setattr(client, "_pid_file", lambda: tmp_path / "fsm.pid")
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen", fake_popen
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen", fake_popen
     )
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", always_down)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", always_down)
 
     client._start_server()
 
@@ -267,19 +267,19 @@ def test_record_activity_cli_prints_raw_json(monkeypatch, capsys, tmp_path):
         return _Response('{"status":"recorded"}')
 
     monkeypatch.setattr(client, "_pid_file", lambda: tmp_path / "fsm.pid")
-    monkeypatch.setattr("pathly_orchestrator.fsm_http_client.urlopen", fake_urlopen)
+    monkeypatch.setattr("sky_tower_orchestrator.fsm_http_client.urlopen", fake_urlopen)
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.subprocess.Popen",
+        "sky_tower_orchestrator.fsm_http_client.subprocess.Popen",
         lambda *a, **k: _FakeProc(),
     )
     monkeypatch.setattr(
-        "pathly_orchestrator.fsm_http_client.time.sleep", lambda _: None
+        "sky_tower_orchestrator.fsm_http_client.time.sleep", lambda _: None
     )
     monkeypatch.setattr(
         sys,
         "argv",
         [
-            "pathly-fsm-call",
+            "tower-fsm-call",
             "record-activity",
             "--agent",
             "builder",

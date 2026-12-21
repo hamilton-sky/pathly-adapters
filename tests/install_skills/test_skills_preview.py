@@ -17,7 +17,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -49,7 +49,7 @@ def test_preview_injects_prompt_vars(client):
             "body_cells": [
                 {"type": "body", "content": "# Notes for <feature>\n\nbody"}
             ],
-            "feature_path": "C:/proj/pathly/plans/my-feature",
+            "feature_path": "C:/proj/tower/plans/my-feature",
         },
     )
     assert r.status_code == 200, r.data

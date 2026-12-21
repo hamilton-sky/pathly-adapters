@@ -1,11 +1,11 @@
 # Feedback Protocol Contract
 #
 # Single source of truth for feedback file names exchanged between
-# pathly-engine (FSM / orchestrator) and pathly-adapters (skills / agents).
+# tower-engine (FSM / orchestrator) and sky-tower (skills / agents).
 #
 # UPDATING THIS CONTRACT:
 #   1. Edit this file.
-#   2. Copy the identical change to pathly-engine/protocol_contract.yaml.
+#   2. Copy the identical change to tower-engine/protocol_contract.yaml.
 #   3. Both repos' tests will fail until both files are in sync — that is intentional.
 
 version: "1.0"

@@ -35,8 +35,8 @@ def recorded(chief=None) -> list[tuple[str, str, str]]:
 
 def finish(root, run_id: str, status: str, **outcome) -> None:
     """The run history says ``run_id`` is ``status``; an ``AGENT_DONE`` carries ``outcome``."""
-    from pathly_orchestrator.db.queries.fsm_events import append_event
-    from pathly_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.db.queries.fsm_events import append_event
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
 
     upsert_run(db(), str(root), "demo", run_id, status, board_scope="demo")
     if outcome:
@@ -111,7 +111,7 @@ def test_a_goal_run_records_the_run(client, project, stubs):
 def test_a_start_the_route_refuses_with_a_400_records_nothing(
     client, project, stubs, monkeypatch
 ):
-    from pathly_orchestrator.supervisor import goal_run as goal_run_module
+    from sky_tower_orchestrator.supervisor import goal_run as goal_run_module
 
     def refused(goal_id, **kwargs):
         return {"ok": False, "reason": "unknown_executor", "run_id": "run-never"}
@@ -136,7 +136,7 @@ def test_a_flow_start_with_a_bad_body_records_nothing(client, project, flow_runs
 
 def test_a_retry_that_answers_ok_false_records_nothing(client, project, flow_runs):
     """A retry of a run still active answers 200 ``ok: false`` with the OLD run id."""
-    from pathly_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor import registry
 
     registry._registry["retry-topic"] = SimpleNamespace(
         run_id="run-own-1", status="running", project_root=str(project)
@@ -155,7 +155,7 @@ def test_a_retry_that_answers_ok_false_records_nothing(client, project, flow_run
 def test_a_failure_to_record_lets_the_start_through(
     client, project, flow_runs, monkeypatch
 ):
-    from pathly_orchestrator.db.queries import chief_session_runs
+    from sky_tower_orchestrator.db.queries import chief_session_runs
 
     def broken(*args, **kwargs):
         raise sqlite3.OperationalError("disk I/O error")
@@ -231,7 +231,7 @@ def test_a_notice_reads_the_run_not_its_full_detail(
     client, project, flow_runs, monkeypatch
 ):
     """Stages, logs, board posts and artifacts are not read for a notice."""
-    from pathly_orchestrator.db.queries import run_history_read
+    from sky_tower_orchestrator.db.queries import run_history_read
 
     def full_detail(*args, **kwargs):
         raise AssertionError("a notice read the full run detail")
@@ -252,7 +252,7 @@ def test_a_notice_reads_the_run_not_its_full_detail(
 
 
 def test_an_answered_question_is_not_counted(client, project, flow_runs):
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     chief = _chief("operator", project)
     start_flow(client, chief, project)
@@ -350,7 +350,7 @@ def test_another_projects_mark_read_leaves_the_notice(
 
 
 def test_the_notices_outlive_the_session(client, project, flow_runs):
-    from pathly_orchestrator.db.queries import chief as sessions
+    from sky_tower_orchestrator.db.queries import chief as sessions
 
     first = _chief("operator", project)
     start_flow(client, first, project)
@@ -374,8 +374,8 @@ def test_notices_need_a_project_root(client):
 
 
 def test_the_migration_runs_twice_and_keeps_rows() -> None:
-    from pathly_orchestrator.db.migrations_chief import add_chief_tables
-    from pathly_orchestrator.db.queries.chief_session_runs import record_session_run
+    from sky_tower_orchestrator.db.migrations_chief import add_chief_tables
+    from sky_tower_orchestrator.db.queries.chief_session_runs import record_session_run
 
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row

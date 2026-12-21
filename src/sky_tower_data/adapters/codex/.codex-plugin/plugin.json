@@ -1,0 +1,38 @@
+{
+  "name": "tower",
+  "version": "3.0.0",
+  "description": "Guided agent workflows for planning, building, reviewing, debugging, testing, and learning from software changes.",
+  "author": {
+    "name": "hamilton",
+    "url": "https://github.com/hamilton-sky"
+  },
+  "homepage": "https://github.com/hamilton-sky/pathly-adapters",
+  "repository": "https://github.com/hamilton-sky/pathly-adapters",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "codex",
+    "workflow",
+    "software-development",
+    "planning"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Sky Tower",
+    "shortDescription": "Tell it what you want. Sky Tower chooses the path.",
+    "longDescription": "Sky Tower provides guided agent workflows for real software development: plan features, build in checkpoints, review changes, debug bugs, explore codebases, test results, and capture lessons.",
+    "developerName": "hamilton",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/hamilton-sky/pathly-adapters",
+    "defaultPrompt": [
+      "Use Sky Tower help",
+      "Use Sky Tower doctor on this project",
+      "Use Sky Tower to add password reset"
+    ],
+    "brandColor": "#2563EB"
+  }
+}

@@ -15,7 +15,7 @@ function renderRow(row: WsRow, controller: WorkspaceTreeController): JSX.Element
     : <TreeRow key={row.key} row={row} controller={controller} />
 }
 
-/** The Workspace tab body — a plain, real project file tree (+ pinned pathly/). */
+/** The Workspace tab body — a plain, real project file tree (+ pinned tower/). */
 export function WorkspaceTree(): JSX.Element {
   const { controller } = useWorkspaceTree()
   const rootRow = controller.rows[0]
@@ -26,7 +26,7 @@ export function WorkspaceTree(): JSX.Element {
   const searching = q.length > 0
 
   // During search, only the scoped tree is active; the other is hidden.
-  const activeRows = scope === 'pathly' ? controller.pinnedRows : controller.rows
+  const activeRows = scope === 'tower' ? controller.pinnedRows : controller.rows
   const matches = searching
     ? activeRows.filter((r) => !r.isCreate && !r.isRoot && r.name.toLowerCase().includes(q))
     : []
@@ -51,13 +51,13 @@ export function WorkspaceTree(): JSX.Element {
           <button
             type="button"
             className={styles.scopeChip}
-            {...(scope === 'pathly' ? { 'data-scope': 'pathly' } : {})}
-            title={scope === 'pathly'
-              ? 'Searching pathly/ only — click to search the whole project'
-              : 'Searching the whole project — click to search pathly/ only'}
-            onClick={() => controller.setSearchScope(scope === 'pathly' ? 'project' : 'pathly')}
+            {...(scope === 'tower' ? { 'data-scope': 'tower' } : {})}
+            title={scope === 'tower'
+              ? 'Searching tower/ only — click to search the whole project'
+              : 'Searching the whole project — click to search tower/ only'}
+            onClick={() => controller.setSearchScope(scope === 'tower' ? 'project' : 'tower')}
           >
-            {scope === 'pathly' ? 'pathly' : 'All'}
+            {scope === 'tower' ? 'tower' : 'All'}
           </button>
         </div>
         <button

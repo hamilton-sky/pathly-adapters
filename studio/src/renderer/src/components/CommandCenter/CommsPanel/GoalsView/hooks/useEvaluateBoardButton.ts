@@ -10,7 +10,7 @@ import { EVAL_LENSES } from '../../SingleAgentButton/agentFormData'
 import { DECOMPOSE_TARGET, type FeatureRigor } from '../FeatureDecomposeConfig/FeatureDecomposeConfig'
 
 // Persistent localStorage key for the evaluate button's engine choice.
-const CLI_KEY_EVAL = 'pathly.comms.cli.eval'
+const CLI_KEY_EVAL = 'tower.comms.cli.eval'
 
 /**
  * All state + derived values + handlers for EvaluateBoardButton. The component is left

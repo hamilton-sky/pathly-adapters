@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.fsm_compose import build_prompt_for_agent
-from pathly_orchestrator.supervisor.task_retry import build_retry_context
+from sky_tower_orchestrator.fsm_compose import build_prompt_for_agent
+from sky_tower_orchestrator.supervisor.task_retry import build_retry_context
 
 GUIDE = "## Root-cause debugging"
 
@@ -51,14 +51,14 @@ def test_a_second_attempt_carries_the_guide_after_the_failure():
 
 def test_the_guide_never_says_retry_attempt():
     """tests/fsm_flows/test_retry_ladder.py looks for those words to tell attempts apart."""
-    from pathly_orchestrator.skills.compose_resources import root_cause_guide
+    from sky_tower_orchestrator.skills.compose_resources import root_cause_guide
 
     assert "Retry attempt" not in root_cause_guide()
 
 
 def test_a_missing_fragment_costs_the_failure_block_nothing(monkeypatch):
     """A broken install must not kill the scheduler worker thread that builds the prompt."""
-    from pathly_orchestrator.skills import compose_resources
+    from sky_tower_orchestrator.skills import compose_resources
 
     def _gone(fragments_dir: str, name: str) -> str:
         raise FileNotFoundError(name)
@@ -72,7 +72,7 @@ def test_a_missing_fragment_costs_the_failure_block_nothing(monkeypatch):
 
 
 def test_a_retried_dag_task_prompt_carries_the_guide_and_a_first_attempt_does_not():
-    from pathly_orchestrator.supervisor.task_prompt import build_task_prompt
+    from sky_tower_orchestrator.supervisor.task_prompt import build_task_prompt
 
     class _State:
         project_root = ""
@@ -148,7 +148,7 @@ def test_a_builder_without_a_feedback_file_keeps_its_prompt_byte_identical(tmp_p
 
 
 def _guide() -> str:
-    from pathly_orchestrator.skills.compose_resources import root_cause_guide
+    from sky_tower_orchestrator.skills.compose_resources import root_cause_guide
 
     return root_cause_guide()
 
@@ -185,7 +185,7 @@ def test_the_guide_stops_after_two_failed_fixes():
 
 def test_the_guide_is_not_a_composed_fragment():
     """Not in composition.yaml: it is read at runtime, so no golden snapshot moves."""
-    from pathly_orchestrator.skills.compose_resources import _skills_root
+    from sky_tower_orchestrator.skills.compose_resources import _skills_root
 
     manifest = _skills_root().joinpath("composition.yaml").read_text(encoding="utf-8")
 

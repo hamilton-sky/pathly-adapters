@@ -1,4 +1,4 @@
-"""`pathly-setup <host> --list` / `--remove` — CLI parity with the Studio export picker.
+"""`tower-setup <host> --list` / `--remove` — CLI parity with the Studio export picker.
 
 Catalogue + name-resolution units, then hermetic end-to-end runs (HOME redirected into
 tmp_path; the real ~/.claude is never touched).
@@ -19,12 +19,12 @@ from install_cli.skill_catalog import (
 )
 
 DEFAULT_DIRS = {
-    "pathly",
-    "pathly-create-feature",
-    "pathly-fsm-call",
-    "pathly-help",
-    "pathly-post",
-    "pathly-status",
+    "tower",
+    "tower-create-feature",
+    "tower-fsm-call",
+    "tower-help",
+    "tower-post",
+    "tower-status",
 }
 
 
@@ -68,8 +68,8 @@ def catalog():
 
 def test_catalog_is_keyed_by_the_skill_field_with_dir_filenames(catalog):
     assert {"build", "fsm-call", "team/build", "debug/verify"} <= set(catalog)
-    assert catalog["team/build"].filename == "pathly-team-build/SKILL.md"
-    assert catalog["team/build"].dirname == "pathly-team-build"
+    assert catalog["team/build"].filename == "tower-team-build/SKILL.md"
+    assert catalog["team/build"].dirname == "tower-team-build"
 
 
 def test_catalog_default_flag_is_the_installer_constant(catalog):
@@ -78,23 +78,23 @@ def test_catalog_default_flag_is_the_installer_constant(catalog):
 
 def test_resolve_accepts_key_directory_name_and_meta_stem(catalog):
     keys, unknown = resolve_skill_args(
-        catalog, ["build", "pathly-review", "team-plan", "team/test"]
+        catalog, ["build", "tower-review", "team-plan", "team/test"]
     )
     assert keys == ["build", "review", "team/plan", "team/test"]
     assert unknown == []
 
 
 def test_resolve_reports_unknown_and_dedupes(catalog):
-    keys, unknown = resolve_skill_args(catalog, ["build", "pathly-build", "biuld"])
+    keys, unknown = resolve_skill_args(catalog, ["build", "tower-build", "biuld"])
     assert keys == ["build"]
     assert unknown == ["biuld"]
 
 
 def test_skill_owns_its_dir_but_not_a_prefix_sibling(catalog):
     debug = catalog["debug"]
-    assert debug.owns("pathly-debug/SKILL.md")
-    assert debug.owns("pathly-debug/agents/openai.yaml")
-    assert not debug.owns("pathly-debug-build/SKILL.md")
+    assert debug.owns("tower-debug/SKILL.md")
+    assert debug.owns("tower-debug/agents/openai.yaml")
+    assert not debug.owns("tower-debug-build/SKILL.md")
 
 
 # ── --list ─────────────────────────────────────────────────────────────────
@@ -121,8 +121,8 @@ def test_list_reports_default_installed_untracked_and_available_and_writes_nothi
         ).returncode
         == 0
     )
-    # a pathly skill dir that is on disk but absent from the manifest
-    stray = tmp_path / ".claude" / "skills" / "pathly-end"
+    # a tower skill dir that is on disk but absent from the manifest
+    stray = tmp_path / ".claude" / "skills" / "tower-end"
     stray.mkdir()
     (stray / "SKILL.md").write_text("---\nname: end\n---\nold copy", encoding="utf-8")
     before = _snapshot(tmp_path / ".claude")
@@ -147,11 +147,11 @@ def test_remove_deletes_only_the_named_skill_and_nothing_else(tmp_path):
     cmd = ["claude", "--apply", "--export", "design", "--export", "test"]
     assert run_install_cli(cmd, tmp_path).returncode == 0
     assert installed_skill_dirs(tmp_path) == DEFAULT_DIRS | {
-        "pathly-design",
-        "pathly-test",
+        "tower-design",
+        "tower-test",
     }
     skills = tmp_path / ".claude" / "skills"
-    kept_before = (skills / "pathly-test" / "SKILL.md").read_bytes()
+    kept_before = (skills / "tower-test" / "SKILL.md").read_bytes()
     outside_skills = {
         k: v
         for k, v in _snapshot(tmp_path / ".claude").items()
@@ -162,10 +162,10 @@ def test_remove_deletes_only_the_named_skill_and_nothing_else(tmp_path):
     assert r.returncode == 0, r.stderr
 
     assert "Removed 1 requested skill file(s)" in r.stdout
-    assert installed_skill_dirs(tmp_path) == DEFAULT_DIRS | {"pathly-test"}
-    assert "pathly-design/SKILL.md" not in _manifest_names(tmp_path)
+    assert installed_skill_dirs(tmp_path) == DEFAULT_DIRS | {"tower-test"}
+    assert "tower-design/SKILL.md" not in _manifest_names(tmp_path)
     # kept skills are not rewritten, and agents/flows/hooks/MCP/templates are not touched
-    assert (skills / "pathly-test" / "SKILL.md").read_bytes() == kept_before
+    assert (skills / "tower-test" / "SKILL.md").read_bytes() == kept_before
     assert {
         k: v
         for k, v in _snapshot(tmp_path / ".claude").items()
@@ -178,7 +178,7 @@ def test_remove_accepts_the_directory_name_and_repeats(tmp_path):
     cmd = ["claude", "--apply", "--export", "design", "--export", "test"]
     assert run_install_cli(cmd, tmp_path).returncode == 0
     r = run_install_cli(
-        ["claude", "--remove", "pathly-design", "--remove", "test"], tmp_path
+        ["claude", "--remove", "tower-design", "--remove", "test"], tmp_path
     )
     assert r.returncode == 0, r.stderr
     assert installed_skill_dirs(tmp_path) == DEFAULT_DIRS
@@ -195,7 +195,7 @@ def test_remove_dry_run_previews_and_touches_nothing(tmp_path):
     r = run_install_cli(["claude", "--remove", "build", "--dry-run"], tmp_path)
     assert r.returncode == 0, r.stderr
     assert "Would remove 1 requested skill file(s)" in r.stdout
-    assert "pathly-build/SKILL.md" in r.stdout
+    assert "tower-build/SKILL.md" in r.stdout
     assert _snapshot(tmp_path / ".claude") == before
 
 
@@ -219,12 +219,12 @@ def test_remove_is_all_or_nothing(tmp_path):
     r = run_install_cli(["claude", "--remove", "build", "--remove", "biuld"], tmp_path)
     assert r.returncode != 0
     assert "biuld" in r.stderr
-    assert "pathly-build" in installed_skill_dirs(tmp_path)
+    assert "tower-build" in installed_skill_dirs(tmp_path)
 
     # …and so does a refused (default) skill
     r = run_install_cli(["claude", "--remove", "build", "--remove", "status"], tmp_path)
     assert r.returncode == 1
-    assert "pathly-build" in installed_skill_dirs(tmp_path)
+    assert "tower-build" in installed_skill_dirs(tmp_path)
 
 
 @pytest.mark.slow
@@ -237,14 +237,14 @@ def test_remove_of_a_skill_that_is_not_installed_is_a_noop(tmp_path):
 
 
 @pytest.mark.slow
-def test_remove_will_not_delete_a_skill_that_is_not_pathlys(tmp_path):
-    """On disk, untracked, and not recognisably Pathly-generated: hands off.
+def test_remove_will_not_delete_a_skill_that_is_not_towers(tmp_path):
+    """On disk, untracked, and not recognisably Sky Tower-generated: hands off.
 
-    (An untracked file that *is* Pathly-generated is adopted and removed — see
+    (An untracked file that *is* Sky Tower-generated is adopted and removed — see
     test_adopt.py.)
     """
     assert run_install_cli(["claude", "--apply"], tmp_path).returncode == 0
-    stray = tmp_path / ".claude" / "skills" / "pathly-end"
+    stray = tmp_path / ".claude" / "skills" / "tower-end"
     stray.mkdir()
     (stray / "SKILL.md").write_text(
         "---\nname: my-own-end\n---\nmine", encoding="utf-8"
@@ -252,7 +252,7 @@ def test_remove_will_not_delete_a_skill_that_is_not_pathlys(tmp_path):
 
     r = run_install_cli(["claude", "--remove", "end"], tmp_path)
     assert r.returncode == 1
-    assert "not Pathly's" in r.stderr
+    assert "not Sky Tower's" in r.stderr
     assert (stray / "SKILL.md").read_text(encoding="utf-8").endswith("mine")
 
 
@@ -263,10 +263,10 @@ def test_remove_then_export_round_trips_and_repair_stays_declarative(tmp_path):
         == 0
     )
     assert run_install_cli(["claude", "--remove", "build"], tmp_path).returncode == 0
-    assert "pathly-build" not in installed_skill_dirs(tmp_path)
+    assert "tower-build" not in installed_skill_dirs(tmp_path)
 
     assert run_install_cli(["claude", "--export", "build"], tmp_path).returncode == 0
-    assert "pathly-build" in installed_skill_dirs(tmp_path)
+    assert "tower-build" in installed_skill_dirs(tmp_path)
 
     # the declarative contract is unchanged: a bare repair keeps exactly the defaults
     assert run_install_cli(["claude", "--apply", "--repair"], tmp_path).returncode == 0
@@ -309,6 +309,6 @@ def test_export_of_an_unknown_skill_fails_instead_of_silently_installing_nothing
 
 @pytest.mark.slow
 def test_export_accepts_the_directory_name_too(tmp_path):
-    r = run_install_cli(["claude", "--apply", "--export", "pathly-review"], tmp_path)
+    r = run_install_cli(["claude", "--apply", "--export", "tower-review"], tmp_path)
     assert r.returncode == 0, r.stderr
-    assert "pathly-review" in installed_skill_dirs(tmp_path)
+    assert "tower-review" in installed_skill_dirs(tmp_path)

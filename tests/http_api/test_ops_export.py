@@ -7,7 +7,7 @@ import pytest
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -61,7 +61,7 @@ def test_export_rejects_non_string_skills(client):
 
 
 def test_run_export_threads_skill_flags(monkeypatch):
-    from pathly_orchestrator.http_server.blueprints.ops import export as export_mod
+    from sky_tower_orchestrator.http_server.blueprints.ops import export as export_mod
 
     captured: dict = {}
 

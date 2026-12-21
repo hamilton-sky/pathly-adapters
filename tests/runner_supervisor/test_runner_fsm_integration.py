@@ -17,8 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pathly_orchestrator.fsm_ops as fsm_ops
-from pathly_orchestrator.fsm_ops import complete_stage
+import sky_tower_orchestrator.fsm_ops as fsm_ops
+from sky_tower_orchestrator.fsm_ops import complete_stage
 
 # A minimal, gate-free linear flow we fully control: ALPHA --A.md--> BETA --B.md--> DONE.
 # Using a controlled flow (rather than the real team flow) keeps the test decoupled from
@@ -26,7 +26,7 @@ from pathly_orchestrator.fsm_ops import complete_stage
 LINEAR_FLOW = {
     "version": 1,
     "flow": "test",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["ALPHA", "BETA", "DONE"],
     "transitions": {"ALPHA": ["BETA"], "BETA": ["DONE"], "DONE": []},
     "agent_map": {"ALPHA": "team/a", "BETA": "team/b"},
@@ -46,7 +46,7 @@ LINEAR_FLOW = {
 
 
 def _storage_path(tmp_path: Path, topic: str = "test-topic") -> Path:
-    p = tmp_path / "pathly" / "plans" / topic
+    p = tmp_path / "tower" / "plans" / topic
     p.mkdir(parents=True, exist_ok=True)
     return p
 
@@ -101,7 +101,7 @@ def test_next_action_does_not_carry_next_state(tmp_path, monkeypatch):
     """next_action describes the CURRENT stage to work on — it is not a transition, so it
     must NOT carry next_state (only complete_stage's advance does). Guards against the fix
     leaking the advance signal into the wrong envelope."""
-    from pathly_orchestrator.fsm_ops import next_action
+    from sky_tower_orchestrator.fsm_ops import next_action
 
     _patch_load_flow(monkeypatch)
     _patch_build_prompt(monkeypatch)
@@ -121,8 +121,8 @@ def test_run_flow_advances_through_real_fsm_to_done(tmp_path, monkeypatch, capsy
     """End-to-end through the REAL runner driver: only next_action (display) and
     invoke_agent (the CLI spawn) are stubbed; complete_stage is REAL. Before the fix this
     printed 'Unexpected result' and returned 1 after the first transition."""
-    import pathly_orchestrator.runner as runner_mod
-    from pathly_orchestrator.runner import run_flow
+    import sky_tower_orchestrator.runner as runner_mod
+    from sky_tower_orchestrator.runner import run_flow
 
     _patch_load_flow(monkeypatch)
     _patch_build_prompt(monkeypatch)
@@ -171,8 +171,8 @@ def test_supervisor_loop_advances_through_real_fsm_to_done(tmp_path, monkeypatch
     import time
     from unittest.mock import patch
 
-    import pathly_orchestrator.fsm_http_client as fhc
-    from pathly_orchestrator.supervisor import _lock, _registry, start_run
+    import sky_tower_orchestrator.fsm_http_client as fhc
+    from sky_tower_orchestrator.supervisor import _lock, _registry, start_run
 
     _patch_load_flow(monkeypatch)
     _patch_build_prompt(monkeypatch)
@@ -204,7 +204,7 @@ def test_supervisor_loop_advances_through_real_fsm_to_done(tmp_path, monkeypatch
         patch.object(fhc, "next_action", side_effect=na_calls),
         patch.object(fhc, "complete_stage", side_effect=complete_stage),
         patch(
-            "pathly_orchestrator.supervisor._run_stage_via_terminal",
+            "sky_tower_orchestrator.supervisor._run_stage_via_terminal",
             return_value={"cost_usd": 0.0, "session_id": "sess-1"},
         ),
     ):
@@ -230,7 +230,7 @@ def test_supervisor_loop_advances_through_real_fsm_to_done(tmp_path, monkeypatch
     assert state.iterations == 2
 
 
-# ── Smart fix-routing (pathly/features/.archive/smart-fix-routing/DESIGN.md) — drives the REAL
+# ── Smart fix-routing (tower/features/.archive/smart-fix-routing/DESIGN.md) — drives the REAL
 # team.flow.yaml + REAL complete_stage/route_feedback across a full routing chain, per
 # DESIGN.md ss5's integration test plan. Only build_prompt (the non-blocked, state-advance
 # path) is stubbed — same technique as _patch_build_prompt above — build_prompt_for_agent
@@ -243,7 +243,7 @@ def _load_team_flow() -> dict:
     import yaml
 
     text = (
-        files("pathly_data")
+        files("sky_tower_data")
         .joinpath("core/flows/team.flow.yaml")
         .read_text(encoding="utf-8")
     )
@@ -251,7 +251,7 @@ def _load_team_flow() -> dict:
 
 
 def _team_feature_storage(tmp_path: Path, topic: str = "fix-routing-test") -> Path:
-    p = tmp_path / "pathly" / "features" / topic
+    p = tmp_path / "tower" / "features" / topic
     p.mkdir(parents=True, exist_ok=True)
     (p / "STATE.json").write_text(
         json.dumps({"current": "REVIEWING"}), encoding="utf-8"

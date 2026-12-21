@@ -145,9 +145,9 @@ export function CommsPanel({ scope, mainFeature }: { scope: BoardScope; mainFeat
   // dir (binary-safe, in-place reference would break if the original moves) → post
   // it as an artifact card. The dropped files then become board content the
   // evaluator can read. Feature and project boards copy into their canonical scope
-  // artifacts dir (pathly/features/<feat>/artifacts, pathly/project/artifacts) so
+  // artifacts dir (tower/features/<feat>/artifacts, tower/project/artifacts) so
   // uploads sit alongside agent-produced artifacts; only the cross-project global
-  // board (no per-project home) stages into pathly/.uploads/global/.
+  // board (no per-project home) stages into tower/.uploads/global/.
   const handleDropFiles = async (files: File[]): Promise<void> => {
     if (!projectRoot || !files.length) return
     // Project board's DB scope is the project root (what loadBoard/store.post read with),
@@ -157,22 +157,22 @@ export function CommsPanel({ scope, mainFeature }: { scope: BoardScope; mainFeat
     const base = scope === 'feature'
       ? await resolveFeaturePath(projectRoot, boardKey)
       : scope === 'project'
-        ? `${projectRoot}/pathly/project`
-        : `${projectRoot}/pathly/.uploads/${boardKey}`
+        ? `${projectRoot}/tower/project`
+        : `${projectRoot}/tower/.uploads/${boardKey}`
     const dir = `${base}/artifacts`
     // Dedupe against files already in the dest dir + names taken earlier this drop.
-    const taken = new Set<string>(await window.pathly.fs.list(dir).catch(() => []))
+    const taken = new Set<string>(await window.tower.fs.list(dir).catch(() => []))
     let posted = 0
     let failed = 0
     for (const file of files) {
-      const src = window.pathly.fs.pathForFile(file)
+      const src = window.tower.fs.pathForFile(file)
       if (!src) { failed += 1; continue }
       const name = dedupeName(file.name, taken)
       taken.add(name)
       const atype = inferAtype(name)
       const dest = `${dir}/${name}`
       try {
-        await window.pathly.fs.copy(src, dest)
+        await window.tower.fs.copy(src, dest)
         const id = await apiPostArtifact(boardKey, params.board, params.scope, `Uploaded ${name}`, dest, atype, 'minilm')
         if (id) { posted += 1; void summarizePosted(id, dest, atype) }
         else failed += 1

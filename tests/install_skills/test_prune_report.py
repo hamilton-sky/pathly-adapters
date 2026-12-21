@@ -1,7 +1,7 @@
 """--dry-run (and the real run) must say what a --repair removes, not only what it writes.
 
 A repair is declarative: it writes exactly the requested set and prunes every other
-Pathly-owned file. Before this, a dry-run listed the ~6 skills it would write and said
+Sky Tower-owned file. Before this, a dry-run listed the ~6 skills it would write and said
 nothing about the ~40 it would delete, and the real run deleted them silently.
 """
 
@@ -81,7 +81,7 @@ def test_dry_run_repair_lists_skills_it_would_prune_and_touches_nothing(tmp_path
         run_install_cli(["claude", "--apply", "--all-skills"], tmp_path).returncode == 0
     )
     full = installed_skill_dirs(tmp_path)
-    assert {"pathly-review", "pathly-build", "pathly-post"} <= full
+    assert {"tower-review", "tower-build", "tower-post"} <= full
     before = _snapshot(tmp_path / ".claude")
 
     r = run_install_cli(
@@ -94,20 +94,20 @@ def test_dry_run_repair_lists_skills_it_would_prune_and_touches_nothing(tmp_path
     assert would_remove, out
     # kept = 6 defaults + design (it requires nothing); everything else installed is reported.
     kept = {
-        "pathly",
-        "pathly-create-feature",
-        "pathly-fsm-call",
-        "pathly-help",
-        "pathly-post",
-        "pathly-status",
-        "pathly-design",
+        "tower",
+        "tower-create-feature",
+        "tower-fsm-call",
+        "tower-help",
+        "tower-post",
+        "tower-status",
+        "tower-design",
     }
     assert int(would_remove.group(1)) == len(full - kept)
-    assert "pathly-review/SKILL.md" in out
+    assert "tower-review/SKILL.md" in out
     # the kept skills are never listed under the removal header
     removal_block = out.split("Would remove", 1)[1]
-    assert "pathly-design/SKILL.md" not in removal_block
-    assert "pathly-post/SKILL.md" not in removal_block
+    assert "tower-design/SKILL.md" not in removal_block
+    assert "tower-post/SKILL.md" not in removal_block
     # a preview is a preview: nothing on disk moved
     assert _snapshot(tmp_path / ".claude") == before
 
@@ -143,14 +143,14 @@ def test_real_repair_reports_the_prune_and_leaves_flows_alone(tmp_path):
     assert r.returncode == 0, r.stderr
 
     assert re.search(r"Removed \d+ obsolete skill file\(s\)", r.stdout), r.stdout
-    assert "pathly-review/SKILL.md" in r.stdout
+    assert "tower-review/SKILL.md" in r.stdout
     assert installed_skill_dirs(tmp_path) == {
-        "pathly",
-        "pathly-create-feature",
-        "pathly-fsm-call",
-        "pathly-help",
-        "pathly-post",
-        "pathly-status",
+        "tower",
+        "tower-create-feature",
+        "tower-fsm-call",
+        "tower-help",
+        "tower-post",
+        "tower-status",
     }
     assert len(full) > 6
     # flows share the agents manifest but are reconciled separately: a repair must

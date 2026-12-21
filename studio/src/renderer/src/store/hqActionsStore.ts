@@ -37,6 +37,6 @@ export const useHqActionsStore = create<HqActionsState>()(
         }),
       clear: () => set({ enabled: [] }),
     }),
-    { name: 'pathly-hq-actions' },
+    { name: 'tower-hq-actions' },
   ),
 )

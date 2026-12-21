@@ -1,4 +1,4 @@
-"""Smart fix-routing (pathly/features/.archive/smart-fix-routing/DESIGN.md).
+"""Smart fix-routing (tower/features/.archive/smart-fix-routing/DESIGN.md).
 
 Unit tests for two pieces:
   - ``route_feedback``'s optional ``feedback_priority`` sort (ss1.5 — upstream-first
@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.fsm.engine_transitions import route_feedback
-from pathly_orchestrator.fsm_compose import build_prompt_for_agent
+from sky_tower_orchestrator.fsm.engine_transitions import route_feedback
+from sky_tower_orchestrator.fsm_compose import build_prompt_for_agent
 
 # ── route_feedback: filename -> role for each new tag/file ──────────────────
 
@@ -127,7 +127,7 @@ def test_priority_entry_absent_from_open_files_is_ignored(tmp_path):
 
 
 def _feature_storage(tmp_path):
-    storage_path = tmp_path / "pathly" / "features" / "my-feature"
+    storage_path = tmp_path / "tower" / "features" / "my-feature"
     storage_path.mkdir(parents=True)
     return storage_path
 
@@ -140,7 +140,7 @@ def test_build_prompt_for_agent_architect_fix_mode(tmp_path):
     assert "## Fix mode — you are resolving a routed review/test failure" in prompt
     assert "ARCHITECTURE_PROPOSAL.md" in prompt
     assert "ARCH_FEEDBACK.md" in prompt
-    assert "Do NOT run pathly-fsm-call / complete-stage" in prompt
+    assert "Do NOT run tower-fsm-call / complete-stage" in prompt
 
 
 @pytest.mark.parametrize(
@@ -169,8 +169,8 @@ def test_build_prompt_for_agent_builder_path_gains_only_the_block_and_the_guide(
     block (build-proof 18: it names the file and shows its text) and then the root-cause
     guide (build-proof 11: a builder handed a feedback file is on a second attempt), in that
     order, each once, right after the task context. No Fix mode."""
-    from pathly_orchestrator.fsm_compose_feedback import feedback_block
-    from pathly_orchestrator.skills.compose_resources import root_cause_guide
+    from sky_tower_orchestrator.fsm_compose_feedback import feedback_block
+    from sky_tower_orchestrator.skills.compose_resources import root_cause_guide
 
     storage_path = _feature_storage(tmp_path)
     (storage_path / "feedback").mkdir()

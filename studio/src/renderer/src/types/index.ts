@@ -1,48 +1,48 @@
-export type PathlyItemType = 'flow' | 'skill' | 'agent' | 'template' | 'debug' | 'explore' | 'plan'
+export type SkyTowerItemType = 'flow' | 'skill' | 'agent' | 'template' | 'debug' | 'explore' | 'plan'
 
 // Sidebar section domains — the four managed directories
-export type PathlySection = 'skills' | 'agents' | 'flows' | 'templates'
+export type SkyTowerSection = 'skills' | 'agents' | 'flows' | 'templates'
 
 // A node in the filesystem tree (file or category folder)
-interface PathlyTreeNode {
+interface SkyTowerTreeNode {
   name: string
   type: 'file' | 'folder'
   path: string[]
-  section: PathlySection
-  children?: PathlyTreeNode[]
+  section: SkyTowerSection
+  children?: SkyTowerTreeNode[]
   handle?: FileSystemHandle
 }
 
 // Drag payload for canvas assignment (from ⠿ grip — skills and agents only)
-export interface PathlyCanvasDragItem {
+export interface SkyTowerCanvasDragItem {
   dragType: 'canvas'
   name: string
-  section: PathlySection
+  section: SkyTowerSection
   path: string[]
 }
 
 // Drag payload for tree reorg (from row body — all file/folder items)
-interface PathlyReorgDragItem {
+interface SkyTowerReorgDragItem {
   dragType: 'reorg'
   name: string
-  section: PathlySection
+  section: SkyTowerSection
   path: string[]
   type: 'file' | 'folder'
   sourcePath: string
 }
 
 // Drag payload for moving an entire folder between workspace sections
-interface PathlyFolderDragItem {
+interface SkyTowerFolderDragItem {
   dragType: 'reorg-folder'
   name: string
   sourcePath: string  // absolute path of the folder
   sectionDir: string  // absolute path of the source section dir
 }
 
-type PathlyDragItem = PathlyCanvasDragItem | PathlyReorgDragItem | PathlyFolderDragItem
+type SkyTowerDragItem = SkyTowerCanvasDragItem | SkyTowerReorgDragItem | SkyTowerFolderDragItem
 
 // MIME key used for both drag types — differentiated by dragType field in payload
-export const PATHLY_DRAG_MIME = 'application/pathly-drag-item'
+export const SKY_TOWER_DRAG_MIME = 'application/tower-drag-item'
 
 export type CommentColor = 'yellow' | 'teal' | 'red' | 'purple' | 'grey'
 export type CommentShape = 'sticky' | 'bubble'
@@ -60,11 +60,11 @@ export interface CommentEntry {
 export interface TemplateSubdir {
   name: string
   open: boolean
-  files: PathlyItem[]
+  files: SkyTowerItem[]
 }
 
 export interface SectionState {
-  items: PathlyItem[]
+  items: SkyTowerItem[]
   open: boolean
   subdirs?: TemplateSubdir[] | null
 }
@@ -76,10 +76,10 @@ export interface ConvRow {
   phases?: string
 }
 
-export interface PathlyItem {
+export interface SkyTowerItem {
   name: string
   path: string
-  type: PathlyItemType
+  type: SkyTowerItemType
 }
 
 export interface ProjectEntry {
@@ -176,7 +176,7 @@ export interface FlowSession {
   isCli: false
 }
 
-export type FlowExportTarget = 'pathly-package' | 'claude-code' | 'codex'
+export type FlowExportTarget = 'tower-package' | 'claude-code' | 'codex'
 
 export interface FlowExportRecord {
   target: FlowExportTarget

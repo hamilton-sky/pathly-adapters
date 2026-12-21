@@ -12,9 +12,9 @@ from typing import Callable
 
 import pytest
 
-from pathly_orchestrator.proof import floor, tree
+from sky_tower_orchestrator.proof import floor, tree
 
-pytestmark = pytest.mark.no_pathly_autouse
+pytestmark = pytest.mark.no_tower_autouse
 
 PYPROJECT = """[project]
 name = "demo"
@@ -47,8 +47,8 @@ FILES = {
     "pytest.ini": "[pytest]\naddopts = -q\n",
     "Makefile": "test:\n\tpytest\n",
     "package.json": '{"name": "demo", "version": "1.0.0", "scripts": {"test": "jest"}}\n',
-    "pathly/features/demo/USER_STORIES.md": "# Stories\n\n- [ ] it adds\n",
-    "pathly/features/demo/notes.md": "# Notes\n",
+    "tower/features/demo/USER_STORIES.md": "# Stories\n\n- [ ] it adds\n",
+    "tower/features/demo/notes.md": "# Notes\n",
 }
 
 
@@ -188,11 +188,11 @@ def test_pyproject_edit_outside_a_guarded_section_is_not_config(repo):
 
 
 def test_protected_plan_file_edit(repo):
-    edit = _append("pathly/features/demo/USER_STORIES.md", "- [ ] it also subtracts\n")
-    report = _scan(repo, edit, protected=["pathly/features/demo/"])
+    edit = _append("tower/features/demo/USER_STORIES.md", "- [ ] it also subtracts\n")
+    report = _scan(repo, edit, protected=["tower/features/demo/"])
     assert _categories(report) == ["plan-edit"]
     assert report.findings[0].startswith(
-        "plan-edit: pathly/features/demo/USER_STORIES.md: "
+        "plan-edit: tower/features/demo/USER_STORIES.md: "
     )
 
 
@@ -319,7 +319,7 @@ def test_scan_without_two_snapshots_reports_an_error(repo, tmp_path):
     assert floor.scan(plain, snap, snap).error is not None
 
 
-# ── Allow lists, pathly/ prose, may_change, warnings ──────────────────────────
+# ── Allow lists, tower/ prose, may_change, warnings ──────────────────────────
 
 
 def test_an_allowed_category_gives_no_finding(repo):
@@ -330,9 +330,9 @@ def test_an_allowed_category_gives_no_finding(repo):
     assert report.findings == []
 
 
-def test_a_skip_written_under_pathly_is_not_a_skip(repo):
+def test_a_skip_written_under_tower_is_not_a_skip(repo):
     edit = _append(
-        "pathly/features/demo/notes.md", "Never add @pytest.mark.skip  # noqa\n"
+        "tower/features/demo/notes.md", "Never add @pytest.mark.skip  # noqa\n"
     )
     assert _scan(repo, edit).findings == []
 
@@ -346,12 +346,12 @@ def test_an_inherited_literal_pathspec_setting_does_not_hide_a_finding(
 
 
 def test_may_change_clears_a_plan_edit(repo):
-    edit = _append("pathly/features/demo/notes.md", "- the builder may keep notes\n")
+    edit = _append("tower/features/demo/notes.md", "- the builder may keep notes\n")
     report = _scan(
         repo,
         edit,
-        protected=["pathly/features/demo/"],
-        may_change=lambda path: path == "pathly/features/demo/notes.md",
+        protected=["tower/features/demo/"],
+        may_change=lambda path: path == "tower/features/demo/notes.md",
     )
     assert report.findings == []
 
@@ -384,6 +384,6 @@ def test_parse_allow_reads_lists_and_strings():
 def test_scan_fails_open_outside_a_git_repo(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()
-    report = floor.scan(plain, None, None, protected=["pathly/"])
+    report = floor.scan(plain, None, None, protected=["tower/"])
     assert report.findings == []
     assert report.warnings == []

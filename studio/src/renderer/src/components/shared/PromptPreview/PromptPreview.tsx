@@ -28,7 +28,7 @@ export function usePromptContent(
     const rel = findPath(name, catalog, fallback)
     if (rel && projectPath) {
       const full = `${projectPath}/${basePath}/${rel}.md`
-      window.pathly.fs.read(full)
+      window.tower.fs.read(full)
         .then((txt: string | null) => setContent(txt ?? stubs[name] ?? null))
         .catch(() => setContent(stubs[name] ?? null))
     } else {

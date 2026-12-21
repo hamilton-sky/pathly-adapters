@@ -17,15 +17,15 @@ from pathlib import Path
 import pytest
 from binding_guard_support import _no_embedding_threads, message, row, write_board
 
-from pathly_orchestrator.board_mirror import hydrate_board
-from pathly_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.board_mirror import hydrate_board
+from sky_tower_orchestrator.db.connection import get_db
 
 TEXT = 'use CSV, it\'s what "ops" asked for\nand keep the header row'
 
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -36,14 +36,14 @@ def client():
 def project(tmp_path: Path) -> Path:
     """A project with the feature ``demo`` (a feature row is the project's when its folder is)."""
     root = tmp_path / "proj"
-    (root / "pathly" / "features" / "demo").mkdir(parents=True)
+    (root / "tower" / "features" / "demo").mkdir(parents=True)
     return root
 
 
 def _chief(root: Path) -> tuple[str, dict]:
     """An operator chief session on ``root``, its style prompt recorded: (run id, headers)."""
-    from pathly_orchestrator.db.queries import chief as sessions
-    from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+    from sky_tower_orchestrator.db.queries import chief as sessions
+    from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
     conn = get_db()
     run_id = "chief-" + secrets.token_hex(6)
@@ -61,18 +61,18 @@ def _chief(root: Path) -> tuple[str, dict]:
     )
     token = mint_run_token(conn, run_id, "chief", None, str(root), "project", str(root))
     _type(run_id, root, "You are the chief of this project.")
-    return run_id, {"X-Pathly-Run-Token": token}
+    return run_id, {"X-Tower-Run-Token": token}
 
 
 def _type(run_id: str, root: Path, text: str) -> int:
     """What the chief hook stores when the person submits ``text`` in the chief's tab."""
-    from pathly_orchestrator.db.queries.chief import add_human_message
+    from sky_tower_orchestrator.db.queries.chief import add_human_message
 
     return add_human_message(get_db(), run_id, str(root), text)["id"]
 
 
 def _question() -> str:
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     return post_message(
         get_db(),
@@ -136,8 +136,8 @@ def test_a_tokenless_answer_is_stored_none(client, project):
 
 
 def test_relayed_stamp_is_none_without_a_cited_chief_answer(project):
-    from pathly_orchestrator.http_server import app
-    from pathly_orchestrator.http_server.chief_cite import relayed_stamp
+    from sky_tower_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server.chief_cite import relayed_stamp
 
     _run_id, headers = _chief(project)
     with app.test_request_context("/comms/answer", method="POST", headers=headers):
@@ -150,8 +150,8 @@ def test_relayed_stamp_is_none_without_a_cited_chief_answer(project):
 
 
 def test_chief_relayed_is_a_known_source_and_an_unknown_one_still_raises():
-    from pathly_orchestrator.db import provenance_values as pv
-    from pathly_orchestrator.db.queries.comms_messages import post_message
+    from sky_tower_orchestrator.db import provenance_values as pv
+    from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
     assert pv.SOURCE_CHIEF_RELAYED == "chief_relayed"
     assert pv.SOURCE_CHIEF_RELAYED in pv.AUTHOR_SOURCES

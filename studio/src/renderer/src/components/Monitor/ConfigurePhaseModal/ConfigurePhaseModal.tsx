@@ -5,11 +5,11 @@
        src/renderer/src/components/Monitor/ConfigurePhaseModal/ConfigurePhaseModal.tsx
 
    It owns ALL the app plumbing (store, /flows/stage-config fetches, catalog
-   hooks, window.pathly.fs prompt loading, notebook navigation, adapter map)
+   hooks, window.tower.fs prompt loading, notebook navigation, adapter map)
    and renders the small presentational components from ./components/*.
 
    Nothing about the look lives here — that's all in the presentational pieces
-   and their CSS modules, which read the Pathly design tokens.
+   and their CSS modules, which read the Sky Tower design tokens.
 
    NOTE: the ../../../store · ../../../store/uiStore · ../../../lib/config
    imports resolve in YOUR repo, not in the design-system project — that's why
@@ -21,7 +21,7 @@ import { Settings, BookOpen, Check, X } from 'lucide-react'
 // ── App wiring (your real modules) ──────────────────────────────────────────
 import { useStore } from '../../../store'
 import { useUiStore } from '../../../store/uiStore'
-import { PATHLY_API_BASE } from '../../../lib/config'
+import { SKY_TOWER_API_BASE } from '../../../lib/config'
 import {
   CLI_HOSTS, AGENTS, SKILLS,
   HOST_TO_ADAPTER, ADAPTER_TO_HOST,
@@ -93,7 +93,7 @@ export function ConfigurePhaseModal({ stage, onClose }: Props): JSX.Element {
     setExcludedSections([])
     if (!projectPath || !activeTopic) return
     const params = new URLSearchParams({ project_root: projectPath, feature: activeTopic, stage })
-    fetch(`${PATHLY_API_BASE}/flows/stage-config?${params}`)
+    fetch(`${SKY_TOWER_API_BASE}/flows/stage-config?${params}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((cfg) => {
         if (!cfg) return
@@ -112,7 +112,7 @@ export function ConfigurePhaseModal({ stage, onClose }: Props): JSX.Element {
     setLoadedSkillText(null)
     if (!projectPath) return
     const relPath = SKILL_FILE_PATHS[skill] ?? skill
-    window.pathly.fs.read(`${projectPath}/src/pathly_data/core/skills/${relPath}.md`)
+    window.tower.fs.read(`${projectPath}/src/sky_tower_data/core/skills/${relPath}.md`)
       .then((text) => setLoadedSkillText(text ?? null))
       .catch(() => setLoadedSkillText(null))
   }, [skill, projectPath])
@@ -122,7 +122,7 @@ export function ConfigurePhaseModal({ stage, onClose }: Props): JSX.Element {
     setLoadedAgentText(null)
     if (!projectPath) return
     const relPath = AGENT_FILE_PATHS[agent] ?? agentPathMap.get(agent) ?? agent
-    window.pathly.fs.read(`${projectPath}/src/pathly_data/core/agents/${relPath}.md`)
+    window.tower.fs.read(`${projectPath}/src/sky_tower_data/core/agents/${relPath}.md`)
       .then((text) => setLoadedAgentText(text ?? null))
       .catch(() => setLoadedAgentText(null))
   }, [agent, projectPath, agentPathMap])
@@ -136,7 +136,7 @@ export function ConfigurePhaseModal({ stage, onClose }: Props): JSX.Element {
   function handleApply(): void {
     if (!projectPath || !activeTopic) { onClose(); return }
     setSaving(true)
-    fetch(`${PATHLY_API_BASE}/flows/stage-config`, {
+    fetch(`${SKY_TOWER_API_BASE}/flows/stage-config`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -156,7 +156,7 @@ export function ConfigurePhaseModal({ stage, onClose }: Props): JSX.Element {
 
   function handleReset(): void {
     if (!projectPath || !activeTopic) return
-    fetch(`${PATHLY_API_BASE}/flows/stage-config`, {
+    fetch(`${SKY_TOWER_API_BASE}/flows/stage-config`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ project_root: projectPath, feature: activeTopic, stage }),
@@ -170,7 +170,7 @@ export function ConfigurePhaseModal({ stage, onClose }: Props): JSX.Element {
 
   function handleOpenInMdEditor(): void {
     const relPath = SKILL_FILE_PATHS[skill] ?? skill
-    setMdEditorPath(`${projectPath}/src/pathly_data/core/skills/${relPath}.md`)
+    setMdEditorPath(`${projectPath}/src/sky_tower_data/core/skills/${relPath}.md`)
     setActivePanel('markdown-editor')
     onClose()
   }

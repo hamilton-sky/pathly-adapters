@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../../store'
 import { useUiStore } from '../../store/uiStore'
-import type { PathlyItem } from '../../types'
-import { listDir, listDirs, readFile } from '../../services/pathlyApi'
+import type { SkyTowerItem } from '../../types'
+import { listDir, listDirs, readFile } from '../../services/towerApi'
 import { apiFetch } from '../../lib/config'
 import { WorkspaceTree } from './workspace-tree/WorkspaceTree'
 import LibraryCatalog from '../shared/LibraryCatalog/LibraryCatalog'
@@ -25,10 +25,10 @@ import styles from './Sidebar.module.css'
 const POPOVER_BREAKPOINT = 700
 
 const CORE_RESOURCE_DIRS = [
-  'src/pathly_data/core/flows',
-  'src/pathly_data/core/skills',
-  'src/pathly_data/core/agents',
-  'src/pathly_data/core/templates',
+  'src/sky_tower_data/core/flows',
+  'src/sky_tower_data/core/skills',
+  'src/sky_tower_data/core/agents',
+  'src/sky_tower_data/core/templates',
 ]
 
 async function hasCoreEntries(root: string, relDir: string): Promise<boolean> {
@@ -40,7 +40,7 @@ async function hasCoreEntries(root: string, relDir: string): Promise<boolean> {
   return files.length > 0 || dirs.length > 0
 }
 
-async function isPathlyCoreRoot(root: string): Promise<boolean> {
+async function isSkyTowerCoreRoot(root: string): Promise<boolean> {
   if (!root) return false
   const checks = await Promise.all(CORE_RESOURCE_DIRS.map((dir) => hasCoreEntries(root, dir)))
   return checks.every(Boolean)
@@ -49,11 +49,11 @@ async function isPathlyCoreRoot(root: string): Promise<boolean> {
 export function Sidebar(): JSX.Element | null {
   const {
     projectPath,
-    pathlyRoot,
-    pathlyUserHome,
+    towerRoot,
+    towerUserHome,
     projects,
-    setPathlyUserHome,
-    setPathlyRoot,
+    setSkyTowerUserHome,
+    setSkyTowerRoot,
     sidebarCollapsed,
     setSidebarCollapsed,
     sidebarTab,
@@ -74,24 +74,24 @@ export function Sidebar(): JSX.Element | null {
   const mdEditorCells  = useMarkdownEditorStore((s) => s.cells)
 
   useEffect(() => {
-    if (pathlyUserHome) return
-    const fn = window.pathly.fs.userHome
+    if (towerUserHome) return
+    const fn = window.tower.fs.userHome
     if (typeof fn !== 'function') return
-    fn().then(setPathlyUserHome).catch(() => {})
-  }, [pathlyUserHome, setPathlyUserHome])
+    fn().then(setSkyTowerUserHome).catch(() => {})
+  }, [towerUserHome, setSkyTowerUserHome])
 
-  // The Library tab is Pathly's bundled/core library, not whichever saved project
-  // happens to expose a partial src/pathly_data/core folder.
+  // The Library tab is Sky Tower's bundled/core library, not whichever saved project
+  // happens to expose a partial src/sky_tower_data/core folder.
   useEffect(() => {
     let cancelled = false
     const probe = async (): Promise<void> => {
-      const appRoot = typeof window.pathly.fs.appRoot === 'function'
-        ? await window.pathly.fs.appRoot().catch(() => '')
+      const appRoot = typeof window.tower.fs.appRoot === 'function'
+        ? await window.tower.fs.appRoot().catch(() => '')
         : ''
       const candidates = [
         ...(appRoot ? [appRoot] : []),
         ...(projectPath ? [projectPath] : []),
-        ...(pathlyRoot ? [pathlyRoot] : []),
+        ...(towerRoot ? [towerRoot] : []),
         ...projects.map((p) => p.path),
       ]
       const seen = new Set<string>()
@@ -101,15 +101,15 @@ export function Sidebar(): JSX.Element | null {
         return true
       })
       for (const p of unique) {
-        if (!cancelled && await isPathlyCoreRoot(p)) {
-          if (p !== pathlyRoot) setPathlyRoot(p)
+        if (!cancelled && await isSkyTowerCoreRoot(p)) {
+          if (p !== towerRoot) setSkyTowerRoot(p)
           return
         }
       }
     }
     void probe()
     return () => { cancelled = true }
-  }, [pathlyRoot, projectPath, projects, setPathlyRoot])
+  }, [towerRoot, projectPath, projects, setSkyTowerRoot])
 
   const activePanelUi = useUiStore((s) => s.activePanel)
 
@@ -246,7 +246,7 @@ export function Sidebar(): JSX.Element | null {
         {libraryOpen && (
           <LibraryCatalog
             context={activePanelUi === 'markdown-editor' ? 'markdown-editor' : 'canvas'}
-            pathlyRoot={pathlyRoot}
+            towerRoot={towerRoot}
             onOpenSkill={(path) => { setMdEditorPath(path); setActivePanel('markdown-editor') }}
             onOpenFlow={(pathOrName) => {
               const filename = pathOrName.replace(/\\/g, '/').split('/').pop() ?? pathOrName
@@ -261,7 +261,7 @@ export function Sidebar(): JSX.Element | null {
               if (item.itemType === 'fragment') {
                 insertFragment(item.name, lastCell?.id ?? null)
               } else if (item.path) {
-                void window.pathly.fs.read(item.path).then(raw => {
+                void window.tower.fs.read(item.path).then(raw => {
                   insertBodyCell(item.name, raw ?? '', lastCell?.id ?? null)
                 }).catch(() => {
                   insertBodyCell(item.name, '', lastCell?.id ?? null)
@@ -309,7 +309,7 @@ export function Sidebar(): JSX.Element | null {
               if (type === 'system') {
                 if (stem === item.name) return
                 const cat = item.category ?? 'system'
-                const body = item.path ? (await window.pathly.fs.read(item.path).catch(() => '')) ?? '' : ''
+                const body = item.path ? (await window.tower.fs.read(item.path).catch(() => '')) ?? '' : ''
                 await saveUserPrompt({ kind: 'preset', category: cat, name: stem, body, scope: item.scope, projectRoot: projectPath })
                 if (item.id) await deleteUserPrompt(item.id, { scope: item.scope, projectRoot: projectPath })
                 return
@@ -317,7 +317,7 @@ export function Sidebar(): JSX.Element | null {
               if (type === 'ability') {
                 if (stem === item.name) return
                 const cat = item.category ?? 'build'
-                const body = item.path ? (await window.pathly.fs.read(item.path).catch(() => '')) ?? '' : ''
+                const body = item.path ? (await window.tower.fs.read(item.path).catch(() => '')) ?? '' : ''
                 await saveAbility({ category: cat, name: stem, body, scope: item.scope, projectRoot: projectPath })
                 await deleteAbility(`${cat}/${item.name}`, { scope: item.scope, projectRoot: projectPath })
                 return
@@ -366,7 +366,7 @@ export function Sidebar(): JSX.Element | null {
         onFlowWizardCreated={(filePath) => {
           setShowFlowWizard(false)
           if (filePath) {
-            const item: PathlyItem = {
+            const item: SkyTowerItem = {
               name: filePath.split('/').pop() ?? '',
               path: filePath,
               type: 'flow',

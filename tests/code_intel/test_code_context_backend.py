@@ -9,7 +9,7 @@ DB is isolated per-test by conftest._isolate_db (so the setting starts unset).
 
 from __future__ import annotations
 
-from pathly_orchestrator.runner import code_context as cc
+from sky_tower_orchestrator.runner import code_context as cc
 
 
 def _which_of(*present: str):

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from pathly_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
+from sky_tower_orchestrator.fsm_compose import RUNNER_CONTRACT_BLOCK
 
 _HEADING = "### Runner contract — the supervisor owns the FSM"
 
@@ -34,7 +34,7 @@ class _FakeState:
 
 
 def _make_task(conn, scope: str, text: str) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn, board="feature", scope=scope, from_agent="builder", type="task", text=text
@@ -49,9 +49,9 @@ def _make_task(conn, scope: str, text: str) -> str:
 
 def _scheduler_task_prompt(scope: str) -> str:
     """Drain a one-task DAG through the REAL scheduler_loop, returning the composed prompt."""
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.supervisor.isolation import SerialIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     _make_task(get_db(), scope, "implement the widget")
     captured: dict[str, str] = {}
@@ -79,8 +79,8 @@ def test_constant_is_a_plain_constant():
 
 def test_fsm_stage_prompt_carries_the_contract_exactly_once(tmp_path):
     """The FSM path's behaviour is unchanged — same block, still exactly one copy."""
-    from pathly_orchestrator.fsm_compose import build_prompt
-    from pathly_orchestrator.fsm_ops import _load_flow, _resolve_storage_path
+    from sky_tower_orchestrator.fsm_compose import build_prompt
+    from sky_tower_orchestrator.fsm_ops import _load_flow, _resolve_storage_path
 
     flow_cfg = _load_flow("team", str(tmp_path))
     storage = Path(str(_resolve_storage_path(flow_cfg, str(tmp_path), "feat")))
@@ -106,7 +106,7 @@ def test_dag_task_prompt_keeps_the_contract_when_composition_fails(monkeypatch):
     is appended AFTER that try/except precisely so the fallback — the path where the agent
     has the least guidance — is not the one path that loses it.
     """
-    import pathly_orchestrator.skills.compose as _compose
+    import sky_tower_orchestrator.skills.compose as _compose
 
     def _boom(*a, **k):
         raise RuntimeError("composition unavailable")
@@ -120,7 +120,7 @@ def test_dag_task_prompt_keeps_the_contract_when_composition_fails(monkeypatch):
 
 @pytest.mark.parametrize(
     "forbidden",
-    ["pathly-fsm-call", "complete-stage", "/complete_stage", "/next_action"],
+    ["tower-fsm-call", "complete-stage", "/complete_stage", "/next_action"],
 )
 def test_both_paths_name_the_same_forbidden_moves(tmp_path, forbidden):
     """The contract is shared TEXT, not two paraphrases that can drift apart."""

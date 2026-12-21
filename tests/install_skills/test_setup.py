@@ -90,7 +90,7 @@ def test_materialize_dry_run_no_writes(tmp_path):
 
 def test_materialize_skips_non_owned_files(tmp_path):
     (tmp_path / "existing.md").write_text("user content")
-    files = {"existing.md": "pathly content"}
+    files = {"existing.md": "tower content"}
     # No --force, not in manifest → skip
     written = materialize(files, tmp_path)
     assert written == []
@@ -99,10 +99,10 @@ def test_materialize_skips_non_owned_files(tmp_path):
 
 def test_materialize_force_overwrites(tmp_path):
     (tmp_path / "existing.md").write_text("user content")
-    files = {"existing.md": "pathly content"}
+    files = {"existing.md": "tower content"}
     written = materialize(files, tmp_path, force=True)
     assert written == ["existing.md"]
-    assert (tmp_path / "existing.md").read_text() == "pathly content"
+    assert (tmp_path / "existing.md").read_text() == "tower content"
 
 
 def test_materialize_repair_overwrites_owned(tmp_path):
@@ -152,7 +152,7 @@ def test_materialize_flows_preserves_owned_agent_files(tmp_path):
 def test_no_flags_launches_interactive_menu():
     # With no flags, main() delegates to _interactive_menu rather than writing
     # files directly. Patch the menu to return immediately (simulating Exit).
-    with patch.object(sys, "argv", ["pathly-setup"]):
+    with patch.object(sys, "argv", ["tower-setup"]):
         with patch("install_cli.cli.detect_hosts", return_value=["claude"]):
             with patch("install_cli.cli._interactive_menu") as mock_menu:
                 main()
@@ -160,7 +160,7 @@ def test_no_flags_launches_interactive_menu():
 
 
 def test_dry_run_calls_run_host_with_dry_run_true():
-    with patch.object(sys, "argv", ["pathly-setup", "--dry-run"]):
+    with patch.object(sys, "argv", ["tower-setup", "--dry-run"]):
         with patch("install_cli.cli.detect_hosts", return_value=["claude"]):
             with patch("install_cli.cli._run_host") as mock_run:
                 main()
@@ -175,7 +175,7 @@ def test_dry_run_calls_run_host_with_dry_run_true():
 
 
 def test_host_argument_limits_to_that_host():
-    with patch.object(sys, "argv", ["pathly-setup", "claude", "--dry-run"]):
+    with patch.object(sys, "argv", ["tower-setup", "claude", "--dry-run"]):
         with patch("install_cli.cli._run_host") as mock_run:
             main()
     mock_run.assert_called_once_with(
@@ -189,7 +189,7 @@ def test_host_argument_limits_to_that_host():
 
 
 def test_apply_calls_run_host_without_dry_run():
-    with patch.object(sys, "argv", ["pathly-setup", "claude", "--apply"]):
+    with patch.object(sys, "argv", ["tower-setup", "claude", "--apply"]):
         with patch("install_cli.cli._run_host") as mock_run:
             main()
     mock_run.assert_called_once_with(
@@ -203,7 +203,7 @@ def test_apply_calls_run_host_without_dry_run():
 
 
 def test_no_detected_hosts_exits():
-    with patch.object(sys, "argv", ["pathly-setup", "--dry-run"]):
+    with patch.object(sys, "argv", ["tower-setup", "--dry-run"]):
         with patch("install_cli.cli.detect_hosts", return_value=[]):
             with pytest.raises(SystemExit) as exc:
                 main()
@@ -219,8 +219,8 @@ def fake_home(tmp_path, monkeypatch):
 
 
 def test_dry_run_real_claude(capsys, fake_home):
-    """Integration smoke: pathly-setup claude --dry-run must not crash."""
-    with patch.object(sys, "argv", ["pathly-setup", "claude", "--dry-run"]):
+    """Integration smoke: tower-setup claude --dry-run must not crash."""
+    with patch.object(sys, "argv", ["tower-setup", "claude", "--dry-run"]):
         main()  # no mocks — uses real adapter files
     captured = capsys.readouterr()
     assert "[claude]" in captured.out
@@ -228,7 +228,7 @@ def test_dry_run_real_claude(capsys, fake_home):
 
 def test_dry_run_real_codex_includes_plugin_manifest(capsys, fake_home):
     """Codex dry-run reports the plugin bundle manifest, not only skills/templates."""
-    with patch.object(sys, "argv", ["pathly-setup", "codex", "--dry-run"]):
+    with patch.object(sys, "argv", ["tower-setup", "codex", "--dry-run"]):
         main()  # no mocks — uses real adapter files
     captured = capsys.readouterr()
     assert "[codex]" in captured.out
@@ -259,23 +259,24 @@ def test_codex_install_injects_execution_contract_into_skills(monkeypatch):
 
     monkeypatch.setattr("install_cli.orchestrate.install_codex_plugin", capture_plugin)
 
-    # all_skills=True so the Tier-2 pathly-build skill is emitted for this codex-contract check.
+    # all_skills=True so the Tier-2 tower-build skill is emitted for this codex-contract check.
     _run_host("codex", dry_run=False, repair=True, force=False, all_skills=True)
 
-    build_skill = captured_plugin_files["skills/pathly-build/SKILL.md"]
+    build_skill = captured_plugin_files["skills/tower-build/SKILL.md"]
     assert "## Codex Execution Contract" in build_skill
     assert "agent_hint" in build_skill
     assert "`worker`" in build_skill
     assert "`explorer`" in build_skill
     assert (
-        "Never block or claim failure solely because a named Pathly role" in build_skill
+        "Never block or claim failure solely because a named Sky Tower role"
+        in build_skill
     )
     assert build_skill.index("## Codex Execution Contract") < build_skill.index(
         "# build"
     )
 
     builder_agent = captured_plugin_files["agents/builder.toml"]
-    assert "pathly-fsm-call record-activity" in builder_agent
+    assert "tower-fsm-call record-activity" in builder_agent
 
 
 # ---------------------------------------------------------------------------
@@ -286,7 +287,12 @@ def test_codex_install_injects_execution_contract_into_skills(monkeypatch):
 def test_skill_execution_md_decision_values():
     """SKILL_EXECUTION.md must document all three FSM decision values."""
     skill_exec = (
-        REPO_ROOT / "src" / "pathly_data" / "adapters" / "codex" / "SKILL_EXECUTION.md"
+        REPO_ROOT
+        / "src"
+        / "sky_tower_data"
+        / "adapters"
+        / "codex"
+        / "SKILL_EXECUTION.md"
     )
     content = skill_exec.read_text(encoding="utf-8")
     assert "continue" in content
@@ -297,7 +303,12 @@ def test_skill_execution_md_decision_values():
 def test_skill_execution_md_agent_hint_is_primary():
     """SKILL_EXECUTION.md must reference agent_hint as primary contract."""
     skill_exec = (
-        REPO_ROOT / "src" / "pathly_data" / "adapters" / "codex" / "SKILL_EXECUTION.md"
+        REPO_ROOT
+        / "src"
+        / "sky_tower_data"
+        / "adapters"
+        / "codex"
+        / "SKILL_EXECUTION.md"
     )
     content = skill_exec.read_text(encoding="utf-8")
     assert "agent_hint" in content
@@ -306,7 +317,12 @@ def test_skill_execution_md_agent_hint_is_primary():
 def test_skill_execution_md_no_codex_subagent_primary_dispatch():
     """codex_subagent must not appear as a primary dispatch reference."""
     skill_exec = (
-        REPO_ROOT / "src" / "pathly_data" / "adapters" / "codex" / "SKILL_EXECUTION.md"
+        REPO_ROOT
+        / "src"
+        / "sky_tower_data"
+        / "adapters"
+        / "codex"
+        / "SKILL_EXECUTION.md"
     )
     content = skill_exec.read_text(encoding="utf-8")
     assert "codex_subagent" not in content
@@ -396,12 +412,12 @@ def test_apply_hooks_writes_settings_json(tmp_path):
     settings_path = tmp_path / ".claude" / "settings.json"
     hooks_cfg = {
         "settings_dest": str(settings_path),
-        "Stop": ["python -m pathly_hooks.stop_telemetry"],
+        "Stop": ["python -m sky_tower_hooks.stop_telemetry"],
     }
     _apply_hooks("claude", hooks_cfg, dry_run=False, repair=False)
 
     settings = json.loads(settings_path.read_text())
-    assert "python -m pathly_hooks.stop_telemetry" in _stop_commands(settings)
+    assert "python -m sky_tower_hooks.stop_telemetry" in _stop_commands(settings)
 
 
 def test_apply_hooks_repair_replaces_stale_path(tmp_path):
@@ -411,7 +427,7 @@ def test_apply_hooks_repair_replaces_stale_path(tmp_path):
     settings_path = tmp_path / ".claude" / "settings.json"
     settings_path.parent.mkdir(parents=True)
     old_cmd = (
-        "python C:\\Users\\Yafit\\pathly-adapters\\src\\pathly_hooks\\stop_telemetry.py"
+        "python C:\\Users\\Yafit\\sky-tower\\src\\sky_tower_hooks\\stop_telemetry.py"
     )
     old_settings = {
         "hooks": {"Stop": [{"hooks": [{"type": "command", "command": old_cmd}]}]}
@@ -420,23 +436,23 @@ def test_apply_hooks_repair_replaces_stale_path(tmp_path):
 
     hooks_cfg = {
         "settings_dest": str(settings_path),
-        "Stop": ["python -m pathly_hooks.stop_telemetry"],
+        "Stop": ["python -m sky_tower_hooks.stop_telemetry"],
     }
     _apply_hooks("claude", hooks_cfg, dry_run=False, repair=True)
 
     cmds = _stop_commands(json.loads(settings_path.read_text()))
-    assert "python -m pathly_hooks.stop_telemetry" in cmds
+    assert "python -m sky_tower_hooks.stop_telemetry" in cmds
     assert old_cmd not in cmds
 
 
-def test_apply_hooks_no_repair_preserves_existing_pathly_hook(tmp_path):
-    """Without repair, an existing Pathly hook is not overwritten."""
+def test_apply_hooks_no_repair_preserves_existing_tower_hook(tmp_path):
+    """Without repair, an existing Sky Tower hook is not overwritten."""
     from install_cli.orchestrate import _apply_hooks
 
     settings_path = tmp_path / ".claude" / "settings.json"
     settings_path.parent.mkdir(parents=True)
     old_cmd = (
-        "python C:\\Users\\Yafit\\pathly-adapters\\src\\pathly_hooks\\stop_telemetry.py"
+        "python C:\\Users\\Yafit\\sky-tower\\src\\sky_tower_hooks\\stop_telemetry.py"
     )
     old_settings = {
         "hooks": {"Stop": [{"hooks": [{"type": "command", "command": old_cmd}]}]}
@@ -445,7 +461,7 @@ def test_apply_hooks_no_repair_preserves_existing_pathly_hook(tmp_path):
 
     hooks_cfg = {
         "settings_dest": str(settings_path),
-        "Stop": ["python -m pathly_hooks.stop_telemetry"],
+        "Stop": ["python -m sky_tower_hooks.stop_telemetry"],
     }
     _apply_hooks("claude", hooks_cfg, dry_run=False, repair=False)
 
@@ -453,8 +469,8 @@ def test_apply_hooks_no_repair_preserves_existing_pathly_hook(tmp_path):
     assert old_cmd in cmds
 
 
-def test_apply_hooks_preserves_non_pathly_hooks(tmp_path):
-    """Installing Pathly hooks never removes third-party hooks."""
+def test_apply_hooks_preserves_non_sky_tower_hooks(tmp_path):
+    """Installing Sky Tower hooks never removes third-party hooks."""
     from install_cli.orchestrate import _apply_hooks
 
     settings_path = tmp_path / ".claude" / "settings.json"
@@ -467,13 +483,13 @@ def test_apply_hooks_preserves_non_pathly_hooks(tmp_path):
 
     hooks_cfg = {
         "settings_dest": str(settings_path),
-        "Stop": ["python -m pathly_hooks.stop_telemetry"],
+        "Stop": ["python -m sky_tower_hooks.stop_telemetry"],
     }
     _apply_hooks("claude", hooks_cfg, dry_run=False, repair=False)
 
     cmds = _stop_commands(json.loads(settings_path.read_text()))
     assert other_cmd in cmds
-    assert "python -m pathly_hooks.stop_telemetry" in cmds
+    assert "python -m sky_tower_hooks.stop_telemetry" in cmds
 
 
 def test_apply_hooks_dry_run_does_not_write(tmp_path, capsys):
@@ -483,7 +499,7 @@ def test_apply_hooks_dry_run_does_not_write(tmp_path, capsys):
     settings_path = tmp_path / ".claude" / "settings.json"
     hooks_cfg = {
         "settings_dest": str(settings_path),
-        "Stop": ["python -m pathly_hooks.stop_telemetry"],
+        "Stop": ["python -m sky_tower_hooks.stop_telemetry"],
     }
     _apply_hooks("claude", hooks_cfg, dry_run=True, repair=False)
 
@@ -501,7 +517,7 @@ def test_apply_hooks_install_yaml_uses_module_notation():
     install_yaml = (
         REPO_ROOT
         / "src"
-        / "pathly_data"
+        / "sky_tower_data"
         / "adapters"
         / "claude"
         / "_meta"

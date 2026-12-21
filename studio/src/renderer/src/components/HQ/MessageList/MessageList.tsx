@@ -48,7 +48,7 @@ export function MessageList(): JSX.Element {
     return (
       <div className={styles.empty}>
         <MessageSquare size={22} className={styles.emptyIcon} />
-        <span className={styles.emptyText}>Ask anything about your Pathly workflow.</span>
+        <span className={styles.emptyText}>Ask anything about your Sky Tower workflow.</span>
       </div>
     )
   }

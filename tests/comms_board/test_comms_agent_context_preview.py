@@ -15,8 +15,8 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_async(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb_mod
-    import pathly_orchestrator.runner.hydrate as _hyd_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.hydrate as _hyd_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
     monkeypatch.setattr(_hyd_mod, "index_artifact_async", lambda *a, **k: None)
@@ -24,7 +24,7 @@ def _no_async(monkeypatch):
 
 @pytest.fixture()
 def client():
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     with app.test_client() as c:
@@ -67,7 +67,7 @@ def test_preview_requires_scope(client):
 
 def test_preview_block_matches_injection_path(client):
     """The previewed block is byte-identical to board_context_for's output."""
-    from pathly_orchestrator.runner.comms_context import board_context_for
+    from sky_tower_orchestrator.runner.comms_context import board_context_for
 
     scope = "prev_consistency"
     r = client.post(
@@ -105,7 +105,7 @@ def test_preview_reflects_catalog(client):
         "/comms/attach",
         json={
             "message_id": mid,
-            "artifact_path": f"pathly/plans/{scope}/SPEC.md",
+            "artifact_path": f"tower/plans/{scope}/SPEC.md",
             "artifact_type": "md",
         },
     )

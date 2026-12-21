@@ -9,7 +9,7 @@ Covers:
      lane (C) still completes.
 
 DB isolation: conftest._isolate_db redirects all connections to a per-test tmp
-SQLite file so the real ~/.pathly/pathly.db is never touched.
+SQLite file so the real ~/.sky-tower/tower.db is never touched.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb_mod
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
 
@@ -56,7 +56,7 @@ def _make_task(
     depends_on: list[str] | None = None,
 ) -> str:
     """Insert a pending task and return its ID."""
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -136,8 +136,8 @@ def _make_fake_spawn(
 
 def _run_scheduler(scope: str, isolation=None, **kwargs) -> dict:
     """Run scheduler_loop with a fresh LaneIsolation unless overridden."""
-    from pathly_orchestrator.supervisor.isolation import LaneIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.supervisor.isolation import LaneIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     if isolation is None:
         isolation = LaneIsolation()
@@ -159,7 +159,7 @@ def _intervals_overlap(r1: dict, r2: dict) -> bool:
 
 def test_linear_chain_completes_in_order():
     """A->B->C in one lane: all complete; order is A then B then C."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "sched-linear"
@@ -199,7 +199,7 @@ def test_linear_chain_completes_in_order():
 
 def test_diamond_dag_parallelism():
     """Diamond: A done before B,C start; B and C overlap; D starts only after both done."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "sched-diamond"
@@ -249,7 +249,7 @@ def test_diamond_dag_parallelism():
 
 def test_same_lane_tasks_run_serially():
     """Two ready tasks in the same lane must NOT overlap (<=1 worker per lane)."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "sched-samelane"
@@ -285,7 +285,7 @@ def test_failure_cascades_and_sibling_completes():
         C (frontend, depends on A)
         D (tests, depends on B and C)
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "sched-fail"

@@ -12,7 +12,7 @@ Engine -> model families:
 
 import pytest
 
-from pathly_orchestrator.adapters import validate_adapter_model, resolve_command
+from sky_tower_orchestrator.adapters import validate_adapter_model, resolve_command
 
 
 def test_matching_models_pass():
@@ -63,7 +63,7 @@ def test_resolve_command_raises_loudly_on_mismatch():
 
 
 def test_stage_model_for_drops_mismatched_model_to_engine_default():
-    from pathly_orchestrator.supervisor.orchestrator import _stage_model_for
+    from sky_tower_orchestrator.supervisor.orchestrator import _stage_model_for
 
     # A claude model on a codex-routed stage falls back to codex's OWN default ("").
     assert _stage_model_for("codex", "claude-sonnet-4-6") == ""
@@ -71,14 +71,14 @@ def test_stage_model_for_drops_mismatched_model_to_engine_default():
 
 
 def test_stage_model_for_keeps_matching_model():
-    from pathly_orchestrator.supervisor.orchestrator import _stage_model_for
+    from sky_tower_orchestrator.supervisor.orchestrator import _stage_model_for
 
     assert _stage_model_for("claude", "claude-sonnet-4-6") == "claude-sonnet-4-6"
     assert _stage_model_for("codex", "gpt-5.4") == "gpt-5.4"
 
 
 def test_stage_model_for_preserves_empty_and_unconstrained_and_unknown():
-    from pathly_orchestrator.supervisor.orchestrator import _stage_model_for
+    from sky_tower_orchestrator.supervisor.orchestrator import _stage_model_for
 
     assert _stage_model_for("codex", "") == ""  # already the engine default
     # copilot is an unconstrained proxy — never drop its model.
@@ -90,7 +90,7 @@ def test_stage_model_for_preserves_empty_and_unconstrained_and_unknown():
 def test_reconciled_pair_no_longer_raises_in_resolve_command():
     """End-to-end: reconcile the codex stage, then resolve_command must build cleanly
     instead of raising adapter_model_mismatch (the crash the consultation hit)."""
-    from pathly_orchestrator.supervisor.orchestrator import _stage_model_for
+    from sky_tower_orchestrator.supervisor.orchestrator import _stage_model_for
 
     reconciled = _stage_model_for("codex", "claude-sonnet-4-6")  # -> ""
     out = resolve_command("codex", "do the thing", reconciled)  # must NOT raise

@@ -16,7 +16,9 @@ def test_adapters_yaml_loads():
     from importlib.resources import files
 
     text = (
-        files("pathly_data").joinpath("core/adapters.yaml").read_text(encoding="utf-8")
+        files("sky_tower_data")
+        .joinpath("core/adapters.yaml")
+        .read_text(encoding="utf-8")
     )
     data = yaml.safe_load(text)
     assert set(data.keys()) == {"claude", "codex", "copilot", "antigravity"}
@@ -26,7 +28,9 @@ def test_adapters_yaml_required_keys():
     from importlib.resources import files
 
     data = yaml.safe_load(
-        files("pathly_data").joinpath("core/adapters.yaml").read_text(encoding="utf-8")
+        files("sky_tower_data")
+        .joinpath("core/adapters.yaml")
+        .read_text(encoding="utf-8")
     )
     required = {"terminal_kind", "headless", "autonomy_flag", "resume", "parse"}
     for name, cfg in data.items():
@@ -40,7 +44,7 @@ def test_resolve_command_omits_model_flag_when_empty():
     codex/antigravity CLIs fail on an empty --model value ("a value is required for '--model'"),
     and claude's own default tier may be inaccessible. So an empty model must leave --model out.
     """
-    from pathly_orchestrator.adapters import resolve_command
+    from sky_tower_orchestrator.adapters import resolve_command
 
     for adapter in ("claude", "codex", "antigravity"):
         argv = resolve_command(adapter, "build it", "")["argv"]
@@ -58,7 +62,9 @@ def test_copilot_has_null_headless_and_resume():
     from importlib.resources import files
 
     data = yaml.safe_load(
-        files("pathly_data").joinpath("core/adapters.yaml").read_text(encoding="utf-8")
+        files("sky_tower_data")
+        .joinpath("core/adapters.yaml")
+        .read_text(encoding="utf-8")
     )
     assert data["copilot"]["headless"] is None
     assert data["copilot"]["resume"] is None
@@ -66,7 +72,7 @@ def test_copilot_has_null_headless_and_resume():
 
 # ── Phase 2: resolve_command ──────────────────────────────────────────────────
 
-from pathly_orchestrator.adapters import resolve_command
+from sky_tower_orchestrator.adapters import resolve_command
 
 
 def test_resolve_command_claude_defaults():
@@ -122,7 +128,7 @@ def test_resolve_command_unknown_adapter_raises():
 
 # ── Phase 2b: headless-capability helpers (run-start adapter validation) ──────
 
-from pathly_orchestrator.adapters import (  # noqa: E402
+from sky_tower_orchestrator.adapters import (  # noqa: E402
     headless_capable,
     unsupported_headless_adapters,
 )
@@ -179,7 +185,7 @@ def test_adapters_gen_ts_is_not_stale():
     finally:
         sys.path.pop(0)
 
-    adapters_yaml = ROOT / "src" / "pathly_data" / "core" / "adapters.yaml"
+    adapters_yaml = ROOT / "src" / "sky_tower_data" / "core" / "adapters.yaml"
     adapters = yaml.safe_load(adapters_yaml.read_text(encoding="utf-8"))
     expected = gen_mod.generate(adapters)
 

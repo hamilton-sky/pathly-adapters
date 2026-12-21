@@ -19,7 +19,7 @@ export function SetupScreen({ onComplete, isUpgrade, fromVersion, toVersion }: P
     setError(null)
     setRetrying(false)
 
-    const removeListener = window.pathly.setup.onProgress((msg) => {
+    const removeListener = window.tower.setup.onProgress((msg) => {
       setLines((prev) => [...prev, msg])
       setTimeout(() => {
         if (logRef.current) {
@@ -28,7 +28,7 @@ export function SetupScreen({ onComplete, isUpgrade, fromVersion, toVersion }: P
       }, 0)
     })
 
-    window.pathly.setup.run().then((result) => {
+    window.tower.setup.run().then((result) => {
       removeListener()
       if (result.ok) {
         onComplete()
@@ -49,7 +49,7 @@ export function SetupScreen({ onComplete, isUpgrade, fromVersion, toVersion }: P
           <div className={s.headerRow}>
             {!error && <div className={s.spinner} />}
             <h1 className={s.heading}>
-              {isUpgrade ? `Updating Pathly to v${toVersion}` : 'Setting up Pathly'}
+              {isUpgrade ? `Updating Sky Tower to v${toVersion}` : 'Setting up Sky Tower'}
             </h1>
           </div>
           {isUpgrade && fromVersion && (

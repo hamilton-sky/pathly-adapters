@@ -134,7 +134,7 @@ export function FlowControlBar(): JSX.Element {
       </div>
 
       {topic === null && (
-        <div className={styles.noTopicWarning}>No active feature â€” use /pathly go to start one</div>
+        <div className={styles.noTopicWarning}>No active feature â€” use /tower go to start one</div>
       )}
 
       {showAbort && (

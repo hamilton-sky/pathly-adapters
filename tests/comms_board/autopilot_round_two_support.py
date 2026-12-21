@@ -98,7 +98,7 @@ def consult_says(
             "project_root": payload["cwd"],
             "payload": event,
         }
-        headers = {"X-Pathly-Run-Token": payload["run_token"]}
+        headers = {"X-Tower-Run-Token": payload["run_token"]}
         resp = client.post("/runner/event", json=body, headers=headers)
         assert resp.status_code == 200, resp.get_data(as_text=True)
         return ""
@@ -148,7 +148,7 @@ def planner_posts(client, root: str, goal_id: str, texts: list[str], seen: dict)
     token and keeps every answer (status and body) in ``seen["posts"]``."""
 
     def agent(payload: dict) -> str:
-        headers = {"X-Pathly-Run-Token": payload["run_token"]}
+        headers = {"X-Tower-Run-Token": payload["run_token"]}
         seen["run_id"] = payload["run_id"]
         seen["posts"] = []
         for text in texts:
@@ -197,7 +197,7 @@ def route_of(question_id: str) -> dict | None:
 def route_ended(question_id: str) -> dict:
     """The question's route once it ended (``answered``, ``to_person``, ``withheld``,
     ``failed``)."""
-    from pathly_orchestrator.db.queries.consult_routes import END_STATUSES
+    from sky_tower_orchestrator.db.queries.consult_routes import END_STATUSES
 
     def ended():
         route = route_of(question_id)

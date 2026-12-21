@@ -1,6 +1,6 @@
 // Static option lists for the single-agent form (extracted to keep AgentForm lean).
 
-// The CLI adapters Pathly can spawn. claude/codex have the fullest headless support;
+// The CLI adapters Sky Tower can spawn. claude/codex have the fullest headless support;
 // copilot + antigravity (Gemini) are offered too (antigravity has no stdin path, so large
 // composed prompts can overflow on Windows — fine for small board tasks).
 export const ENGINES: { value: string; label: string }[] = [

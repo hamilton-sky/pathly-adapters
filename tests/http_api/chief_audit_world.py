@@ -61,8 +61,8 @@ class World:
         self.project = project
         self.other = other
         self.server = server
-        (project / "pathly" / "features" / DEMO).mkdir(parents=True)
-        self.plan = project / "pathly" / "features" / DEMO / "PLAN.md"
+        (project / "tower" / "features" / DEMO).mkdir(parents=True)
+        self.plan = project / "tower" / "features" / DEMO / "PLAN.md"
         self.plan.write_text("# Plan\n\n## Scope\nSomething.\n")
         self.counter = itertools.count(1)
         self.foreign_id = ""
@@ -94,7 +94,7 @@ class World:
         """The id of an artifact row another project's file was stored under, posted by a human
         (a chief may not post one): the row a chief that knows its id could ask to read.
         """
-        theirs = self.other / "pathly" / "features" / DEMO / "PLAN.md"
+        theirs = self.other / "tower" / "features" / DEMO / "PLAN.md"
         message = self.post(
             "artifact",
             text="their plan",
@@ -134,8 +134,8 @@ class World:
     def register_run(self, status: str) -> None:
         """A run of the registry with the id ``run-audit`` (a retry pops it, so each request
         registers it again)."""
-        from pathly_orchestrator.supervisor import registry
-        from pathly_orchestrator.supervisor.state import RunnerState
+        from sky_tower_orchestrator.supervisor import registry
+        from sky_tower_orchestrator.supervisor.state import RunnerState
 
         registry._registry["audit-topic"] = RunnerState(
             topic="audit-topic",
@@ -149,15 +149,15 @@ class World:
 
     def hold_board(self, scope: str = DEMO, run_id: str = "run-audit") -> None:
         """Make ``run_id`` the holder of the feature board ``scope`` and of no other."""
-        from pathly_orchestrator.supervisor import board_lock
+        from sky_tower_orchestrator.supervisor import board_lock
 
         board_lock._held.clear()
         board_lock.acquire("feature", scope, run_id)
 
     def register_asking_run(self) -> None:
         """A run of the registry that has asked its human a question and waits for the answer."""
-        from pathly_orchestrator.supervisor import registry
-        from pathly_orchestrator.supervisor.state import RunnerState
+        from sky_tower_orchestrator.supervisor import registry
+        from sky_tower_orchestrator.supervisor.state import RunnerState
 
         registry._registry["audit-asking"] = RunnerState(
             topic="audit-asking",
@@ -185,8 +185,8 @@ class World:
         person (the first message of a session is its style prompt, so one is stored before).
         Each answer a chief sends spends the message it cites, so every request needs its own.
         """
-        from pathly_orchestrator.db.connection import get_db
-        from pathly_orchestrator.db.queries.chief import add_human_message
+        from sky_tower_orchestrator.db.connection import get_db
+        from sky_tower_orchestrator.db.queries.chief import add_human_message
 
         conn = get_db()
         session = conn.execute(
@@ -199,8 +199,8 @@ class World:
 
     def forget_code_answers(self) -> None:
         """The query cache would answer a repeated query without calling the backend."""
-        from pathly_orchestrator.http_server.blueprints.code import query
-        from pathly_orchestrator.runner import code_context_cli
+        from sky_tower_orchestrator.http_server.blueprints.code import query
+        from sky_tower_orchestrator.runner import code_context_cli
 
         query._QUERY_CACHE.clear()
         code_context_cli._CLI_CACHE.clear()
@@ -250,7 +250,7 @@ class World:
 
 
 def _variables(rule: str) -> list[str]:
-    from pathly_orchestrator.http_server.chief_field_types import url_variables
+    from sky_tower_orchestrator.http_server.chief_field_types import url_variables
 
     return sorted(url_variables(rule))
 

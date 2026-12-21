@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pathly_orchestrator.supervisor.state import RunnerState
-from pathly_orchestrator.supervisor.terminal import (
+from sky_tower_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor.terminal import (
     _run_board_scope,
     _synthesize_agent_done_if_missing,
 )
@@ -18,7 +18,7 @@ from pathly_orchestrator.supervisor.terminal import (
 
 def _executor_state(tmp_path: Path, **overrides) -> RunnerState:
     """A minimal executor-owned RunnerState with a real storage dir under tmp_path."""
-    storage = tmp_path / "pathly" / "features" / "feat-x"
+    storage = tmp_path / "tower" / "features" / "feat-x"
     storage.mkdir(parents=True, exist_ok=True)
     kwargs: dict = dict(
         topic="feat-x",
@@ -37,7 +37,7 @@ def _executor_state(tmp_path: Path, **overrides) -> RunnerState:
 
 
 def _last_event(storage: Path) -> dict | None:
-    from pathly_orchestrator.runner import read_last_agent_done
+    from sky_tower_orchestrator.runner import read_last_agent_done
 
     return read_last_agent_done(storage)
 
@@ -58,7 +58,7 @@ def test_synthesize_stamps_run_id_and_board_scope(tmp_path: Path) -> None:
     assert last.get("run_id") == "run-ident-1"
     assert last.get("board_scope") == "parent-feat"
     # the fsm_events column is stamped too (board-scope-column extraction)
-    from pathly_orchestrator.db import get_db
+    from sky_tower_orchestrator.db import get_db
 
     row = (
         get_db()
@@ -74,7 +74,7 @@ def test_synthesize_stamps_run_id_and_board_scope(tmp_path: Path) -> None:
 def test_synthesize_never_overwrites_agent_provided(tmp_path: Path) -> None:
     """When the agent self-reported (same run_id), the synthesis does nothing — an
     agent-provided board_scope survives untouched (never-overwrite direction)."""
-    from pathly_orchestrator import eventlog
+    from sky_tower_orchestrator import eventlog
 
     state = _executor_state(tmp_path, board_scope="server-derived")
     eventlog.append_event(
@@ -111,10 +111,10 @@ def test_synthesize_fills_when_agent_omitted_board_scope(tmp_path: Path) -> None
 
 def test_patch_last_agent_done_billing_carries_board_scope(tmp_path: Path) -> None:
     """The BILLING_UPDATE carries board_scope so the projection can stamp it."""
-    from pathly_orchestrator.db import get_db, read_events
-    from pathly_orchestrator.runner import _patch_last_agent_done
+    from sky_tower_orchestrator.db import get_db, read_events
+    from sky_tower_orchestrator.runner import _patch_last_agent_done
 
-    storage = tmp_path / "pathly" / "features" / "feat-bill"
+    storage = tmp_path / "tower" / "features" / "feat-bill"
     storage.mkdir(parents=True, exist_ok=True)
     _patch_last_agent_done(
         storage,
@@ -136,7 +136,7 @@ def test_patch_last_agent_done_billing_carries_board_scope(tmp_path: Path) -> No
 
 def test_run_board_scope_prefers_issued_over_derived(tmp_path: Path) -> None:
     """Spawn-issued identity wins; derivation is only the fallback."""
-    storage = tmp_path / "pathly" / "features" / "feat-y"
+    storage = tmp_path / "tower" / "features" / "feat-y"
     storage.mkdir(parents=True, exist_ok=True)
 
     issued = _executor_state(tmp_path, board_scope="issued-scope")
@@ -148,7 +148,7 @@ def test_run_board_scope_prefers_issued_over_derived(tmp_path: Path) -> None:
 
 def test_run_board_scope_project_storage_normalizes_root(tmp_path: Path) -> None:
     """'project' storage basename derives the normalized project_root (build_prompt parity)."""
-    storage = tmp_path / "pathly" / "project"
+    storage = tmp_path / "tower" / "project"
     storage.mkdir(parents=True, exist_ok=True)
     state = _executor_state(tmp_path, board_scope="")
     expected = str(tmp_path).replace("\\", "/").rstrip("/")

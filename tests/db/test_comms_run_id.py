@@ -7,8 +7,8 @@ an approximate time-window guess. Isolation via the top-level _isolate_db autous
 
 from __future__ import annotations
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
 
 
 def test_post_message_stamps_run_id() -> None:

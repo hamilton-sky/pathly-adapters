@@ -1,9 +1,9 @@
-// skillCompose — the client seam to Pathly's fragment composition.
+// skillCompose — the client seam to Sky Tower's fragment composition.
 //
 // Client-side actions (artifact Summary, editor Analyze/Split) used to send BARE,
 // hand-built prompts to the CLI. This asks the FSM server to compose the SAME
 // fragment-stitched prompt that server/FSM actions get (via POST /skills/compose,
-// sibling of /skills/preview), so every action connects to Pathly the same way.
+// sibling of /skills/preview), so every action connects to Sky Tower the same way.
 //
 // Returns null on ANY failure so the caller falls back to its bare prompt builder —
 // composition is an enhancement layer, never a hard dependency.
@@ -108,7 +108,7 @@ export async function composeSkillPrompt(
  * The prompt's four-layer model, as the Sections editor sees it:
  *   'skill'    — the skill body (the task). Togglable.
  *   'ability'  — layer-3 approach/domain packs the user opted in. Togglable.
- *   'fragment' — Pathly's PLATFORM layer (defaults + fragments): board CRUD, progress
+ *   'fragment' — Sky Tower's PLATFORM layer (defaults + fragments): board CRUD, progress
  *                logging, the AGENT_DONE completion report. LOCKED — unchecking
  *                `## Completion report` makes the run write no AGENT_DONE (it vanishes from
  *                RECENT and goes unbilled); unchecking comms-post silently stops board posts.

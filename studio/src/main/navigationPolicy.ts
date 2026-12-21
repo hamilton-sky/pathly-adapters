@@ -1,7 +1,7 @@
 // What an app window may do when its page tries to go somewhere else.
 //
 // App windows load the renderer WITH the preload, so whatever page they show gets
-// window.pathly (terminal spawn, fs). Rendered board/agent/model text can carry links;
+// window.tower (terminal spawn, fs). Rendered board/agent/model text can carry links;
 // a click that navigated the window itself to a remote page would hand that page the
 // whole bridge. So only the app's own origin may load in-window; http(s)/mailto open in
 // the system browser; anything else (javascript:, data:, file: from a remote page, …) is

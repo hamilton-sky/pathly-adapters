@@ -8,7 +8,7 @@ import { formatClock } from '../../../utils/timestamp'
 import styles from './OutputTab.module.css'
 
 type ViewMode = 'grid' | 'list'
-const STORAGE_KEY = 'pathly-output-view'
+const STORAGE_KEY = 'tower-output-view'
 
 function readViewMode(): ViewMode {
   try { return (localStorage.getItem(STORAGE_KEY) as ViewMode) ?? 'list' } catch { return 'list' }

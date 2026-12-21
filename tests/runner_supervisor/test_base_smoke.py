@@ -22,20 +22,20 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-import pathly_orchestrator.fsm_http_client as fhc
-import pathly_orchestrator.fsm_ops as fsm_ops
-from pathly_orchestrator.db.connection import get_db
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms_messages import get_active_escalations
-from pathly_orchestrator.fsm_ops import complete_stage
-from pathly_orchestrator.supervisor import (
+import sky_tower_orchestrator.fsm_http_client as fhc
+import sky_tower_orchestrator.fsm_ops as fsm_ops
+from sky_tower_orchestrator.db.connection import get_db
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms_messages import get_active_escalations
+from sky_tower_orchestrator.fsm_ops import complete_stage
+from sky_tower_orchestrator.supervisor import (
     _lock,
     _registry,
     resume_parked_run,
     start_run,
 )
-from pathly_orchestrator.supervisor import base_smoke
-from pathly_orchestrator.supervisor.state import RunnerState
+from sky_tower_orchestrator.supervisor import base_smoke
+from sky_tower_orchestrator.supervisor.state import RunnerState
 
 TOPIC = "smoke-demo"
 
@@ -52,7 +52,7 @@ def _command(log: Path, code: int, say: str = "") -> str:
     script = (
         "import os, sys; "
         f"open({str(log)!r}, 'a').write("
-        "os.getcwd() + '|' + os.environ.get('PATHLY_VERIFY_GATE', '') + '\\n'); "
+        "os.getcwd() + '|' + os.environ.get('SKY_TOWER_VERIFY_GATE', '') + '\\n'); "
         f"print({say!r}); "
         f"sys.exit({code})"
     )
@@ -105,7 +105,9 @@ class Harness:
         with (
             patch.object(fhc, "next_action", self.next_action),
             patch.object(fhc, "complete_stage", self.complete),
-            patch("pathly_orchestrator.supervisor._run_stage_via_terminal", self.spawn),
+            patch(
+                "sky_tower_orchestrator.supervisor._run_stage_via_terminal", self.spawn
+            ),
         ):
             state = launch()
             assert self.done.wait(15), f"run never finished (status={state.status!r})"
@@ -355,7 +357,7 @@ def test_check_base_fails_open_when_it_cannot_decide(tmp_path):
     state = _state(tmp_path)
 
     with patch(
-        "pathly_orchestrator.supervisor.base_smoke.run_command",
+        "sky_tower_orchestrator.supervisor.base_smoke.run_command",
         side_effect=RuntimeError("unexpected"),
     ):
         assert base_smoke.check_base(state, None) is True
@@ -404,7 +406,7 @@ def test_resume_after_base_red_smokes_again(tmp_path):
 HUMAN_FLOW = {
     "version": 1,
     "flow": "test-human-build",
-    "storage_path": "pathly/plans/{topic}/",
+    "storage_path": "tower/plans/{topic}/",
     "states": ["ALPHA", "DONE"],
     "transitions": {"ALPHA": ["DONE"], "DONE": []},
     "agent_map": {"ALPHA": "team/a"},
@@ -430,7 +432,7 @@ def test_resume_after_a_human_checkpoint_does_not_smoke(tmp_path, monkeypatch):
     monkeypatch.setattr(
         fsm_ops, "build_prompt", lambda *args, **kwargs: f"instructions for {args[1]}"
     )
-    storage = tmp_path / "pathly" / "plans" / TOPIC
+    storage = tmp_path / "tower" / "plans" / TOPIC
     (storage / "feedback").mkdir(parents=True)
     (storage / "STATE.json").write_text(json.dumps({"current": "ALPHA"}), "utf-8")
     (storage / "feedback" / "HUMAN_QUESTIONS.md").write_text("Which db?", "utf-8")

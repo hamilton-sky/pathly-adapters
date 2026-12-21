@@ -4,7 +4,7 @@ import { ChatHeader } from './ChatHeader/ChatHeader'
 import { MessageList } from './MessageList/MessageList'
 import { ChatInput } from './ChatInput/ChatInput'
 import { MatchCard } from './MatchCard/MatchCard'
-import { PathlyMenuCard } from './PathlyMenuCard/PathlyMenuCard'
+import { SkyTowerMenuCard } from './SkyTowerMenuCard/SkyTowerMenuCard'
 import { AutomationCard } from './AutomationCard/AutomationCard'
 import { StepQueue } from './StepQueue/StepQueue'
 import { RunnerLogCard } from './RunnerLogCard/RunnerLogCard'
@@ -39,7 +39,7 @@ export function HQ(): JSX.Element {
       ))}
       {/* Pushed menu — transient, skill-triggered with TTL progress bar */}
       {chat.pushedMenu ? (
-        <PathlyMenuCard
+        <SkyTowerMenuCard
           menu={chat.pushedMenu}
           onSelect={(item) => { chat.handleMenuSelect(item); chat.setPushedMenu(null) }}
           onDismiss={() => chat.setPushedMenu(null)}

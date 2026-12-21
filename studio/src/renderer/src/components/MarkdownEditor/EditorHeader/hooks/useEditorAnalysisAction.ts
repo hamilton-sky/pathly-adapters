@@ -111,7 +111,7 @@ export function useEditorAnalysisAction(
       openTab(tabId)
       toast(`AI Analyze started · ${fileName} (${cliLabel(analyzeCli)})`, 'info', 'phase_summary')
 
-      const unsubscribe = window.pathly.terminal.onExit(
+      const unsubscribe = window.tower.terminal.onExit(
         (exitedTabId: string, exitCode?: number, tail?: string) => {
           if (exitedTabId !== tabId) return
           unsubscribe()
@@ -140,7 +140,7 @@ export function useEditorAnalysisAction(
 
       try {
         const feature = featureFromPath(forFile)
-        await window.pathly.terminal.spawn(tabId, getSpawnCwd(forFile), undefined, buildCliArgv(analyzeCli, prompt, effectiveModel('analyze', analyzeCli)), undefined, {
+        await window.tower.terminal.spawn(tabId, getSpawnCwd(forFile), undefined, buildCliArgv(analyzeCli, prompt, effectiveModel('analyze', analyzeCli)), undefined, {
           telemetry: { scopeTier: feature ? 'feature' : 'project', label: 'ai-analyze', role: 'analyzer', ...(feature ? { feature } : {}) },
         })
         onAnalyzeOnceUsed()
@@ -167,7 +167,7 @@ export function useEditorAnalysisAction(
     if (!forFile) return
     const tabId = useUiStore.getState().mdEditorActions[forFile]?.analyze?.tabId
     if (!tabId) return
-    void window.pathly.terminal.kill(tabId)
+    void window.tower.terminal.kill(tabId)
     useTerminalStore.getState().updateTabStatus(tabId, 'done')
     useTerminalStore.getState().closeTab(tabId)
     setMdEditorAction(forFile, 'analyze', null)

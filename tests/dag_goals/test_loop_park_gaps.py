@@ -29,7 +29,7 @@ ANSWER_HEADING = "## Answers to your questions"
 
 @pytest.fixture(autouse=True)
 def _no_async_embed(monkeypatch):
-    import pathly_orchestrator.runner.embeddings as _emb
+    import sky_tower_orchestrator.runner.embeddings as _emb
 
     monkeypatch.setattr(_emb, "embed_async", lambda *a, **k: None)
 
@@ -45,13 +45,13 @@ class _State:
 
 
 def _conn():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     return get_db()
 
 
 def _task(scope: str, text: str, goal_id=None) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     conn = _conn()
     tid = post_message(
@@ -77,7 +77,7 @@ def _row(tid: str) -> dict:
 
 
 def _ask(scope: str, run_id: str, text: str) -> str:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     return post_message(
         _conn(),
@@ -92,7 +92,7 @@ def _ask(scope: str, run_id: str, text: str) -> str:
 
 
 def _answer(scope: str, question_id: str, text: str) -> None:
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     post_message(
         _conn(),
@@ -108,7 +108,7 @@ def _answer(scope: str, question_id: str, text: str) -> None:
 def _answer_right_after_the_read(monkeypatch, scope: str, text: str) -> list:
     """Make ``open_questions_by_run`` answer every question it returns, right after reading
     them: the answer lands before the park, when no blocked task exists to free."""
-    from pathly_orchestrator.db.queries import task_waits
+    from sky_tower_orchestrator.db.queries import task_waits
 
     real = task_waits.open_questions_by_run
     answered: list = []
@@ -125,8 +125,8 @@ def _answer_right_after_the_read(monkeypatch, scope: str, text: str) -> list:
 
 
 def _drain(scope: str, spawn, abort_check=None) -> dict:
-    from pathly_orchestrator.supervisor.isolation import LaneIsolation
-    from pathly_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.supervisor.isolation import LaneIsolation
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     return scheduler_loop(
         _State(),
@@ -144,9 +144,9 @@ def _drain(scope: str, spawn, abort_check=None) -> dict:
 def test_single_an_answer_between_the_read_and_the_park_leaves_the_task_pending(
     tmp_path, monkeypatch
 ):
-    from pathly_orchestrator.db.queries.comms_tasks import claim_task
-    from pathly_orchestrator.supervisor.run_task_outcome import settle_run_tasks
-    from pathly_orchestrator.supervisor.state import RunnerState
+    from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
+    from sky_tower_orchestrator.supervisor.run_task_outcome import settle_run_tasks
+    from sky_tower_orchestrator.supervisor.state import RunnerState
 
     scope = SCOPE + "-single"
     run_id = "single-race-run"
@@ -155,7 +155,7 @@ def test_single_an_answer_between_the_read_and_the_park_leaves_the_task_pending(
     qid = _ask(scope, run_id, "Which date format?")
     answered = _answer_right_after_the_read(monkeypatch, scope, "ISO 8601.")
 
-    storage = tmp_path / "pathly" / "features" / scope
+    storage = tmp_path / "tower" / "features" / scope
     storage.mkdir(parents=True)
     state = RunnerState(
         topic=scope,
@@ -211,7 +211,7 @@ def test_loop_an_answer_between_the_read_and_the_park_leaves_the_task_pending(
 def test_loop_a_released_task_runs_again_in_the_drain_and_no_longer_waits(
     monkeypatch,
 ):
-    from pathly_orchestrator.supervisor.task_wait_outcome import (
+    from sky_tower_orchestrator.supervisor.task_wait_outcome import (
         note_run_waits,
         take_run_waits,
     )
@@ -244,7 +244,7 @@ def test_loop_a_released_task_runs_again_in_the_drain_and_no_longer_waits(
 
 
 def test_a_park_that_parks_nothing_logs_a_warning_naming_the_task(caplog):
-    from pathly_orchestrator.supervisor.task_wait_outcome import park_if_asked
+    from sky_tower_orchestrator.supervisor.task_wait_outcome import park_if_asked
 
     scope = SCOPE + "-noop"
     tid = _task(
@@ -252,7 +252,7 @@ def test_a_park_that_parks_nothing_logs_a_warning_naming_the_task(caplog):
     )  # pending: park_task finds no in_progress row
     qid = _ask(scope, f"sched-{tid}#1", "Which font?")
 
-    with caplog.at_level(logging.WARNING, logger="pathly.task_wait_outcome"):
+    with caplog.at_level(logging.WARNING, logger="tower.task_wait_outcome"):
         parked = park_if_asked(_conn(), tid, {tid: 0}, {tid: "x"}, None, scope)
 
     assert parked is False
@@ -311,23 +311,23 @@ def _git(root: Path, *args: str) -> None:
 
 
 def _run_a_goal_loop_that_parks(tmp_path, monkeypatch, topic: str):
-    from pathly_orchestrator import fsm_http_client as fhc
-    from pathly_orchestrator import supervisor
-    from pathly_orchestrator.db.queries.app_settings import set_setting
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.fsm_ops import next_action
-    from pathly_orchestrator.fsm_ops_complete import complete_stage
+    from sky_tower_orchestrator import fsm_http_client as fhc
+    from sky_tower_orchestrator import supervisor
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.fsm_ops import next_action
+    from sky_tower_orchestrator.fsm_ops_complete import complete_stage
 
     root = tmp_path / "proj"
     (root / "src").mkdir(parents=True)
     (root / "src" / "app.py").write_text("X = 1\n", encoding="utf-8")
-    (root / ".gitignore").write_text("pathly/**/BOARD.json\nEVENTS.jsonl\n*.tmp\n")
+    (root / ".gitignore").write_text("tower/**/BOARD.json\nEVENTS.jsonl\n*.tmp\n")
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "test@example.com")
     _git(root, "config", "user.name", "test")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "initial")
-    (root / "pathly" / "features" / topic).mkdir(parents=True)
+    (root / "tower" / "features" / topic).mkdir(parents=True)
 
     set_setting(_conn(), "code_context.backend", "off")
     monkeypatch.setattr(fhc, "next_action", next_action)
@@ -394,7 +394,7 @@ def test_a_goal_loop_run_that_parks_broadcasts_no_continuing_warning(
 def test_get_runs_of_a_parked_goal_loop_run_shows_waiting_for_answer(
     tmp_path, monkeypatch
 ):
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     state, _ = _run_a_goal_loop_that_parks(
         tmp_path, monkeypatch, "feat-park-gaps-outcome"
@@ -429,7 +429,7 @@ def _proof_setup(tmp_path, exit_code: int):
 def test_an_asking_attempt_that_marked_its_own_task_done_is_proven(tmp_path):
     from task_proof_support import SCOPE as PROOF_SCOPE, Agent, drain, proofs
 
-    from pathly_orchestrator.db.queries.comms import complete_task
+    from sky_tower_orchestrator.db.queries.comms import complete_task
 
     repo, marker, tid, state = _proof_setup(tmp_path, exit_code=1)
 
@@ -455,7 +455,7 @@ def test_an_answer_between_the_proof_read_and_the_park_releases_the_task(
 ):
     from task_proof_support import SCOPE as PROOF_SCOPE, Agent, drain, proofs
 
-    from pathly_orchestrator.db.queries import task_waits
+    from sky_tower_orchestrator.db.queries import task_waits
 
     repo, marker, tid, state = _proof_setup(tmp_path, exit_code=0)
     real = task_waits.open_questions_by_run
@@ -494,8 +494,8 @@ def test_an_answer_between_the_proof_read_and_the_park_releases_the_task(
 
 
 def test_park_and_recheck_reports_a_park_whose_recheck_fails(monkeypatch):
-    from pathly_orchestrator.db.queries import task_waits
-    from pathly_orchestrator.db.queries.comms_tasks import claim_task
+    from sky_tower_orchestrator.db.queries import task_waits
+    from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
 
     scope = SCOPE + "-recheck"
     tid = _task(scope, "Build the linker.")
@@ -512,8 +512,8 @@ def test_park_and_recheck_reports_a_park_whose_recheck_fails(monkeypatch):
 
 
 def test_park_and_recheck_reports_a_release_the_answer_won(monkeypatch):
-    from pathly_orchestrator.db.queries import task_waits
-    from pathly_orchestrator.db.queries.comms_tasks import claim_task
+    from sky_tower_orchestrator.db.queries import task_waits
+    from sky_tower_orchestrator.db.queries.comms_tasks import claim_task
 
     scope = SCOPE + "-won"
     tid = _task(scope, "Build the loader.")
@@ -535,8 +535,8 @@ def test_park_and_recheck_reports_a_release_the_answer_won(monkeypatch):
 
 
 def test_a_drain_whose_waiting_task_ran_again_and_failed_is_not_a_wait():
-    from pathly_orchestrator.supervisor.fan_out import _merge_drain_result
-    from pathly_orchestrator.supervisor.task_wait_outcome import waits_for_answer
+    from sky_tower_orchestrator.supervisor.fan_out import _merge_drain_result
+    from sky_tower_orchestrator.supervisor.task_wait_outcome import waits_for_answer
 
     scope = SCOPE + "-rerun"
     escalated = _task(scope, "Build the reporter.")

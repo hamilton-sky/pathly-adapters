@@ -26,20 +26,20 @@ import pytest
 from _paths import SRC
 from chief_session_guard import _no_watcher_outlives_its_test
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import chief as chief_queries
-from pathly_orchestrator.db.queries.run_tokens import (
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import chief as chief_queries
+from sky_tower_orchestrator.db.queries.run_tokens import (
     lookup_run_token,
     resolve_run_token,
 )
-from pathly_orchestrator.runner.chief_argv import chief_argv, claude_settings
-from pathly_orchestrator.supervisor import chief_session
-from pathly_orchestrator.supervisor.chief_session import (
+from sky_tower_orchestrator.runner.chief_argv import chief_argv, claude_settings
+from sky_tower_orchestrator.supervisor import chief_session
+from sky_tower_orchestrator.supervisor.chief_session import (
     ChiefAlreadyOpen,
     close_chief,
     open_chief,
 )
-from pathly_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.supervisor.registry import get_run
 
 PROMPT = "---\ntier: operator\n---\nYou are the chief of this project."
 BODY = "You are the chief of this project."
@@ -47,7 +47,7 @@ BODY = "You are the chief of this project."
 
 def _fragment() -> str:
     """The fixed rules the server appends to every chief prompt, as the file holds them."""
-    path = SRC / "pathly_data" / "core" / "skills" / "fragments" / "chief-connect.md"
+    path = SRC / "sky_tower_data" / "core" / "skills" / "fragments" / "chief-connect.md"
     return path.read_text(encoding="utf-8").strip()
 
 
@@ -60,9 +60,9 @@ DENY = [
     "Workflow",
     "WebFetch",
     "WebSearch",
-    "Read(~/.pathly/**)",
-    "Grep(~/.pathly/**)",
-    "Glob(~/.pathly/**)",
+    "Read(~/.sky-tower/**)",
+    "Grep(~/.sky-tower/**)",
+    "Glob(~/.sky-tower/**)",
     "Bash(curl *)",
     "Bash(wget *)",
     "Bash(env*)",
@@ -101,7 +101,7 @@ def chief_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The sessions folder, under a name with a space so the hook command must quote it."""
     root = tmp_path / "chief sessions"
     monkeypatch.setattr(chief_session, "_chief_root", lambda: root)
-    monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", "8123")
+    monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", "8123")
     return root
 
 
@@ -202,9 +202,9 @@ def test_argv_never_bypasses_permissions(engine):
     assert not [a for a in argv if "dangerously" in a or "bypass" in a]
 
 
-def test_claude_settings_allow_only_pathly_and_deny_the_rest():
+def test_claude_settings_allow_only_tower_and_deny_the_rest():
     settings = claude_settings("echo hook")
-    assert settings["permissions"]["allow"] == ["Bash(pathly *)"]
+    assert settings["permissions"]["allow"] == ["Bash(tower *)"]
     assert settings["permissions"]["deny"] == DENY
     assert settings["hooks"] == {
         "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "echo hook"}]}]
@@ -246,7 +246,7 @@ def test_open_emits_one_interactive_spawn_that_pastes_without_enter(
 def test_the_token_is_a_chief_token_for_the_project_board_and_is_never_in_argv_or_prompt(
     project, chief_root
 ):
-    from pathly_orchestrator.fsm_compose import resolve_board_scope
+    from sky_tower_orchestrator.fsm_compose import resolve_board_scope
 
     host = Host()
     run_id = _open(project, host)["run_id"]
@@ -310,7 +310,7 @@ def test_the_settings_file_holds_the_hook_command_and_the_deny_list(
     run_id = _open(project, host)["run_id"]
     folder = chief_root / run_id
     settings = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
-    assert settings["permissions"]["allow"] == ["Bash(pathly *)"]
+    assert settings["permissions"]["allow"] == ["Bash(tower *)"]
     deny = settings["permissions"]["deny"]
     assert {"Bash(curl *)", "Bash(wget *)", "WebFetch"} <= set(deny)
     assert deny == DENY
@@ -320,7 +320,7 @@ def test_the_settings_file_holds_the_hook_command_and_the_deny_list(
     assert shlex.split(hook["command"]) == [
         sys.executable,
         "-m",
-        "pathly_hooks.chief_prompt",
+        "sky_tower_hooks.chief_prompt",
         "--run-id",
         run_id,
         "--port",
@@ -331,7 +331,7 @@ def test_the_settings_file_holds_the_hook_command_and_the_deny_list(
 def test_the_session_row_stores_the_hash_of_the_secret_the_server_hands_on(
     project, chief_root
 ):
-    from pathly_orchestrator.supervisor.chief_secret_claim import claim
+    from sky_tower_orchestrator.supervisor.chief_secret_claim import claim
 
     host = Host()
     run_id = _open(project, host, preset="planner", prompt="Plan things.")["run_id"]
@@ -441,7 +441,7 @@ def test_a_prompt_of_exactly_64_kib_is_accepted_and_the_fixed_rules_follow_it(
 def test_without_a_prompt_a_built_in_preset_uses_its_built_in_text(
     project, chief_root, preset
 ):
-    from pathly_orchestrator.supervisor import chief_presets
+    from sky_tower_orchestrator.supervisor import chief_presets
 
     host = Host()
     out = _open(project, host, preset=preset, prompt=None)

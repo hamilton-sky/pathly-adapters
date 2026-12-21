@@ -1,0 +1,5 @@
+skill: explore
+filename: tower-explore/SKILL.md
+natural_language: "/tower explore, explore codebase, investigate code, explore"
+# requires: skills this skill's own text tells the host to invoke (invokes the fsm-call skill for FSM HTTP calls)
+requires: [fsm-call]

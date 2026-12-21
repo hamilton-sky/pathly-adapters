@@ -9,7 +9,7 @@ LogRecord attributes (like `args`) into the structured output.
 import json
 import logging
 
-from pathly_orchestrator.http_server.middleware import _JsonFormatter
+from sky_tower_orchestrator.http_server.middleware import _JsonFormatter
 
 
 class _Url:

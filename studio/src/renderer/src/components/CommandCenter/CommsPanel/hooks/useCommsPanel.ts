@@ -4,7 +4,7 @@ import { useCommsStore } from '../../../../store/commsStore'
 import { scopeToParams } from '../../../../store/commsApi'
 import { useProjectStore } from '../../../../store/projectStore'
 import { useToastStore } from '../../../../store/toastStore'
-import { PATHLY_API_BASE } from '../../../../lib/config'
+import { SKY_TOWER_API_BASE } from '../../../../lib/config'
 import { handleSummaryRequest } from '../ArtifactsView/handleSummaryRequest'
 
 // Per-section binding: messages for one board scope + send/answer/resolve handlers
@@ -40,7 +40,7 @@ export function useCommsPanel(scope: BoardScope, mainFeature: string) {
 
     let es: EventSource | null = null
     try {
-      es = new EventSource(`${PATHLY_API_BASE}/events/comms?scope=${encodeURIComponent(sseScope)}`)
+      es = new EventSource(`${SKY_TOWER_API_BASE}/events/comms?scope=${encodeURIComponent(sseScope)}`)
       es.onmessage = (e: MessageEvent) => {
         try {
           const data = JSON.parse(e.data as string) as { type: string; event?: string; phase?: string; goal_id?: string; message_id?: string; error?: string; artifact_id?: string; artifact_path?: string; text?: string; reason?: string; selection?: { type?: string; id?: string } }

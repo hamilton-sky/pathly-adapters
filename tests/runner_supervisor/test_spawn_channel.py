@@ -11,7 +11,7 @@ import queue
 
 import pytest
 
-from pathly_orchestrator.http_server import sse
+from sky_tower_orchestrator.http_server import sse
 
 
 @pytest.fixture(autouse=True)

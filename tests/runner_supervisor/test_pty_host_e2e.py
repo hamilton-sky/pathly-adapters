@@ -19,7 +19,7 @@ import time
 
 import pytest
 
-from pathly_orchestrator.pty_host import SpawnHost
+from sky_tower_orchestrator.pty_host import SpawnHost
 
 pytest.importorskip("werkzeug")
 
@@ -34,8 +34,8 @@ def live_server():
     """
     from werkzeug.serving import make_server
 
-    from pathly_orchestrator.http_server import middleware as _middleware
-    from pathly_orchestrator.http_server.app import app
+    from sky_tower_orchestrator.http_server import middleware as _middleware
+    from sky_tower_orchestrator.http_server.app import app
 
     _middleware.configure(cors_origin="*", api_secret="")
     server = make_server("127.0.0.1", 0, app, threaded=True)
@@ -51,7 +51,7 @@ def live_server():
 @pytest.fixture
 def spawn_host(live_server):
     """A running host pointed at the live server, connected before the test proceeds."""
-    from pathly_orchestrator.http_server import sse as _sse
+    from sky_tower_orchestrator.http_server import sse as _sse
 
     # Drop any subscriber left over from a previous test: the spawn channel fans out to
     # every registered queue, so a stale one absorbs the broadcast while THIS host is
@@ -76,7 +76,7 @@ def spawn_host(live_server):
 
 
 def _broadcast(topic: str, payload: dict) -> None:
-    from pathly_orchestrator.http_server.sse import _broadcast_runner
+    from sky_tower_orchestrator.http_server.sse import _broadcast_runner
 
     _broadcast_runner(topic, payload)
 
@@ -102,7 +102,7 @@ def test_host_releases_the_supervisor_spawn_and_result_waits(
     spawn_host, tmp_path, live_server
 ):
     """The whole point: both supervisor waits complete with no Studio in the loop."""
-    from pathly_orchestrator import supervisor as _sup
+    from sky_tower_orchestrator import supervisor as _sup
 
     run_id = "e2e-run-0001"
     run = _sup.create_run(run_id)
@@ -127,7 +127,7 @@ def test_host_releases_the_supervisor_spawn_and_result_waits(
 def test_a_failing_agent_reports_its_exit_code_end_to_end(
     spawn_host, tmp_path, live_server
 ):
-    from pathly_orchestrator import supervisor as _sup
+    from sky_tower_orchestrator import supervisor as _sup
 
     run_id = "e2e-run-0002"
     run = _sup.create_run(run_id)
@@ -152,7 +152,7 @@ def test_terminal_kill_over_the_wire_stops_a_running_agent(
     spawn_host, tmp_path, live_server
 ):
     """An abort must actually reach the CLI, not just stop the supervisor waiting."""
-    from pathly_orchestrator import supervisor as _sup
+    from sky_tower_orchestrator import supervisor as _sup
 
     run_id = "e2e-run-0003"
     tab_id = f"runner-{run_id[-10:]}"
@@ -178,7 +178,7 @@ def test_terminal_kill_over_the_wire_stops_a_running_agent(
 
 def test_two_runs_drain_concurrently(spawn_host, tmp_path, live_server):
     """A goal DAG spawns several stages; the host must not serialize them into a queue of one."""
-    from pathly_orchestrator import supervisor as _sup
+    from sky_tower_orchestrator import supervisor as _sup
 
     run_ids = ["e2e-run-0010", "e2e-run-0011"]
     runs = {rid: _sup.create_run(rid) for rid in run_ids}
@@ -209,7 +209,7 @@ def test_shutdown_is_prompt_on_an_idle_stream(live_server):
     next 25s keepalive — a quarter-minute hang on every shutdown. The host shuts the
     socket down instead.
     """
-    from pathly_orchestrator.http_server import sse as _sse
+    from sky_tower_orchestrator.http_server import sse as _sse
 
     with _sse._spawn_lock:
         _sse._spawn_clients.clear()

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Play } from 'lucide-react'
-import { PATHLY_API_BASE } from '../../../../lib/config'
+import { SKY_TOWER_API_BASE } from '../../../../lib/config'
 import { BOARD_FLOWS } from './flowCatalog'
 import { FlowDiagram } from './FlowDiagram/FlowDiagram'
 import { FlowAbout } from './FlowAbout/FlowAbout'
@@ -20,7 +20,7 @@ interface Props {
 
 const KNOWN = new Map(BOARD_FLOWS.map((f) => [f.key, f]))
 
-// Flow mode of the run modal: pick ANY Pathly flow (fetched live from GET /flows, so
+// Flow mode of the run modal: pick ANY Sky Tower flow (fetched live from GET /flows, so
 // consultation + user-created flows appear — not just the 5 hardcoded ones), preview it, then run
 // the whole flow on this board's topic. Known flows get the rich diagram + About; others show a
 // terse note. Falls back to the hardcoded catalog if the server is unreachable.
@@ -56,7 +56,7 @@ export function FlowForm({ boardKey, running, onOpenGate, onClose }: Props): JSX
     let cancelled = false
     void (async () => {
       try {
-        const r = await fetch(`${PATHLY_API_BASE}/flows`)
+        const r = await fetch(`${SKY_TOWER_API_BASE}/flows`)
         const data = r.ok ? await r.json() : []
         if (Array.isArray(data)) {
           const names = data.map((f: { name?: string }) => f?.name).filter(Boolean) as string[]
@@ -90,7 +90,7 @@ export function FlowForm({ boardKey, running, onOpenGate, onClose }: Props): JSX
 
   const options: BoardSelectOption[] = orderedNames.map((name) => {
     const k = KNOWN.get(name)
-    return { value: name, label: k?.label ?? name, hint: k?.blurb ?? 'Pathly flow' }
+    return { value: name, label: k?.label ?? name, hint: k?.blurb ?? 'Sky Tower flow' }
   })
   const knownFlow = KNOWN.get(flowKey)
 

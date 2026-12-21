@@ -4,7 +4,7 @@ Verifies that every feedback filename referenced in skill/agent Markdown files
 is declared in protocol_contract.yaml, and that every contract name appears
 in at least one Markdown file.
 
-When pathly-engine and pathly-adapters live in separate repos, each repo
+When tower-engine and sky-tower live in separate repos, each repo
 tests its own half of the contract against its own copy of protocol_contract.yaml.
 If the two YAML files drift apart, the tests in the OTHER repo will catch it.
 """
@@ -16,7 +16,7 @@ import re
 import yaml
 
 from _paths import REPO_ROOT as _REPO_ROOT
-from pathly_hooks import FEEDBACK_PROTOCOL_VERSION
+from sky_tower_hooks import FEEDBACK_PROTOCOL_VERSION
 
 _CONTRACT_PATH = _REPO_ROOT / "protocol_contract.yaml"
 
@@ -35,9 +35,9 @@ _UPPER_MD = re.compile(r"\b([A-Z][A-Z0-9_]+\.md)\b")
 
 def _feedback_names_in_docs() -> set[str]:
     """Return all feedback-style UPPER_CASE.md names found in skill/agent Markdown files."""
-    skill_dir = _REPO_ROOT / "src" / "pathly_data" / "core" / "skills"
-    agent_dir = _REPO_ROOT / "src" / "pathly_data" / "core" / "agents"
-    adapters_dir = _REPO_ROOT / "src" / "pathly_data" / "adapters"
+    skill_dir = _REPO_ROOT / "src" / "sky_tower_data" / "core" / "skills"
+    agent_dir = _REPO_ROOT / "src" / "sky_tower_data" / "core" / "agents"
+    adapters_dir = _REPO_ROOT / "src" / "sky_tower_data" / "adapters"
 
     found: set[str] = set()
     for search_dir in (skill_dir, agent_dir, adapters_dir):
@@ -87,5 +87,5 @@ class TestFeedbackProtocolAdapters:
         assert CONTRACT.get("version") == FEEDBACK_PROTOCOL_VERSION, (
             "Feedback protocol version mismatch.\n"
             f"protocol_contract.yaml version: {CONTRACT.get('version')!r}\n"
-            f"pathly_hooks version: {FEEDBACK_PROTOCOL_VERSION!r}"
+            f"sky_tower_hooks version: {FEEDBACK_PROTOCOL_VERSION!r}"
         )

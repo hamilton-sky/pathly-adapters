@@ -75,8 +75,8 @@ export function useFeatureDetail(feature: FeatureData | null): UseFeatureDetail 
     // the 4s live-refresh poll swaps data in silently.
     if (!hasDataRef.current) setLoading(true)
     Promise.all([
-      window.pathly.db.events(feature.name),
-      window.pathly.db.otel(feature.name).catch(() => [] as DbOtelSpan[]),
+      window.tower.db.events(feature.name),
+      window.tower.db.otel(feature.name).catch(() => [] as DbOtelSpan[]),
     ])
       .then(([rawEvents, otelSpans]) => {
         if (cancelled) return

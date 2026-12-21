@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getDsPort } from '../../services/pathlyApi'
+import { getDsPort } from '../../services/towerApi'
 import styles from './GettingStarted.module.css'
 import { SlideCarousel } from './SlideCarousel/SlideCarousel'
 import { StepCard } from './StepCard/StepCard'
@@ -16,7 +16,7 @@ const STEPS = [
   {
     step: '01',
     title: 'Open a project folder',
-    desc: 'Click "+ New project" on the Projects tab and pick any folder containing a pathly.json or pathly/ directory.',
+    desc: 'Click "+ New project" on the Projects tab and pick any folder containing a tower.json or tower/ directory.',
   },
   {
     step: '02',
@@ -51,7 +51,7 @@ export function GettingStarted({ onGoToProjects }: Props): JSX.Element {
       <SlideCarousel dsPort={dsPort} slides={SLIDES} />
 
       <section className={styles.stepsSection}>
-        <h2 className={styles.stepsTitle}>Getting Started with Pathly Studio</h2>
+        <h2 className={styles.stepsTitle}>Getting Started with Sky Tower</h2>
         <p className={styles.stepsSubtitle}>
           A quick overview of how the workspace is structured.
         </p>

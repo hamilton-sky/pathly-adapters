@@ -54,7 +54,7 @@ export const useHqHistoryStore = create<HqHistoryState>()(
       },
     }),
     {
-      name: 'pathly-hq-history',
+      name: 'tower-hq-history',
       version: 2,
       partialize: (s) => ({ byProject: s.byProject }),
       migrate: (persisted, version) => migrateHqHistory(persisted, version) as unknown as HqHistoryState,

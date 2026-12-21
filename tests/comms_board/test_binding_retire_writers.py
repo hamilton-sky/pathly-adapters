@@ -15,9 +15,9 @@ import re
 
 from _paths import SRC
 
-from pathly_orchestrator.db.queries.comms import _DEDUP_PROTECTED_TYPES
+from sky_tower_orchestrator.db.queries.comms import _DEDUP_PROTECTED_TYPES
 
-PACKAGE = SRC / "pathly_orchestrator"
+PACKAGE = SRC / "sky_tower_orchestrator"
 UPDATE = re.compile(
     r"UPDATE\s+comms_messages\s+SET\s+(?P<set>.*?)(?:\s+WHERE\b|$)", re.I | re.S
 )

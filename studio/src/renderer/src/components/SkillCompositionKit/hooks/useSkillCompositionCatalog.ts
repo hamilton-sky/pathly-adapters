@@ -28,7 +28,7 @@ export function useSkillCompositionCatalog(projectRoot: string): Result {
       .then((data) => {
         if (cancelled) return
         if (!data) {
-          setError('Could not load skill composition — is the Pathly server running?')
+          setError('Could not load skill composition — is the Sky Tower server running?')
           setCatalog(null)
           return
         }

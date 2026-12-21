@@ -24,7 +24,7 @@ GET_VARIANTS = {
         Variant(
             "by path",
             {
-                "artifact": f"pathly/features/{DEMO}/PLAN.md",
+                "artifact": f"tower/features/{DEMO}/PLAN.md",
                 "scope": DEMO,
                 "anchor": "scope",
                 "trail": "t",

@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import pytest
 
-from pathly_orchestrator.supervisor.drain import drain_frontier
-from pathly_orchestrator.supervisor.isolation import SerialIsolation
+from sky_tower_orchestrator.supervisor.drain import drain_frontier
+from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
 
 
 class _FakeState:
@@ -33,7 +33,7 @@ class _FakeState:
 
 
 def _task(conn, scope, text, lane=None, files=None):
-    from pathly_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.db.queries.comms import post_message
 
     mid = post_message(
         conn,
@@ -60,7 +60,7 @@ def _spawn_costing(amount: float, calls: list):
 
 def test_the_tracker_accumulates_real_spend_and_is_returned():
     """The caller reads `.total` off the returned tracker — no second accumulator."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "drain-cost"
@@ -85,7 +85,7 @@ def test_the_spawn_is_wrapped_exactly_once():
     `drain_frontier` owns the wrapping, so callers pass the bare spawn. This asserts the
     total is the plain sum — 3 x 0.5, not 3 x 1.0.
     """
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "drain-once"
@@ -108,8 +108,8 @@ def test_the_cost_cap_applies_without_the_caller_asking():
     `abort_check` below reports only "no reason of my own to stop" — the drain must still
     halt once the configured cap is blown.
     """
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.app_settings import set_setting
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.app_settings import set_setting
 
     conn = get_db()
     set_setting(conn, "goal.max_cost_usd", "1.0")
@@ -131,7 +131,7 @@ def test_the_cost_cap_applies_without_the_caller_asking():
 
 
 def test_a_callers_own_abort_predicate_still_stops_the_drain():
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "drain-abort"
@@ -159,7 +159,7 @@ def test_a_callers_own_abort_predicate_still_stops_the_drain():
 
 def test_a_raising_abort_predicate_does_not_strand_the_drain():
     """A caller's broken predicate must not wedge a run — the cap still gets its say."""
-    from pathly_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.connection import get_db
 
     conn = get_db()
     scope = "drain-badabort"
@@ -193,15 +193,15 @@ def test_loop_executor_uses_the_audited_isolation_not_a_bare_serial_pin():
     """
     import yaml
 
-    from pathly_orchestrator.supervisor.fan_out import (
+    from sky_tower_orchestrator.supervisor.fan_out import (
         _resolve_isolation,
         parallel_config,
     )
-    from pathly_orchestrator.supervisor.lane_partition import AuditedLaneIsolation
+    from sky_tower_orchestrator.supervisor.lane_partition import AuditedLaneIsolation
     from tests._paths import SRC
 
     flow = yaml.safe_load(
-        (SRC / "pathly_data" / "core" / "flows" / "goal-loop.flow.yaml").read_text(
+        (SRC / "sky_tower_data" / "core" / "flows" / "goal-loop.flow.yaml").read_text(
             encoding="utf-8"
         )
     )
@@ -235,7 +235,7 @@ def test_the_fsm_fan_out_is_the_only_thing_that_drains_a_frontier():
     outright, so `goal_executor` drains nothing at all — it launches the `goal-loop` FSM flow
     and the fan-out state does the work.
     """
-    from pathly_orchestrator.supervisor import fan_out, goal_executor
+    from sky_tower_orchestrator.supervisor import fan_out, goal_executor
 
     assert "drain_frontier" in _called_names(fan_out)
 
@@ -251,7 +251,7 @@ def test_the_shared_drain_is_the_only_scheduler_loop_caller_in_the_supervisor():
 
     from tests._paths import SRC
 
-    sup = SRC / "pathly_orchestrator" / "supervisor"
+    sup = SRC / "sky_tower_orchestrator" / "supervisor"
     callers = []
     for path in sorted(sup.glob("*.py")):
         tree = ast.parse(pathlib.Path(path).read_text(encoding="utf-8"))
@@ -270,16 +270,16 @@ def test_the_shared_drain_is_the_only_scheduler_loop_caller_in_the_supervisor():
 
 def test_resolve_goal_home_degrades_to_the_board_scope():
     """Best-effort by design: a goal run must not die because storage could not resolve."""
-    from pathly_orchestrator.supervisor.slug import resolve_goal_home
+    from sky_tower_orchestrator.supervisor.slug import resolve_goal_home
 
     assert resolve_goal_home("", "feature", "my-scope", "g1") == ("my-scope", None)
     assert resolve_goal_home("/root", "feature", "my-scope", "") == ("my-scope", None)
 
 
 def test_resolve_goal_home_returns_a_slug_and_dir_for_a_real_goal(tmp_path):
-    from pathly_orchestrator.db.connection import get_db
-    from pathly_orchestrator.db.queries.comms import post_message
-    from pathly_orchestrator.supervisor.slug import resolve_goal_home
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+    from sky_tower_orchestrator.supervisor.slug import resolve_goal_home
 
     conn = get_db()
     goal_id = post_message(

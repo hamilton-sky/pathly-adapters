@@ -9,8 +9,8 @@ ordinary decisions count now; the note itself is unchanged.
 
 from __future__ import annotations
 
-from pathly_orchestrator.runner.comms_formatters import render_governance_lines
-from pathly_orchestrator.runner.comms_governance import BINDING_MARK
+from sky_tower_orchestrator.runner.comms_formatters import render_governance_lines
+from sky_tower_orchestrator.runner.comms_governance import BINDING_MARK
 
 NOTE = (
     "  NOTE: decisions above are newer than these escalations and may claim to "

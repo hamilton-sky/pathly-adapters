@@ -1,9 +1,9 @@
-"""Helpers of the `pathly api` tests (chief-agent 17).
+"""Helpers of the `tower api` tests (chief-agent 17).
 
 ``server`` is the real Flask app on a free port, behind a wrapper that records every request it
 is sent, so a test can say "the server saw no request" and read the headers the command sent.
-``pathly`` runs ``chief_cli.main`` in this process with the environment a chief's tab has
-(``PATHLY_FSM_HTTP_PORT`` pointing at ``server``, ``PATHLY_RUN_TOKEN`` as the test gives it) and
+``tower`` runs ``chief_cli.main`` in this process with the environment a chief's tab has
+(``SKY_TOWER_FSM_HTTP_PORT`` pointing at ``server``, ``SKY_TOWER_RUN_TOKEN`` as the test gives it) and
 returns what it exited with and what it printed. ``host`` stands in for the spawn host: it only
 records what ``POST /chief/open`` sends it.
 """
@@ -23,10 +23,10 @@ from _paths import SRC
 from chief_session_guard import _no_watcher_outlives_its_test
 
 FRAGMENT_PATH = (
-    SRC / "pathly_data" / "core" / "skills" / "fragments" / "chief-connect.md"
+    SRC / "sky_tower_data" / "core" / "skills" / "fragments" / "chief-connect.md"
 )
 MISSING_TOKEN = (
-    "PATHLY_RUN_TOKEN is not set: open the chief from Pathly "
+    "SKY_TOWER_RUN_TOKEN is not set: open the chief from Sky Tower "
     "(a codex shell_environment_policy can also filter it)"
 )
 
@@ -55,8 +55,8 @@ class Recording:
             Seen(
                 environ["REQUEST_METHOD"],
                 environ["PATH_INFO"] + (f"?{query}" if query else ""),
-                environ.get("HTTP_X_PATHLY_RUN_TOKEN"),
-                environ.get("HTTP_X_PATHLY_SECRET"),
+                environ.get("HTTP_X_TOWER_RUN_TOKEN"),
+                environ.get("HTTP_X_TOWER_SECRET"),
                 environ.get("CONTENT_TYPE"),
             )
         )
@@ -65,10 +65,10 @@ class Recording:
 
 @pytest.fixture()
 def server(monkeypatch: pytest.MonkeyPatch):
-    """The app on a free port; ``PATHLY_FSM_HTTP_PORT`` names it and no secret is set."""
+    """The app on a free port; ``SKY_TOWER_FSM_HTTP_PORT`` names it and no secret is set."""
     from werkzeug.serving import make_server
 
-    from pathly_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server import app
 
     app.config["TESTING"] = True
     recording = Recording(app)
@@ -76,8 +76,8 @@ def server(monkeypatch: pytest.MonkeyPatch):
     recording.port = httpd.server_port
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
-    monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", str(recording.port))
-    monkeypatch.delenv("PATHLY_API_SECRET", raising=False)
+    monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", str(recording.port))
+    monkeypatch.delenv("SKY_TOWER_API_SECRET", raising=False)
     try:
         yield recording
     finally:
@@ -117,7 +117,7 @@ def stub(monkeypatch: pytest.MonkeyPatch):
             )
             body = stub.body
             if stub.echo_token:
-                token = self.headers.get("X-Pathly-Run-Token", "")
+                token = self.headers.get("X-Tower-Run-Token", "")
                 body = ('{"echo": "%s"}' % token).encode()
             self.send_response(stub.status)
             self.send_header("content-length", str(len(body)))
@@ -132,8 +132,8 @@ def stub(monkeypatch: pytest.MonkeyPatch):
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
-    monkeypatch.setenv("PATHLY_FSM_HTTP_PORT", str(httpd.server_port))
-    monkeypatch.delenv("PATHLY_API_SECRET", raising=False)
+    monkeypatch.setenv("SKY_TOWER_FSM_HTTP_PORT", str(httpd.server_port))
+    monkeypatch.delenv("SKY_TOWER_API_SECRET", raising=False)
     try:
         yield stub
     finally:
@@ -152,20 +152,20 @@ NO_TOKEN = object()
 
 
 @pytest.fixture()
-def pathly(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture):
-    """``pathly("api", "GET", "/comms", token=...)``: run the command, return ``Ran``.
+def tower(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture):
+    """``tower("api", "GET", "/comms", token=...)``: run the command, return ``Ran``.
 
-    ``token`` is the value of ``PATHLY_RUN_TOKEN`` (``NO_TOKEN``, the default, leaves it unset);
+    ``token`` is the value of ``SKY_TOWER_RUN_TOKEN`` (``NO_TOKEN``, the default, leaves it unset);
     ``stdin`` is what the command may read from standard input: text, or bytes that the stream
     decodes as UTF-8 the way a pipe does (so bytes that are not UTF-8 fail when read).
     """
-    from pathly_orchestrator import chief_cli
+    from sky_tower_orchestrator import chief_cli
 
     def run(*args: str, token=NO_TOKEN, stdin: str | bytes = "") -> Ran:
         if token is NO_TOKEN:
-            monkeypatch.delenv("PATHLY_RUN_TOKEN", raising=False)
+            monkeypatch.delenv("SKY_TOWER_RUN_TOKEN", raising=False)
         else:
-            monkeypatch.setenv("PATHLY_RUN_TOKEN", token)
+            monkeypatch.setenv("SKY_TOWER_RUN_TOKEN", token)
         source = (
             io.TextIOWrapper(io.BytesIO(stdin), encoding="utf-8")
             if isinstance(stdin, bytes)
@@ -198,7 +198,7 @@ class Host:
 
 @pytest.fixture()
 def host(monkeypatch: pytest.MonkeyPatch) -> Host:
-    from pathly_orchestrator.http_server import sse
+    from sky_tower_orchestrator.http_server import sse
 
     fake = Host()
     monkeypatch.setattr(sse, "_broadcast_runner", fake)

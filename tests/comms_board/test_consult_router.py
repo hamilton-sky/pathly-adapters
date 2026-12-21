@@ -34,10 +34,10 @@ from chief_acceptance_support import (
     spawn_host,
 )
 
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.app_settings import set_setting
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.db.queries.run_tokens import mint_run_token
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.app_settings import set_setting
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.db.queries.run_tokens import mint_run_token
 
 SCOPE = "demo"
 ROUTER_THREAD = "consult-"
@@ -93,7 +93,7 @@ def _router_threads_end():
 
 @pytest.fixture()
 def fake_start(monkeypatch) -> FakeStart:
-    from pathly_orchestrator.supervisor import consult_router
+    from sky_tower_orchestrator.supervisor import consult_router
 
     start = FakeStart()
     monkeypatch.setattr(consult_router, "start_consult", start)
@@ -161,7 +161,7 @@ def _status_replies(qid: str) -> list[str]:
 def test_a_question_to_architect_records_one_route_and_starts_once(
     client, project, spawn_host, fake_start
 ):
-    from pathly_orchestrator.http_server import sse
+    from sky_tower_orchestrator.http_server import sse
 
     tid = _task()
     qid = _ask(client, "architect", project, _token(f"sched-{tid}#1", project))
@@ -237,8 +237,8 @@ def test_a_question_on_another_board_than_the_tokens_goes_to_the_person(
 def test_the_hook_twice_for_one_message_starts_once(
     client, project, spawn_host, fake_start
 ):
-    from pathly_orchestrator.http_server import app
-    from pathly_orchestrator.http_server.consult_trigger import trigger_consult
+    from sky_tower_orchestrator.http_server import app
+    from sky_tower_orchestrator.http_server.consult_trigger import trigger_consult
 
     tid = _task()
     headers = _token(f"sched-{tid}#1", project)
@@ -288,7 +288,7 @@ def test_a_question_to_builder_goes_to_the_person(
     assert [r["status"] for r in routes] == ["to_person"]
     assert routes[0]["reason"] == "unknown role builder"
     assert _status_replies(qid) == [
-        "pathly handed this question to the person: unknown role builder"
+        "tower handed this question to the person: unknown role builder"
     ]
 
 
@@ -347,8 +347,8 @@ def test_a_goal_at_its_cost_line_routes_nothing_new(
 
 
 def test_no_spawn_host_leaves_the_question_as_posted(client, project, fake_start):
-    from pathly_orchestrator.http_server import sse
-    from pathly_orchestrator.supervisor.consult_router import on_question
+    from sky_tower_orchestrator.http_server import sse
+    from sky_tower_orchestrator.supervisor.consult_router import on_question
 
     assert sse._spawn_clients == []
     tid = _task()
@@ -405,7 +405,7 @@ def _question(run_id: str, to: str = "architect") -> str:
 
 
 def _on(qid: str, start) -> str:
-    from pathly_orchestrator.supervisor.consult_router import on_question
+    from sky_tower_orchestrator.supervisor.consult_router import on_question
 
     said = on_question(
         qid,
@@ -497,12 +497,12 @@ def test_a_lost_insert_asks_route_decision_again(monkeypatch):
 
 MAIN_SCRIPT = """
 import importlib, json, sys
-app_module = importlib.import_module("pathly_orchestrator.http_server.app")
-import pathly_orchestrator.runner.embeddings as embeddings
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.db.queries import consult_routes as cr
-from pathly_orchestrator.db.queries.comms_messages import post_message
-from pathly_orchestrator.supervisor import chief_session
+app_module = importlib.import_module("sky_tower_orchestrator.http_server.app")
+import sky_tower_orchestrator.runner.embeddings as embeddings
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.db.queries import consult_routes as cr
+from sky_tower_orchestrator.db.queries.comms_messages import post_message
+from sky_tower_orchestrator.supervisor import chief_session
 
 embeddings.warm = lambda: None
 app_module.app.run = lambda *a, **k: None
@@ -539,7 +539,7 @@ def _run_main(tmp_path: Path, mode: str) -> tuple[dict, str]:
         "HOME": str(home),
         "USERPROFILE": str(home),
         "PYTHONPATH": str(SRC),
-        "PATHLY_FSM_HTTP_PORT": str(_free_port()),
+        "SKY_TOWER_FSM_HTTP_PORT": str(_free_port()),
     }
     done = subprocess.run(
         [sys.executable, "-c", MAIN_SCRIPT, mode],

@@ -29,8 +29,8 @@ from build_proof_acceptance_support import (
     settings,
 )
 
-from pathly_orchestrator.db import get_db
-from pathly_orchestrator.supervisor import RunnerState
+from sky_tower_orchestrator.db import get_db
+from sky_tower_orchestrator.supervisor import RunnerState
 
 RED_CHECK = PYTHON + " -c \"import sys; print('red-marker'); sys.exit(3)\""
 FIXED_TEST = (
@@ -53,7 +53,7 @@ def team_build(h: Harness) -> None:
     """What ``team/build`` does: claim the ready tasks, edit, write VERIFY.md, complete them."""
     ids = h.claim()
     h.write("src/app.py", APP_V2)
-    h.write("pathly/features/%s/VERIFY.md" % h.topic, "RESULT: PASS\n")
+    h.write("tower/features/%s/VERIFY.md" % h.topic, "RESULT: PASS\n")
     h.finish(ids)
 
 
@@ -144,7 +144,7 @@ def run_task_edit(projects: Projects) -> Run:
 
 def run_plan_edit(projects: Projects) -> Run:
     """The builder rewrites USER_STORIES.md while building; the floor gate calls it plan-edit."""
-    stories = "pathly/features/bp-plan-edit/USER_STORIES.md"
+    stories = "tower/features/bp-plan-edit/USER_STORIES.md"
 
     def script(h: Harness, s: Spawn):
         if s.kind == "stage" and s.state == "BUILDING":
