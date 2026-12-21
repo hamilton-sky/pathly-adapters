@@ -1,7 +1,7 @@
 # Close the forgery paths around consults
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 23
 Test first: yes
 Level: 3
@@ -160,3 +160,7 @@ Work started at `db1b0fba0865888264a9252285af997830c4a0b9`; test-only commit `13
   also minted a token for now gets 403; a window test whose "other run" claim should exempt files
   must mint that run's token. The fragment's fallback (direct DB write on HTTP failure, including
   a 403) remains, as the ticket said.
+
+## Review findings (round 1, footprint check)
+
+the build changed paths outside the ticket's `Touches:` line (src/pathly_orchestrator/http_server/blueprints/comms/tasks_claim.py src/pathly_orchestrator/supervisor/consult_window.py src/pathly_orchestrator/http_server/blueprints/runner/api_control.py src/pathly_orchestrator/http_server/consult_guard.py src/pathly_data/core/skills/fragments/completion-report.md tests/snapshots/ tests/comms_board/autopilot_round_two_support.py tests/http_api/test_consult_forgery_paths.py (new) src/pathly_orchestrator/CLAUDE.md tests/INDEX.md tests/http_api/INDEX.md): tests/runner_supervisor/test_consult_read_only.py. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
