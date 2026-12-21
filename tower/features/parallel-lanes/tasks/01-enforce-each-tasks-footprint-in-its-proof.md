@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -69,3 +69,194 @@ exit 0
 - `tests/dag_goals/task_proof_support.py` (how the existing proof tests drive `wrap`)
 
 ## Answer
+
+Work started at `d1e41bf4da7a4415a0081e30696535e78bf9ad07`; test-only commit `a4f6a3e`.
+
+**Built**
+- `src/sky_tower_orchestrator/supervisor/task_footprint.py` (new, 73 lines): `outside(root, before, after, declared, others, storage) -> list[str] | None` (sorted stray paths; `[]` for an empty `declared`; `None` when `tree.changes_or_none` cannot diff), plus `footprint_note(stray)` (the `TASK_PROOF` warning line) and `footprint_body(stray)` (the section text, at most 20 paths then "... and N more").
+- `src/sky_tower_orchestrator/supervisor/task_proof.py` (382 -> 393 lines): `_judge` calls `outside` with the snapshots and `others` `_prove` already has; a task with `files` gets `footprint: clean` / `footprint: off` / `footprint: failed: <a>, <b>` appended to the `TASK_PROOF` `warnings`; any stray path makes the attempt fail. `_error_text` takes the stray list and adds `## Footprint` after `## Task text` and before `## Checks` (budget `_FLOOR_LIMIT`).
+- `tests/dag_goals/test_task_footprint.py` (new, 8 tests); `tests/INDEX.md`, `tests/dag_goals/INDEX.md` regenerated.
+
+**Proof**
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `8 passed`, exit 0. Covers through `task_proof.wrap` with a fake spawn on a real git repo: declared file only passes (`footprint: clean` recorded); an extra undeclared file fails with `outcome: "failed"`, `error` starting `## Footprint` naming `src/stray.py` and not `src/app.py`; a deleted undeclared file is charged; declared `src/` covers `src/new/deep.py`; two overlapping windows (`src/a.py`, `src/b.py`) both pass; a task with no `files` passes with no footprint warning; `tower/features/proof-feat/goals/g1/feedback/BUILD_NOTES.md` is not charged; `outside` returns `None` with no git and `[]` with nothing declared. Before the code it failed 4 of 8 for the right reasons (`'footprint: clean' in []`, `'success' == 'failed'`, no `## Footprint`, `ModuleNotFoundError`).
+- `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0.
+- `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `290 passed`, exit 0 (includes `test_task_proof.py`, `test_task_proof_window.py`).
+- Also run: `black --check` on the changed folders, `mypy` on the two modules (no issues), `gen_test_index.py --check` (up to date), `lint-imports` (1 kept, 0 broken), `bandit -ll` on the new module (clean).
+
+**Decisions**
+- The footprint result goes in `warnings` (`record_task_proof` has no field for it and `_proof_record.py` is not in Touches); it is not mixed into `floor`, which keeps its own meaning.
+- `tree.changes_or_none`, not `changes`: only it tells "git could not diff" (fail open, `None`) from "nothing changed".
+- Deletions count as changes (status `D` paths are charged like any other).
+- The helpers that build the text live in `task_footprint.py` so `task_proof.py` stays under 400.
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- Acceptance `test_a_path_the_other_running_task_declared_is_not_charged` fails about 2 runs in 3 (see Ask below): a path nobody declared, written by one shared-tree task while another's window is open, is charged to both, by the rule this ticket specifies.
+- Ticket 09 (proof in the worktree) calls `outside` with the worktree as `root`; it takes any root.
+- Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` "Task proof in the goal-loop drain" and the root `CLAUDE.md` comms-board paragraph should name the footprint check and the `## Footprint` section (not in this ticket's Touches).
+
+**Second build, after the architect's answer (Consulted below), from `4ae7c84`; test-only commit `8fef875`.**
+- Built: `task_footprint.footprint_body` now says: "This attempt's window saw paths change outside the task's files. Undo each of those changes that you made, or ask for the task to be widened to cover it. Another task may have been running in the same tree: leave alone any path you did not change, and say so in your report." The text is the same every time, so `_Window` gets no new field. `outside` is unchanged (option 1: a path no overlapping task declared is charged to every overlapping task). New test `test_the_footprint_text_never_asks_to_undo_another_agents_change`; `tests/dag_goals/INDEX.md` regenerated.
+- Proof: `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `9 passed`, exit 0 (the new test failed at `8fef875` on the old wording). `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0. `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `291 passed`, exit 0. Also `black --check` on both changed files (clean) and `gen_test_index.py --check` (up to date).
+- For the tester: acceptance `test_a_path_the_other_running_task_declared_is_not_charged` still fails (3 of 3 runs here, `assert 2 == 1` on `second`'s attempts). It depends on timing, and per the architect its `attempts == 1` check asks for more than spec Story 1 bullet 3 promises. The architect's fix: check that `second` ends `done` and that no `## Footprint` in any of `second`'s prompts names `src/api.py` or `src/other.py`, and allow a retry caused by `src/stray_first.py`. I did not edit the acceptance test. Tests 1 and 3 of Story 1 pass.
+- Shortcuts taken: none.
+
+**Third round, after the product owner's ruling (Consulted (po) below), from `5d9f9db`. No code changed.**
+- Built: nothing new; the code at `9a0a0d7` stands.
+- Proof (all run fresh this round): `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `9 passed`, exit 0. `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0. `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `291 passed`, exit 0.
+- Acceptance (Story 1): `2 passed, 1 failed`; the only failure is `test_a_path_the_other_running_task_declared_is_not_charged` at line 89, `assert task_row(second)["attempts"] == 1` (`assert 2 == 1`). Every check before it passes, including `second` ending `done` and `first`'s `## Footprint` naming `src/stray_first.py` and not `src/other.py`.
+- Review fixes: Round 1 (acceptance test 2, `attempts == 1`): not fixed in code, by ruling. The product owner ruled that check asks for more than spec Story 1 bullet 3 promises, and that a retry of `second` caused only by `src/stray_first.py` is required by Story 1 bullet 1. The tester replaces it (option 1: `second` ends `done`; `src/api.py` appears in no `## Footprint` and no `fail_reason` of `second`). I left the acceptance test unchanged and failing.
+- For the tester: apply the po's option 1 to line 89 of `tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py`.
+
+**Fourth round, after the quality review (round 2), from `c89eca6`; test-only commit `fd49c90`.**
+- Built: `supervisor/task_footprint.py` gains `carry(root, task_id, before, after, stray, others, alone)`. It keeps an in-process record, keyed by `(project root, task id)`, of the paths a lone attempt was charged with, each against the tree from before that attempt. The next attempt is charged with each such path until the path is back as it was, and undoing a carried path is not itself charged. `supervisor/task_proof.py` (393 -> 397 lines): `_Window.alone` is cleared when another window opens in the same root, `_close_window` returns the window, and `_judge` passes `outside`'s result through `carry`. `proof/tree.py`: `snapshot` clears skip-worktree and assume-unchanged on its private index copy for each entry whose file is on disk before `git add -A` (`_unhide`; `_git_run` takes `stdin`). 6 new tests in `tests/dag_goals/test_task_footprint.py`; `tests/dag_goals/INDEX.md` regenerated.
+Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hidden edit has to be visible in the snapshot that `outside` diffs, and `snapshot` builds the index copy that hides it.
+- Proof: `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `15 passed`, exit 0. At `fd49c90` it failed 4 for the right reasons: the retry that leaves the stray passed (`'success' == 'failed'`); the retry that deletes the stray was charged for the deletion; and both index-flag edits passed. `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0. `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `297 passed`, exit 0. Also run: every test file that imports `proof.tree` (13 files under `tests/fsm_flows`, `tests/runner_supervisor`, plus `test_consult_read_only.py`): `294 passed`. Quick: `110 passed`. `black --check src/ tests/`: clean. `mypy` on the 3 modules: no issues. `gen_test_index.py --check`: up to date. `lint-imports`: 1 kept, 0 broken. `bandit -ll` on `tree.py` and `task_footprint.py`: clean. Story 1 acceptance, 3 runs: `2 passed, 1 failed` each time. The failure is still only `assert task_row(second)["attempts"] == 1` (`2 == 1`), which the product owner ruled the tester replaces.
+- Review fixes:
+  - Finding 1 (major, a retry starts from a fresh snapshot): fixed with `carry`, for lone attempts only. A stray charged while another window overlapped is not carried, because a shared tree cannot tell which agent wrote it. Carrying it would fail both tasks on every retry until escalation. That breaks the architect's ruling ("a wrongly charged task costs only one retry") and the po's ruling that `second` ends `done` in acceptance test 2. `test_a_stray_seen_while_another_window_was_open_is_not_carried` pins this.
+  - Finding 2 (major, index flags hide edits): fixed in `tree.snapshot` (the reviewer's first option). Both `--skip-worktree` and `--assume-unchanged` edits of an undeclared tracked file are now charged. An entry whose file is absent from disk keeps its bit, so a sparse checkout is not read as mass deletions. The test checks that such a snapshot equals `HEAD^{tree}`; removing the guard makes it fail. git applies only one of `--no-skip-worktree` / `--no-assume-unchanged` per `update-index --stdin` run, so the bits are cleared in two runs.
+  - Finding 3 (minor, verdict field): not changed. `record_task_proof` is in `_proof_record.py`, which is outside Touches. The footprint result stays in `warnings`.
+  - Finding 4 (minor, followups 1-5): not changed, left for a cleanup ticket.
+- Shortcuts taken:
+  - The carry record lives in process memory. A supervisor restart between attempts forgets it, and the retry is then judged on its own diff, as before.
+  - A task that escalates leaves its entry behind (a few paths per task).
+  - A stray from an overlapped window is not carried (see finding 1). Per-task worktrees (tickets 07-09) are what would make it worth carrying.
+  - A file deleted while its skip-worktree bit is set still looks absent-by-sparse-checkout, so it is not charged.
+- For later tickets: ticket 09 (proof in the worktree) can pass `alone=True` for a worktree task, since its tree is its own. Ticket 17 (docs): name the carry in `src/sky_tower_orchestrator/CLAUDE.md`'s task-proof paragraph.
+
+## Ask: architect
+
+**Question.** In a shared tree, a path that no task declared and that one task writes while another task's window is open: whose footprint is it charged to?
+
+**What I checked.** The ticket says a stray path is one not covered by `declared` or by `others` (the paths declared by every overlapping task), the same rule the floor scan uses, and spec § Edge cases only says another task's *declared* paths are left out. Built that way, all 8 ticket tests and the `tests/dag_goals` suite pass, and acceptance tests 1 and 3 of Story 1 pass. Acceptance test 2 (`test_a_path_the_other_running_task_declared_is_not_charged`) has the first task write the undeclared `src/stray_first.py` while the second task runs, and asserts the second task's `attempts == 1`. Whether the second task's after-snapshot contains that file depends on timing: in 4 of 6 runs it does, so the second task is sent back with `## Footprint` naming `src/stray_first.py` (its `fail_reason`, printed from a scratch copy of the test). A shared tree cannot tell which agent wrote a path, so no rule inside `outside` can make this pass reliably while still charging the first task.
+
+**Options I see.**
+1. Keep the ticket's rule (charge every overlapping task), and change the acceptance test (a tester's call) to accept the second task being sent back too, or to write the stray file only after the second task has finished.
+2. While another window overlaps, leave out of the footprint the paths that appeared in no task's declaration, charging them to nobody (weaker: a stray in a busy tree goes unseen; the goal-loop join gates still judge it).
+3. Record each spawn's own changes some other way (per-task worktrees, ticket 07/08/09) and only check shared-tree footprints once no other window overlaps.
+Also worth deciding: the `## Footprint` text tells the agent to "undo each change", which, under option 1, asks the second agent to undo a file the first wrote.
+
+## Consulted (architect)
+
+**Question:**
+
+**Question.** In a shared tree, a path that no task declared and that one task writes while another task's window is open: whose footprint is it charged to?
+
+**What I checked.** The ticket says a stray path is one not covered by `declared` or by `others` (the paths declared by every overlapping task), the same rule the floor scan uses, and spec § Edge cases only says another task's *declared* paths are left out. Built that way, all 8 ticket tests and the `tests/dag_goals` suite pass, and acceptance tests 1 and 3 of Story 1 pass. Acceptance test 2 (`test_a_path_the_other_running_task_declared_is_not_charged`) has the first task write the undeclared `src/stray_first.py` while the second task runs, and asserts the second task's `attempts == 1`. Whether the second task's after-snapshot contains that file depends on timing: in 4 of 6 runs it does, so the second task is sent back with `## Footprint` naming `src/stray_first.py` (its `fail_reason`, printed from a scratch copy of the test). A shared tree cannot tell which agent wrote a path, so no rule inside `outside` can make this pass reliably while still charging the first task.
+
+**Options I see.**
+1. Keep the ticket's rule (charge every overlapping task), and change the acceptance test (a tester's call) to accept the second task being sent back too, or to write the stray file only after the second task has finished.
+2. While another window overlaps, leave out of the footprint the paths that appeared in no task's declaration, charging them to nobody (weaker: a stray in a busy tree goes unseen; the goal-loop join gates still judge it).
+3. Record each spawn's own changes some other way (per-task worktrees, ticket 07/08/09) and only check shared-tree footprints once no other window overlaps.
+Also worth deciding: the `## Footprint` text tells the agent to "undo each change", which, under option 1, asks the second agent to undo a file the first wrote.
+
+**Answer:**
+
+Take option 1 and keep the ticket's rule. A changed path that no overlapping task declared is charged to every task whose window saw it change. Do not leave such paths out of the check (option 2), and do not wait for worktrees (option 3).
+
+What the builder should do now:
+1. Leave `task_footprint.outside` as it is.
+2. Change the wording of `footprint_body` so the agent is never told to undo another agent's file. Use the same text every time, so `_Window` needs no new field. For example: "This attempt's window saw paths change outside the task's files. Undo each of those changes that you made, or ask for the task to be widened to cover it. Another task may have been running in the same tree: leave alone any path you did not change, and say so in your report." Add a ticket test that checks the new wording.
+3. In the ticket's `## Answer`, report that acceptance test 2 depends on timing, and hand it to the tester. That test's `attempts == 1` check on `second` asks for more than spec Story 1 bullet 3 promises. The tester should replace it with a check that matches the bullet: `second` ends `done`, and no `## Footprint` in any of `second`'s prompts names `src/api.py` or `src/other.py`. A retry caused by `src/stray_first.py` is allowed. Do not edit the acceptance test yourself.
+4. Add one line to `learnings.md`: a stray path that no task declared, written while windows overlap, is charged to every overlapping task, because a shared tree cannot tell which agent wrote it.
+
+A wrongly charged task costs only one retry. Its next attempt takes a fresh before-snapshot, and the stray file is already in it, so the file is not charged again unless someone touches it. The task that really wrote the stray file is still sent back on the attempt that wrote it, which is what test 2 checks for `first`.
+
+## Review findings (round 1, acceptance tests)
+
+the acceptance tests this ticket's `Acceptance:` line maps to it fail: `python -m pytest -p tests.conftest tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py -q -p no:cacheprovider`. the tester wrote them from spec.md, so make them pass; you cannot change them. if one asks for something spec.md does not say, add `## Ask: po` naming the test and the spec line, and stop. the last lines:
+
+tmp_path = PosixPath('/tmp/tower-tests/tmpgrgugc9z')
+lanes = <lanes_acceptance_support.Lanes object at 0x7f6a51773750>
+
+    def test_a_path_the_other_running_task_declared_is_not_charged(tmp_path, lanes):
+        root = make_project(tmp_path)
+        goal = post_goal()
+        first = post_task(goal, "Add the parser endpoint", ["src/api.py"])
+        second = post_task(goal, "Tune the other module", ["src/other.py"])
+    
+        def agent_first(spawn):
+            if spawn.attempt == 1:
+                lanes.host.peers(2)
+                append(spawn.cwd, "src/other.py", "FROM_FIRST = 1\n")
+                append(spawn.cwd, "src/stray_first.py", "STRAY = 1\n")
+            append(spawn.cwd, "src/api.py", f"API_{spawn.attempt} = 1\n")
+    
+        def agent_second(spawn):
+            lanes.host.peers(2)
+            append(spawn.cwd, "src/other.py", "FROM_SECOND = 1\n")
+    
+        lanes.host.plan.update({first: agent_first, second: agent_second})
+        lanes.start(goal, root).wait()
+    
+        a, b = lanes.host.of(first), lanes.host.of(second)
+        assert (
+            a and b and a[0].overlaps(b[0])
+        ), "the two shared-tree tasks did not run at once"
+        assert len(a) >= 2, "the attempt with a stray path was not sent back"
+        footprint = section(a[1].prompt, "Footprint")
+        assert footprint is not None
+        assert "src/stray_first.py" in footprint
+        assert "src/other.py" not in footprint
+        assert task_row(second)["task_status"] == "done"
+>       assert task_row(second)["attempts"] == 1
+E       assert 2 == 1
+
+tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py:89: AssertionError
+=========================== short test summary info ============================
+FAILED tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py::test_a_path_the_other_running_task_declared_is_not_charged
+1 failed, 2 passed in 11.17s
+
+## Ask: po
+
+**Question.** Acceptance test `test_a_path_the_other_running_task_declared_is_not_charged` (`tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py`, line 89) asserts `task_row(second)["attempts"] == 1`. That asks for more than spec.md § Story 1 bullet 3 ("While two shared-tree tasks run at the same time, a path the other task declared is not charged to this task") and the § Edge cases row for 01 promise. May the test be changed to match the bullet?
+
+**What I checked.** Round 1's finding (`assert 2 == 1`). I ran a scratch copy of the test 3 times in `/tmp`, printing `second`'s `fail_reason` and each prompt's `## Footprint`. In all 3 runs `second` ends `done`, its first prompt has no Footprint, and its retry is caused only by `src/stray_first.py`, which `first` writes and no task declares. `src/other.py` (declared by `second`) and `src/api.py` (declared by `first`) are never charged. So bullet 3 holds. `src/stray_first.py` lands in `second`'s window only some of the time, depending on timing. Spec Story 1 bullet 1 requires every undeclared changed path to fail the attempt, and a shared tree cannot tell which agent wrote the file. The architect ruled the same way (see Consulted: keep `outside` as it is, and the test is the tester's to fix). The code is unchanged in this round.
+
+**Options I see.**
+1. (The architect's suggestion.) Replace the `attempts == 1` check with: `second` ends `done`, and no `## Footprint` in any of `second`'s prompts names `src/api.py` or `src/other.py`. A retry caused by `src/stray_first.py` is allowed.
+2. Keep `attempts == 1` but have `first` write `src/stray_first.py` only after `second`'s window has closed.
+3. Change the spec so that undeclared paths are not charged while windows overlap. This drops a promise in Story 1 bullet 1, so it is the user's call.
+
+## Consulted (po)
+
+**Question:**
+
+**Question.** Acceptance test `test_a_path_the_other_running_task_declared_is_not_charged` (`tower/features/parallel-lanes/acceptance/test_story_1_a_task_stays_inside_its_files.py`, line 89) asserts `task_row(second)["attempts"] == 1`. That asks for more than spec.md § Story 1 bullet 3 ("While two shared-tree tasks run at the same time, a path the other task declared is not charged to this task") and the § Edge cases row for 01 promise. May the test be changed to match the bullet?
+
+**What I checked.** Round 1's finding (`assert 2 == 1`). I ran a scratch copy of the test 3 times in `/tmp`, printing `second`'s `fail_reason` and each prompt's `## Footprint`. In all 3 runs `second` ends `done`, its first prompt has no Footprint, and its retry is caused only by `src/stray_first.py`, which `first` writes and no task declares. `src/other.py` (declared by `second`) and `src/api.py` (declared by `first`) are never charged. So bullet 3 holds. `src/stray_first.py` lands in `second`'s window only some of the time, depending on timing. Spec Story 1 bullet 1 requires every undeclared changed path to fail the attempt, and a shared tree cannot tell which agent wrote the file. The architect ruled the same way (see Consulted: keep `outside` as it is, and the test is the tester's to fix). The code is unchanged in this round.
+
+**Options I see.**
+1. (The architect's suggestion.) Replace the `attempts == 1` check with: `second` ends `done`, and no `## Footprint` in any of `second`'s prompts names `src/api.py` or `src/other.py`. A retry caused by `src/stray_first.py` is allowed.
+2. Keep `attempts == 1` but have `first` write `src/stray_first.py` only after `second`'s window has closed.
+3. Change the spec so that undeclared paths are not charged while windows overlap. This drops a promise in Story 1 bullet 1, so it is the user's call.
+
+**Answer:**
+
+Yes, the test changes, and the tester changes it, not the builder. Use option 1: drop `assert task_row(second)["attempts"] == 1`. In its place, assert that `second` ends `done` and that `src/api.py` (declared by `first`) appears in no `## Footprint` section of any of `second`'s prompts, and in none of its `fail_reason` values. Keep the existing checks that `first`'s Footprint names `src/stray_first.py` and does not name `src/other.py`. A retry of `second` caused only by `src/stray_first.py` is allowed, because Story 1 bullet 1 requires it. Do not take option 2: it keeps an assertion the spec does not promise and makes the test depend on timing. Option 3 is not needed, since nothing in the spec conflicts. Builder: leave the code as it is and send the test back to the tester with this ruling.
+
+The product owner ruled the test wrong: leave it failing and finish the rest. The tester changes it once this ticket is resolved.
+
+## Review findings (round 2, quality review)
+
+Reviewed 217320d..HEAD (merge c936a48), since $END c820d59 lacks 217320d. Did not read the Answer. Done when commands pass: test_task_footprint.py 9 passed, check_file_size OK, tests/dag_goals 291 passed; Quick 104 passed. Story 1 acceptance: 2 passed, 1 failed (test 2 attempts == 1, given to the tester by the po).
+Level 3 probes: task files (., /, .., absolute, globs, dirs), others from overlapping windows, storage/board home prefix, builder-writable paths, before/after snapshots (failure, retries, git index state the agent controls), run_id. No route updates a task's files after posting.
+
+QUALITY
+1. major src/sky_tower_orchestrator/supervisor/task_footprint.py (and task_proof._begin): the footprint is judged per attempt against a before snapshot taken fresh at each attempt, so a stray change from a failed attempt becomes the next attempt's baseline. A retry that ignores the `## Footprint` feedback and changes nothing passes, and the stray stays in the shared tree. Reproduced with `wrap`: attempt 1 writes src/app.py and src/stray.py and returns failed; attempt 2 writes nothing and returns {'outcome': 'success'}; src/stray.py still exists. Nothing later in goal-loop checks footprints (floor_gate at DRAINING->DONE scans only floor categories), so Story 1's guarantee is gone after one retry. Fix: carry the failed attempt's unresolved strays (or a per-task base snapshot from the first attempt) into the next proof, and fail the retry while any charged path still differs from that base.
+2. major src/sky_tower_orchestrator/proof/tree.py (`snapshot`), relied on by task_footprint.outside: the snapshot copies the real index, so skip-worktree / assume-unchanged bits carry over. A builder that runs `git update-index --skip-worktree <undeclared tracked file>` and then edits it is invisible to the footprint check (confirmed in a scratch repo: changes_or_none returns [] after such an edit). Fix: in snapshot, clear those bits on the private index copy before `add -A` (`git update-index --no-skip-worktree --no-assume-unchanged` over the entries, GIT_INDEX_FILE set to the copy); or fail the proof when `git ls-files -v` shows such flags on undeclared paths not set at the before snapshot.
+3. minor src/sky_tower_orchestrator/supervisor/task_proof.py: a footprint failure leaves TASK_PROOF `floor` as `clean`; the failure is only in warnings. Consider a distinct verdict field when record_task_proof next changes.
+4. minor: followups.md items 1-5 from the earlier round still stand.
+
+REVIEW: FAIL
+
+## Review findings (round 3, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+ticket-edit: tower/features/parallel-lanes/followups.md: only your own ticket, map.md and learnings.md may change
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
+
+## Review findings (round 4, footprint check)
+
+the build changed paths outside the ticket's `Touches:` line (src/sky_tower_orchestrator/supervisor/task_footprint.py (new) src/sky_tower_orchestrator/supervisor/task_proof.py tests/dag_goals/test_task_footprint.py (new) tests/INDEX.md tests/dag_goals/INDEX.md): src/sky_tower_orchestrator/proof/tree.py. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one

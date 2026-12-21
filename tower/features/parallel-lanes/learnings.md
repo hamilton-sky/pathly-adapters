@@ -4,3 +4,6 @@ Things a fresh worker would otherwise waste time rediscovering: a command that w
 trap, a quirk of the environment. Append one or two lines, newest last, tagged with your
 ticket number. Never edit or delete another line. Keep it short; a human prunes it.
 
+- (01) `tests/dag_goals/task_proof_support.py` + `task_proof.wrap(fake_spawn)` with nested spawns is the quick way to test overlapping windows; the lanes acceptance tests are timing-dependent in a shared tree, so run one 3+ times before trusting a single pass or fail.
+- (01) A stray path that no task declared, written while windows overlap, is charged to every overlapping task, because a shared tree cannot tell which agent wrote it; the `## Footprint` text tells the agent to undo only what it changed.
+- (01) `git update-index --no-skip-worktree --no-assume-unchanged --stdin` applies only the assume-unchanged flag (git 2.43); run one `update-index` per flag.

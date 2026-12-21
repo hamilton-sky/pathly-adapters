@@ -59,7 +59,7 @@ _C_ESCAPES = {b"a": 7, b"b": 8, b"t": 9, b"n": 10, b"v": 11, b"f": 12, b"r": 13}
 
 
 def _git_run(
-    root: str | Path, *args: str, index: str | None = None
+    root: str | Path, *args: str, index: str | None = None, stdin: bytes | None = None
 ) -> subprocess.CompletedProcess[bytes] | None:
     """The finished ``git <args>`` run in ``root`` (any exit code), or None when it cannot run."""
     env = {key: value for key, value in os.environ.items() if key not in _REPO_ENV}
@@ -74,6 +74,7 @@ def _git_run(
             capture_output=True,
             timeout=TIMEOUT_SECONDS,
             env=env,
+            input=stdin,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -111,6 +112,34 @@ def _add_all(root: str | Path, index: str) -> bool:
         if not _vanished(done):
             return False
     return False
+
+
+def _unhide(root: str | Path, index: str) -> bool:
+    """Clear skip-worktree and assume-unchanged in ``index`` for each entry whose file is on
+    disk, so ``git add -A`` reads it; with those bits set it trusts the index and an edit made
+    after setting one would be invisible. An entry whose file is absent (a sparse checkout)
+    keeps its bit, so it is not read as deleted. False when git fails."""
+    listed = _git(root, "ls-files", "-v", "-z", index=index)
+    if listed is None:
+        return False
+    hidden = [
+        entry[2:]
+        for entry in listed.split("\0")
+        if len(entry) > 2
+        and (entry[0] in "Ss" or entry[0].islower())
+        and os.path.lexists(os.path.join(str(root), entry[2:]))
+    ]
+    if not hidden:
+        return True
+    paths = "\0".join(hidden).encode("utf-8", "surrogateescape") + b"\0"
+    # One flag per run: given both, git applies only the assume-unchanged one.
+    for flag in ("--no-skip-worktree", "--no-assume-unchanged"):
+        done = _git_run(
+            root, "update-index", "-z", flag, "--stdin", index=index, stdin=paths
+        )
+        if done is None or done.returncode != 0:
+            return False
+    return True
 
 
 def _is_top(root: str | Path | None) -> bool:
@@ -155,6 +184,8 @@ def snapshot(root: str | Path) -> str | None:
                 shutil.copy2(real_index, private)
             except OSError:
                 return None
+        if os.path.isfile(private) and not _unhide(root, private):
+            return None
         if not _add_all(root, private):
             return None
         tree = _git(root, "write-tree", index=private)
