@@ -1,7 +1,7 @@
 # Acceptance: propose → confirm → exactly one action
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 02, 03, 04, 05
 Test first: no
 
@@ -32,11 +32,11 @@ line.
 
 ## Done when
 
-- `python -m pytest tests/local_operator/test_acceptance.py -q -p no:cacheprovider` passes and prints passed.
+- `python -m pytest tests/local_operator/test_operator_acceptance.py -q -p no:cacheprovider` passes and prints passed (renamed from `test_acceptance.py`, see the Answer).
 - The `## Answer` records the manual Qwen3-8B check.
 
 ```check
-$ python -m pytest tests/local_operator/test_acceptance.py -q -p no:cacheprovider
+$ python -m pytest tests/local_operator/test_operator_acceptance.py -q -p no:cacheprovider
 exit 0
 prints passed
 ```
@@ -110,3 +110,20 @@ one spends cloud money) — the pause path is covered by the mapping tests
 against a registry run. One unexplained reset of the composer ticks to 0
 during the session did not reproduce (step-by-step: open, presets, Escape,
 send all keep them); likely an interaction in the app at the same time.
+
+### Close-out 2026-12-21 (resolved)
+
+Re-run on master `c36938e` (Python 3.13): the bar,
+`tests/local_operator/test_operator_acceptance.py`, 3 passed. The ticket's
+Test command domains (`comms_board`, `db`, `http_api`, `local_operator`, plus
+`hq_copilot`) pass; the first run's 6 failures were subprocess tests that
+lacked Flask in a temp-home interpreter (container setup), and pass once it
+is installed. Lint: black, file-size ratchet, test indexes and import
+contracts clean. Studio: `npm run typecheck`, `tsc -p tsconfig.node.json`
+and `vitest run` (335 tests) green. The check block and Done-when now name
+the renamed test file.
+
+Not done, and accepted as is: pausing a LIVE run from the operator card in
+the app (starting one spends cloud money). The pause path is covered by the
+mapping tests against a registry run, and the in-app Run / Cancel path was
+checked on `post_note` above.
