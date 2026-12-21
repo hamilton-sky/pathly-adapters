@@ -10,6 +10,7 @@ import logging
 
 from flask import jsonify, request
 
+from ...run_identity import caller_identity
 from ...sse import _broadcast_comms
 from ._messages_bp import bp
 from ._helpers import (
@@ -19,6 +20,7 @@ from ._helpers import (
     refuse_agent_on_human_gate,
 )
 from ._supersede_on_post import refuse_agent_supersede
+from ._task_post_lint import edit_refusal
 
 
 @bp.route("/comms/acknowledge", methods=["POST"])
@@ -144,6 +146,9 @@ def comms_edit():
             return jsonify({"error": "Field 'text' must be a non-empty string"}), 400
 
         conn = _get_db()
+        refused = edit_refusal(conn, caller_identity(request), message_id, text.strip())
+        if refused is not None:
+            return jsonify(refused), 422
         result = _update_text(conn, message_id, text.strip(), **edit_stamp(request))
         if result == "binding":
             return jsonify(error="binding directives are superseded, not edited"), 409

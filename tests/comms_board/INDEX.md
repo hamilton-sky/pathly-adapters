@@ -4,7 +4,7 @@
 
 Comms board / message-board subsystem — messages, tasks, artifacts, goals, context retrieval & relevance, board mirror & hydration.
 
-81 test file(s).
+82 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -89,3 +89,4 @@ Comms board / message-board subsystem — messages, tasks, artifacts, goals, con
 | `test_read_policy.py` | Read-policy core: row_allowed, policy_predicate and their agreement | 10 |
 | `test_read_policy_resolve.py` | resolve_read_policy: per-role row -> per-feature row -> built-in default -> allow all | 10 |
 | `test_rrp_acceptance.py` | Identity and provenance end to end: spawn token, stamped board post, reviewer wall | 7 |
+| `test_task_lint_cannot_be_dodged.py` | A planner's task lint writes nothing on refusal, wants its reason on the same line, and lints edits | 9 |

@@ -1,7 +1,7 @@
 # The planner task lint stores nothing and cannot be dodged
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 22
 Test first: yes
 Level: 2
@@ -72,3 +72,44 @@ exit 0
 - HANDOFF 08 and LATE QUALITY 08 in `/mnt/project-files/chief-autopilot-round-two/handoffs.md`.
 
 ## Answer
+
+Work started at `b88b80a941dd23b114e17811ad23b2e9d2a86677`; test-only commit `ed1a81d`.
+
+- **Built**:
+  - `src/pathly_orchestrator/http_server/blueprints/comms/_task_post_lint.py`: `_CHECK_NONE` uses
+    `[ \t]` instead of `\s` (the reason must be on the `Check: none` line); new
+    `edit_refusal(conn, identity, message_id, text)` (planner run token only, reads the row's
+    `type`, then reuses `decompose_refusal`); module docstring names the edit.
+  - `messages_write.py`: the three-line `decompose_refusal` call moved above `if context_refs:`
+    (still 398 lines).
+  - `messages_crud.py`: `comms_edit` calls `edit_refusal` before `update_message_text` and
+    answers `422` with its body (imports `caller_identity` and `edit_refusal`).
+  - new `tests/comms_board/test_task_lint_cannot_be_dodged.py` (9 tests);
+    `src/pathly_orchestrator/CLAUDE.md` (the `POST /comms/post` plan-lint sentence: reason on the
+    same line, lint runs before `context_refs`, an edit is linted too; one clause on the
+    `POST /comms/edit` line); `tests/INDEX.md`, `tests/comms_board/INDEX.md` (regenerated).
+- **Proof**:
+  - `python -m pytest tests/comms_board/test_task_lint_cannot_be_dodged.py -q -p no:cacheprovider`:
+    `9 passed`, exit 0. At the test-only commit: 4 failed, 5 passed (refused post left
+    `(1 artifact, 1 nudge)` vs `(0, 0)`; `Check: none\n- a bullet` returned None / 200; planner
+    edit answered 200 `{'ok': True}`). Covers: a control showing the same unresolved-anchor refs
+    on an accepted planner task do add a `comms_artifacts` row and one `nudge`; the refused
+    planner task (422) adds neither and stores no message; `Check: none` + `- a bullet` on the
+    next line is 422 (route and function), `Check: none - the docs only change` is 200; planner
+    edit of a task to no check is 422 `{error, reason, task}` and the old text stays; tokenless
+    edit of the task 200 and text changed; planner edit of a `discovery` row 200; planner edit
+    keeping a check block 200 and text changed.
+  - `python -m pytest tests/comms_board/test_decompose_check_lint.py -q -p no:cacheprovider`:
+    `17 passed`, exit 0.
+  - `python scripts/check_file_size.py`: "OK: 1080 source files checked; 16 known over 400
+    lines, none new, none grown.", exit 0.
+  - `python scripts/gen_test_index.py --check`: "All test INDEX.md files up to date.", exit 0.
+  - Also: every test file naming `/comms/edit`, the lint, `Check: none` or the provenance scan,
+    plus `test_comms_sections_fixes.py` (14 files): `436 passed`; `black --check src/ tests/`
+    clean; mypy on `blueprints/comms/` clean; `lint-imports` 1 kept, 0 broken.
+- **Decisions**: the refusal sits right after the `context_refs` shape check (a malformed refs
+  list still 400s first; nothing above it writes). The edit lint checks the stripped text, the
+  same text `update_message_text` stores. An edit of a missing row falls through to the existing
+  404. `caller_identity` is a top-level import in `messages_crud.py`, as in `messages_write.py`.
+- **Shortcuts taken**: none.
+- **For later tickets**: none.

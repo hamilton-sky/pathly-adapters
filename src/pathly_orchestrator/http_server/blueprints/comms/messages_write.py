@@ -217,6 +217,10 @@ def comms_post():
                 400,
             )
 
+        refused = decompose_refusal(caller_identity(request), msg_type, text)
+        if refused is not None:
+            return jsonify(refused), 422
+
         if context_refs:
             try:
                 from pathly_orchestrator.db.queries.comms import (
@@ -279,10 +283,6 @@ def comms_post():
                 context_refs = resolved_refs
             except Exception:
                 pass
-
-        refused = decompose_refusal(caller_identity(request), msg_type, text)
-        if refused is not None:
-            return jsonify(refused), 422
 
         message_id = _post_message(
             conn,
