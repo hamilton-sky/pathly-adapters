@@ -115,19 +115,25 @@ def _add_all(root: str | Path, index: str) -> bool:
 
 
 def _unhide(root: str | Path, index: str) -> bool:
-    """Clear skip-worktree and assume-unchanged in ``index`` for each entry whose file is on
-    disk, so ``git add -A`` reads it; with those bits set it trusts the index and an edit made
-    after setting one would be invisible. An entry whose file is absent (a sparse checkout)
-    keeps its bit, so it is not read as deleted. False when git fails."""
+    """Clear skip-worktree and assume-unchanged in ``index``, so ``git add -A`` reads each
+    entry; with those bits set it trusts the index and an edit or deletion made after setting
+    one would be invisible. In a sparse checkout (``core.sparseCheckout``) a skip-worktree
+    entry whose file is absent keeps its bit, so it is not read as deleted. False when git
+    fails."""
     listed = _git(root, "ls-files", "-v", "-z", index=index)
     if listed is None:
         return False
+    sparse = _trimmed(_git(root, "config", "--bool", "core.sparseCheckout")) == "true"
     hidden = [
         entry[2:]
         for entry in listed.split("\0")
         if len(entry) > 2
         and (entry[0] in "Ss" or entry[0].islower())
-        and os.path.lexists(os.path.join(str(root), entry[2:]))
+        and not (
+            sparse
+            and entry[0] in "Ss"
+            and not os.path.lexists(os.path.join(str(root), entry[2:]))
+        )
     ]
     if not hidden:
         return True

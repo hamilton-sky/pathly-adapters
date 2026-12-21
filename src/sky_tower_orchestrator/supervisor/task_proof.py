@@ -274,7 +274,9 @@ def _judge(
     text_lines = _text_findings(task, allow)
     declared = _declared(task)
     stray = outside(root, before, after, declared, others, storage)
-    stray = carry(root, task["id"], before, after, stray, others, window.alone)
+    stray = carry(
+        root, task["id"], before, after, stray, declared | others, window.alone
+    )
     if declared:
         warnings.append(footprint_note(stray))
     checks, report = run_task_checks(task, root, _resolve_timeout({}))

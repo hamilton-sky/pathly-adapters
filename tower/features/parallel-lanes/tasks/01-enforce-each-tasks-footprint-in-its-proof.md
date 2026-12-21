@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -124,6 +124,23 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
   - A stray from an overlapped window is not carried (see finding 1). Per-task worktrees (tickets 07-09) are what would make it worth carrying.
   - A file deleted while its skip-worktree bit is set still looks absent-by-sparse-checkout, so it is not charged.
 - For later tickets: ticket 09 (proof in the worktree) can pass `alone=True` for a worktree task, since its tree is its own. Ticket 17 (docs): name the carry in `src/sky_tower_orchestrator/CLAUDE.md`'s task-proof paragraph.
+
+**Fifth round, after the single review (round 1), from `71a1c3d`; test-only commit `f7a3eca`.**
+- Built: `supervisor/task_footprint.py` (147 lines): `carry` now records each carried path as `(the tree before the charged attempt, the tree that attempt left)`. At the next attempt a carried path is dropped when it changed between the charged attempt's end and this attempt's start (another task took it over), or when `covering` covers it. Only this attempt's own change of such a path is charged, through `outside`. Its `others` parameter is now `covering`, and `task_proof._judge` passes `declared | others`. A new `_named` helper caps both `footprint_note` and `footprint_body` at 20 paths plus a count, and escapes control characters in each name as `\xNN`. `supervisor/task_proof.py` (397 -> 399 lines): only the `carry` call changed. `proof/tree.py` `_unhide`: it clears both bits on every flagged entry, and keeps the bit only on an absent skip-worktree entry when `core.sparseCheckout` is true. 6 new tests (7 with the parametrize) in `tests/dag_goals/test_task_footprint.py`. The existing sparse-checkout test now sets `core.sparseCheckout true`, which is what it describes. `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh): `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `22 passed`. At `f7a3eca` it failed 6 for the right reasons: the retry after task b took over `src/b.py` failed with `## Footprint ... src/b.py`; the carried path the task now declares was still charged; both index-flag deletions passed (`'success' == 'failed'`); the note named all 25 paths; a name with `\n## Checks` started a `## ` line. `test_a_retry_that_changes_a_taken_over_path_again_is_still_charged` passed there and still passes; it guards the fix. `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0. `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `304 passed`, exit 0. Also run: every test file that uses `proof.tree` (`260 passed`); Quick (`117 passed`); `black --check src/ tests/` (clean); `mypy` on the 3 modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on `tree.py` and `task_footprint.py` (clean). Story 1 acceptance, 3 runs: `2 passed, 1 failed` each time. The only failure is `assert task_row(second)["attempts"] == 1` (`2 == 1`), which the product owner ruled the tester replaces.
+- Review fixes:
+  - Finding 1 (blocker, a carried stray stays charged after another task takes the path over): fixed with the reviewer's second option. A carried path is charged only while nothing changed it between attempts. The test is `test_a_carried_stray_another_task_has_since_taken_over_is_not_charged`: a's retry passes and b's `src/b.py` is untouched.
+  - Finding 2 (minor, the task's own declared paths not subtracted): fixed (`covering` = `declared | others`). Test: `test_a_carried_stray_the_task_now_declares_is_not_charged`.
+  - Finding 3 (minor, uncapped warning): fixed (`_named`). Test: `test_the_footprint_warning_names_at_most_twenty_paths`.
+  - Finding 4 (minor, a deleted skip-worktree file is hidden): fixed. The bit is kept only in a sparse checkout, and an assume-unchanged entry is always unhidden. Test: `test_an_index_flag_does_not_hide_an_undeclared_deletion_outside_a_sparse_checkout` (both flags).
+  - Finding 5 (minor, a name injects lines): fixed (control characters are escaped in both the body and the note). Test: `test_a_path_name_cannot_inject_lines_into_the_footprint_text`.
+  - Finding 6 (minor, `src/sky_tower_orchestrator/CLAUDE.md`): not changed here. The file is outside Touches, and ticket 17 owns the docs (see For later tickets).
+- Shortcuts taken: a path another task took over but left byte-for-byte as the charged attempt wrote it still counts as not taken over, so it stays charged. The carry record is still kept in process memory only, as before.
+- For later tickets: ticket 17 must add to `src/sky_tower_orchestrator/CLAUDE.md`'s "Task proof in the goal-loop drain" and to its supervisor file map:
+  - `supervisor/task_footprint.py` and its `## Footprint` section, which comes before `## Checks` and names at most 20 paths, with control characters escaped.
+  - The `footprint: clean|off|failed: ...` line in the `TASK_PROOF` warnings.
+  - The carry across retries: lone attempts only. A path is dropped once covered, or once another task changed it between attempts.
+  - `proof/tree.snapshot` clears skip-worktree and assume-unchanged on its private index copy. The only exception is absent skip-worktree entries in a sparse checkout.
 
 ## Ask: architect
 
