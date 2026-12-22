@@ -88,6 +88,31 @@ def _start(integrate: str, head: str, base: str) -> str:
     return base
 
 
+def _merged(root: str, goal_id: str) -> tuple[str, str, str, str] | None:
+    """``(branch, head, base, start)`` of the goal's vouched integration branch, ``start``
+    where the next landing's diff begins; None when the supervisor merged nothing into one.
+    """
+    names = WorktreeIsolation(goal_id, root)
+    integrate = names.integrate_dir
+    # A park removes the worktree but keeps the branch: a resume still lands it.
+    there = os.path.isdir(integrate) or lane_git.out(
+        lane_git.rev_parse(root, f"refs/heads/{names.integration_branch}")
+    )
+    known = lane_registry.vouched(integrate) if there else None
+    if known is None or not known[0] or not known[1]:
+        return None
+    head, base = known
+    return names.integration_branch, head, base, _start(integrate, head, base)
+
+
+def pending(project_root: str, goal_id: str | None) -> bool:
+    """True when the goal has merged work that has not landed in the project tree."""
+    if not goal_id or not project_root:
+        return False
+    found = _merged(str(project_root), goal_id)
+    return found is not None and found[1] != found[3]
+
+
 def land(state: Any, goal_id: str | None) -> dict:
     """Apply the goal's integration branch's changes since its base to the project tree.
 
@@ -98,20 +123,14 @@ def land(state: Any, goal_id: str | None) -> dict:
     root = str(getattr(state, "project_root", "") or "")
     if not goal_id or not root:
         return _result(True, [], "the run has no goal")
-    names = WorktreeIsolation(goal_id, root)
-    integrate = names.integrate_dir
-    # A park removes the worktree but keeps the branch: a resume still lands it.
-    there = os.path.isdir(integrate) or lane_git.out(
-        lane_git.rev_parse(root, f"refs/heads/{names.integration_branch}")
-    )
-    known = lane_registry.vouched(integrate) if there else None
-    if known is None or not known[0] or not known[1]:
+    found = _merged(root, goal_id)
+    if found is None:
         return _result(
             True, [], "the supervisor merged nothing into an integration branch"
         )
-    head, base = known
-    start = _start(integrate, head, base)
-    where = {"branch": names.integration_branch, "head": head, "base": start}
+    branch, head, base, start = found
+    integrate = WorktreeIsolation(goal_id, root).integrate_dir
+    where = {"branch": branch, "head": head, "base": start}
     if head == start:
         return _result(True, [], "nothing merged since the last landing", **where)
     paths = lane_git.lines(

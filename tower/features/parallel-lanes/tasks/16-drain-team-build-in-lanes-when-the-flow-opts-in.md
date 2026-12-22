@@ -1,7 +1,7 @@
 # Drain team-build's `BUILDING` in lanes when the flow opts in
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 13
 Test first: yes
 Level: 2
@@ -65,3 +65,45 @@ exit 0
   which is why the packaged team-build gets a comment, not the entry)
 
 ## Answer
+
+Built on base 0dbcbf2.
+
+1. **Empty frontier.** `fan_out.run_stage` takes the single-spawn branch when the state is not
+   parallel or `fan_out_frontier.nothing_to_drain(state)` is true: no ready task on the board,
+   scope and goal `_drain` uses (stale claims reclaimed first, as `scheduler_loop` does) and no
+   merged work waiting to land.
+2. **Opt-in.** A comment above `gates:` in the packaged `team-build.flow.yaml`; no entry added.
+3. **Size.** `fan_out.py` is 330 lines: `_frontier_scope` and `_goal_board` moved to the new
+   `supervisor/fan_out_frontier.py` with `nothing_to_drain` (`fan_out` imports both names back).
+
+Decisions to check:
+- `goal-loop` is excluded by flow name (`state.flow`). Any other parallel flow, a custom one
+  included, gets the single spawn on an empty frontier.
+- Added beyond the ticket: merged, unlanded work still goes through the drain
+  (`lane_land.pending`). Without it a resumed `lane_landing` park, which has no ready task, would
+  run a builder and never land. Covered by the resume test.
+- A frontier lookup that raises keeps the drain (today's behaviour) and logs a warning.
+
+Outside Touches: `supervisor/fan_out_frontier.py` (new), `supervisor/lane_land.py` (`pending`,
+and `_merged` shared with `land`).
+
+What the tests found about the real flow: a reviewer's `feedback/REVIEW_FAILURES.md` does not send
+the FSM to `BUILDING`. The feedback loop spawns a builder while the state stays `REVIEWING`, which
+never reaches the drain. A root `REVIEW_FAILURES.md` (the flow's `on_artifact` rule) is parked by
+`reviewer_unchanged`. So the new branch is reached on a `BUILDING` entered with its tasks already
+done (a resume) or a goal with no tasks. The test covers that with done tasks, and covers the failed
+review through the feedback loop.
+
+Tests run (not the whole folders): `tests/fsm_flows/test_team_build_lanes.py` (4),
+`test_golden_path.py`, `test_team_build_per_task.py`, `test_two_flows.py`,
+`test_parallel_states_schema.py`; `tests/runner_supervisor/test_fan_out.py`,
+`test_spawn_window.py`, `test_spawn_workspace.py`; `tests/dag_goals/test_drain_shared.py`,
+`test_loop_*.py`, `test_lane_land.py`, `test_lane_cleanup.py`, `test_lane_merge.py`,
+`test_mixed_isolation.py`, `test_task_proof.py`, `test_goals_share_no_tree.py`;
+`tests/http_api/test_run_lanes_view.py`; `tests/consistency`: 345 passed. Story 9 acceptance: 2
+passed. `check_file_size`, `gen_test_index --check`, black, mypy, lint-imports, bandit: clean.
+
+Follow-ups:
+- 17: `src/sky_tower_orchestrator/CLAUDE.md` should name `fan_out_frontier.py` (it cites
+  `fan_out._frontier_scope` and `_goal_board`) and describe the team-build opt-in and the
+  empty-frontier spawn.

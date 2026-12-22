@@ -37,6 +37,7 @@ from __future__ import annotations
 import logging
 from typing import Callable, Optional
 
+from .fan_out_frontier import _frontier_scope, _goal_board, nothing_to_drain
 from .fan_out_isolation import (
     _resolve_isolation,
 )  # re-exported: tests import it from here
@@ -74,58 +75,6 @@ def parallel_config(flow_config: dict, state_name: str) -> Optional[dict]:
         return None
     entry = states[state_name]
     return dict(entry) if isinstance(entry, dict) else {}
-
-
-def _frontier_scope(state) -> str:
-    """The board scope whose ready tasks this stage drains.
-
-    NOT ``state.topic``. For a plain feature pipeline the two are the same string, but a
-    GOAL-scoped run's FSM topic is the run's own storage slug —
-    ``features/<feature>/goals/<slug>`` — while its tasks live on the parent board at
-    ``scope=<feature>``. ``get_ready_tasks`` ANDs ``scope IN (…)`` with ``goal_id``, so
-    draining by the topic returns an EMPTY frontier: measured 0 ready tasks against 3 for
-    the same goal. That made every goal run through a parallel flow a silent no-op — the
-    stage would "drain" nothing and advance.
-
-    ``_run_board_scope`` is the SAME derivation the spawn chokepoint stamps telemetry with
-    (prefer the identity issued at spawn, else ``resolve_board_scope``), so the frontier, the
-    prompt's ``<feature>`` and the run's ``board_scope`` column can never disagree about which
-    board this run belongs to. It degrades to ``state.topic`` — today's exact behaviour — when
-    nothing better resolves.
-
-    The join still agrees: ``require_tasks_done`` counts by ``goal_id`` when a run has one and
-    by ``(board, scope)`` otherwise, which is precisely the pair used here.
-    """
-    try:
-        from sky_tower_orchestrator.supervisor.terminal_identity import _run_board_scope
-
-        return _run_board_scope(state, None) or state.topic
-    except Exception:
-        logger.debug("fan_out: board-scope resolution failed", exc_info=True)
-        return state.topic
-
-
-def _goal_board(goal_id: str | None) -> str:
-    """The board whose ready tasks this stage drains: the goal's own, else ``"feature"``.
-
-    A chief posts its goals and tasks on the project board, where ``_frontier_scope``
-    resolves the project root; asking for ``("feature", <root>)`` found nothing, so a
-    project-board loop goal drained no task. ``"feature"`` stays the answer for a run with no
-    goal, or a goal row with no board.
-    """
-    if not goal_id:
-        return "feature"
-    try:
-        from sky_tower_orchestrator.db.connection import get_db
-        from sky_tower_orchestrator.db.queries.comms_goal_fields import (
-            get_goal_board_scope,
-        )
-
-        found = get_goal_board_scope(get_db(), goal_id)
-        return found[0] if found else "feature"
-    except Exception:
-        logger.debug("fan_out: goal board lookup failed", exc_info=True)
-        return "feature"
 
 
 def _merge_drain_result(drained: dict, cost_usd: float) -> dict:
@@ -350,7 +299,8 @@ def run_stage(
     goes through ``spawn_window.observe`` with the flow's ``role_map`` role for the state,
     which records a ``SPAWN_WINDOW`` when the flow has a gate that reads one.
     Entry present -> drains the state's ready tasks and returns a merged result in the
-    SAME shape, so ``_loop``'s downstream handling is untouched.
+    SAME shape, so ``_loop``'s downstream handling is untouched. With nothing to drain
+    (``fan_out_frontier.nothing_to_drain``: a team-build fix round) it is the single spawn.
 
     Gates are NOT run here — ``_loop`` already runs them at the transition, and that is
     the join.
@@ -359,7 +309,7 @@ def run_stage(
     from sky_tower_orchestrator.supervisor.spawn_window import observe
 
     config = parallel_config(flow_config, state_name)
-    if config is None:
+    if config is None or nothing_to_drain(state):
         role = ((flow_config or {}).get("role_map") or {}).get(state_name) or ""
         return observe(
             state,
