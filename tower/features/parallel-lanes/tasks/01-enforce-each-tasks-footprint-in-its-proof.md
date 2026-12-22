@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -152,6 +152,17 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
   - Finding 4 (noted only, overlap strays not carried): unchanged, per the architect's ruling.
 - Shortcuts taken: a failed attempt now costs one more snapshot (git add of the tree). An attempt parked on a question, or one whose spawn raises, notes its open mark but never reaches `carry`; a later attempt of the same task then reads that as another window, so a carried path it changed is dropped (fails open). Marks with no `opened` call (a direct `carry`) keep the old reading.
 - For later tickets: ticket 17 (docs) should also name the self-reported-failure carry and the 1000-task bound.
+
+**Seventh round, after the single review (round 3), from `c66c55c`; test-only commit `ade8ca4`.**
+- Built: `supervisor/task_proof.py` (400 lines) `wrap`: the after snapshot, the window close and the footprint record now sit in the spawn's `finally`. Every exit that skips the proof (a self-reported failure, a park on a question, a spawn that raises) calls `remember` there. The attempt is not proven, its outcome is unchanged and a raise still propagates. `_begin` passes the task's declared files to `opened`. `supervisor/task_footprint.py`: `opened(root, task_id, files)` keeps a per-root history of the last `_MAX_TASKS` opens (mark, task id, declared files). The new `_taken` reads, from that history, the files declared by the other tasks whose windows opened between two attempts. `carry` drops a carried path that changed between attempts only when one of those tasks declared a covering path. When the gap is unknown (no mark, or the history no longer reaches back) any change still drops it, as before. Docstrings of the module, `carry` and `remember` updated. 4 new tests in `tests/dag_goals/test_task_footprint.py` (one parametrized twice); `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh): `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `30 passed`. At `ade8ca4` the 4 new tests failed for the right reasons: in each, the retry passed (`'success' == 'failed'`). These were the park-then-retry test, the spawn-raises test, and the stray rewritten between attempts by a task with no files / with `src/other.py`. `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0 (`task_proof.py` 400). `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `312 passed`. Also run: Quick (`125 passed`); the 7 other test files that use `task_proof` (`114 passed`); `black --check src/ tests/` (clean); `mypy` on both modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on both modules (clean). Story 1 acceptance, 3 runs: `2 passed, 1 failed` twice and `3 passed` once. The failure is still only `assert task_row(second)["attempts"] == 1` (`2 == 1`), which the product owner ruled the tester's to replace.
+- Review fixes:
+  - Finding 1 (major, a stray laundered through a park on a question): fixed by recording on every exit path that skips the proof, which closes the self-reported failure, park and spawn-raise routes in one place. Test: `test_a_stray_left_by_an_attempt_parked_on_a_question_is_still_charged` (park on attempt 1, nothing on attempt 2, which fails naming `src/stray.py`).
+  - Finding 2 (minor, any window in the gap counted as a takeover): fixed. Only a task that opened in the gap and declared a covering path takes a carried path over. Test: `test_a_carried_stray_rewritten_by_a_task_that_does_not_declare_it_is_still_charged` (no files, and unrelated files). The takeover tests from earlier rounds still pass.
+  - Finding 3 (minor, a raised spawn records nothing): fixed by the same `finally`. Test: `test_a_stray_left_by_an_attempt_whose_spawn_raises_is_still_charged`.
+- Decisions: I chose recording on every unproven exit over a per-task base snapshot. It reuses `carry`, which keeps the takeover, overlap and undo rules, while a base snapshot would need its own copy of each. The parking check now runs before the after snapshot, so the snapshot and `remember` can share the `finally`. Parking only touches the DB, so the snapshot does not change.
+- Shortcuts taken: a spawn that raises now costs one more snapshot (git add of the tree) before the exception propagates. The open history is kept in process memory, like the carry record. Past `_MAX_TASKS` opens in one root, the gap is unknown and any change drops a carried path, which fails open. `task_proof.py` is at exactly 400 lines: any further change there must move code out first.
+- For later tickets: ticket 17 (docs) should name the recording on every unproven exit and the takeover rule (only a task that declares the path).
 
 ## Ask: architect
 

@@ -8,3 +8,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (01) A stray path that no task declared, written while windows overlap, is charged to every overlapping task, because a shared tree cannot tell which agent wrote it; the `## Footprint` text tells the agent to undo only what it changed.
 - (01) `git update-index --no-skip-worktree --no-assume-unchanged --stdin` applies only the assume-unchanged flag (git 2.43); run one `update-index` per flag.
 - (01) `task_proof.wrap` returns early on a self-reported failure; anything that must see every attempt (like the footprint carry) has to run before that return. `task_proof.py` is at 399 of 400 lines: put new logic in `task_footprint.py`.
+- (01) `task_proof.py` is at exactly 400 lines after round 3; `wrap` records the footprint in the spawn's `finally`, so any new exit path is covered without touching it.

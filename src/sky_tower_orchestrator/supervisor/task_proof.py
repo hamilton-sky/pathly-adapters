@@ -144,7 +144,7 @@ def _begin(
     if task is None or task.get("type") != "task":
         return None
     _open_window(run_id, os.path.realpath(root), _declared(task))
-    opened(root, task_id)
+    opened(root, task_id, _declared(task))
     return task, _snapshot(root)
 
 
@@ -384,15 +384,16 @@ def wrap(spawn_fn: Optional[Callable]) -> Callable:
         if begun is None:
             return spawn(state, instructions, adapter, model, run_id, broadcast_fn)
         task, before = begun
+        proven = False
         try:
             outcome = spawn(state, instructions, adapter, model, run_id, broadcast_fn)
-            after = _snapshot(str(state.project_root))
-            window = _close_window(run_id)
+            failed = _outcome_is_failure(outcome)
+            proven = not failed and not _parked_on_question(task_id, run_id)
         finally:
-            _close_window(run_id)
-        if _outcome_is_failure(outcome):
-            return remember(state, task, before, after, window, outcome)
-        if _parked_on_question(task_id, run_id):
+            after, window = _snapshot(str(state.project_root)), _close_window(run_id)
+            if not proven:
+                remember(state, task, before, after, window, None)
+        if not proven:
             return outcome
         return _prove(state, run_id, task, before, after, window, outcome)
 

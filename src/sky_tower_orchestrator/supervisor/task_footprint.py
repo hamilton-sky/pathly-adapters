@@ -13,10 +13,11 @@ snapshots the answer is ``None``: the proof fails open, like the rest of it.
 Each attempt starts from a fresh before snapshot, so :func:`carry` keeps what a lone attempt
 (no other window overlapped it) was charged with, against the tree before that attempt: the
 next attempt is charged with each such path until it is back as it was, unless another task
-has since taken it over. A path charged while another window was open is not carried: a shared
-tree cannot tell which agent wrote it, so it costs each overlapping task one retry. An attempt
-that reports its own failure is not proven, but :func:`remember` still records what it was
-charged with. The record lives in this process only and keeps at most ``_MAX_TASKS`` tasks.
+that declares it has since taken it over. A path charged while another window was open is not
+carried: a shared tree cannot tell which agent wrote it, so it costs each overlapping task one
+retry. An attempt that is not proven (it reports its own failure, is parked on a question, or
+its spawn raises) still has what it was charged with recorded, by :func:`remember`. The record
+lives in this process only and keeps at most ``_MAX_TASKS`` tasks.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from collections import deque
 from typing import Any, Optional
 
 from sky_tower_orchestrator.proof import tree
@@ -48,6 +50,8 @@ _CARRIED: dict[tuple[str, str], dict[str, tuple[str, str, Optional[int]]]] = {}
 _OPENS: dict[str, int] = {}
 # (project root, task id) -> the open mark of the task's attempt in flight.
 _MARKS: dict[tuple[str, str], int] = {}
+# project root -> (open mark, task id, its declared files) of the last ``_MAX_TASKS`` opens.
+_HISTORY: dict[str, deque[tuple[int, str, frozenset[str]]]] = {}
 
 
 def _bound(record: dict) -> None:
@@ -56,14 +60,32 @@ def _bound(record: dict) -> None:
         record.pop(next(iter(record)))
 
 
-def opened(root: str, task_id: str) -> None:
-    """Note that an attempt of ``task_id`` opened its window in ``root``. :func:`carry` reads
-    the marks to tell whether another task's window opened between two attempts."""
+def opened(root: str, task_id: str, files: set[str]) -> None:
+    """Note that an attempt of ``task_id``, declaring ``files``, opened its window in ``root``.
+    :func:`carry` reads the marks and the history to tell which tasks' windows opened between
+    two attempts, and what they declared."""
     with _LOCK:
         mark = _OPENS[root] = _OPENS.get(root, 0) + 1
         _MARKS.pop((root, task_id), None)
         _MARKS[(root, task_id)] = mark
         _bound(_MARKS)
+        history = _HISTORY.setdefault(root, deque(maxlen=_MAX_TASKS))
+        history.append((mark, task_id, frozenset(files)))
+
+
+def _taken(
+    root: str, task_id: str, then: Optional[int], mark: Optional[int]
+) -> Optional[set[str]]:
+    """The ``files`` declared by the other tasks whose windows opened in ``root`` after the
+    attempt marked ``then`` and before the one marked ``mark``; ``None`` when that is unknown
+    (no mark was noted, or the history no longer reaches back that far)."""
+    if then is None or mark is None:
+        return None
+    with _LOCK:
+        opens = [o for o in _HISTORY.get(root, ()) if then < o[0] < mark]
+    if len(opens) < mark - then - 1:
+        return None
+    return {path for _, other, files in opens if other != task_id for path in files}
 
 
 def outside(
@@ -110,11 +132,13 @@ def carry(
     differs from the tree before that attempt, sorted. A carried path back as it was is the fix,
     so its change is not charged. A carried path is dropped once ``covering`` (the task's own
     ``files`` and those of the tasks whose windows overlapped this one) covers it, or once it
-    changed between the charged attempt's end and this attempt's start while another task's
-    window opened in between: that task has taken it over, and only this attempt's own change
-    of it is charged. A change between attempts with no other window (a process the agent left
-    behind) does not drop it. Remembers the result for the next attempt; ``None`` (git could
-    not diff) is returned as it is and keeps the record.
+    changed between the charged attempt's end and this attempt's start while the window of
+    another task that declares it opened in between: that task has taken it over, and only this
+    attempt's own change of it is charged. A change between attempts by anything else (a
+    process the agent left behind, a task that does not declare the path) does not drop it.
+    When the opens in between are unknown, any change drops it (fails open). Remembers the
+    result for the next attempt; ``None`` (git could not diff) is returned as it is and keeps
+    the record.
     """
     if stray is None:
         return None
@@ -134,9 +158,8 @@ def carry(
         if moved is None or changed is None:
             kept.update(dict.fromkeys(paths, (base, left, then)))
             continue
-        # Unknown marks (no window was noted) keep the old reading: any change is a takeover.
-        others_ran = mark is None or then is None or mark - then > 1
-        gone = {p for _, p in moved} if others_ran else set()
+        takers = _taken(root, task_id, then, mark)
+        gone = {p for _, p in moved if takers is None or _covered(p, takers)}
         gone |= {p for p in paths if _covered(p, covering)}
         rest = set(paths) - gone
         still = {p for _, p in changed} & rest
@@ -174,9 +197,10 @@ def remember(
     window: Any,
     outcome: Any,
 ) -> Any:
-    """``outcome`` unchanged, for an attempt that reported its own failure. It is not proven,
-    but what it changed outside its files is recorded (lone attempts only, as :func:`carry`
-    does), so the next attempt cannot start from a tree that already holds it and pass.
+    """``outcome`` unchanged, for an attempt that is not proven: it reported its own failure,
+    was parked on a question, or its spawn raised (``outcome`` is then ``None``). What it
+    changed outside its files is still recorded (lone attempts only, as :func:`carry` does), so
+    the next attempt cannot start from a tree that already holds it and pass. Never raises.
     """
     from .spawn_window import _storage_path
 
