@@ -61,7 +61,8 @@ def park_if_asked(
     ``task_waits.park_and_recheck`` parks it, and frees it at once when the questions were
     answered before the park: that task is ``pending`` again and still counts as a wait (True,
     no attempt spent), so the scheduler's next frontier read claims it with the answers. Past
-    ``task_waits.wait_ceiling`` waits it is held for the person instead (``held``). A park
+    ``task_waits.wait_ceiling`` waits it is held for the person instead (``held``), and one
+    system escalation to ``human`` says so (``_tell_the_person``, once per hold). A park
     that parks nothing (the task is no longer ``in_progress``) logs a warning and returns False.
 
     An attempt that reported success and asked was already parked by ``task_proof.wrap``
@@ -108,6 +109,8 @@ def park_if_asked(
     logger.info(
         "loop task %s waits on question(s) %s (%s)", task_id, question_ids, parked
     )
+    if parked == "held":
+        _tell_the_person(conn, task_id, question_ids)
     from .scheduler import _broadcast
 
     _broadcast(
@@ -117,6 +120,58 @@ def park_if_asked(
         {"task_id": task_id, "run_id": run_id, "questions": question_ids},
     )
     return True
+
+
+def _held_text(task_id: str, question_ids: list, ceiling: int, reason: str) -> str:
+    return (
+        f"Loop task {task_id} is held for you: it stopped to wait on a question more than "
+        f"{ceiling} times (the wait ceiling), so Sky Tower no longer starts it again on its own.\n\n"
+        f"It waits on question(s): {', '.join(question_ids)} ({reason}).\n\n"
+        "Answering one of these questions starts the task again."
+    )
+
+
+def _tell_the_person(conn, task_id: str, question_ids: list) -> None:
+    """A ``held`` park: one system escalation to ``human`` on the task's board and scope.
+
+    One per hold: none is posted while a system escalation (``author_source='system'``, which
+    an agent's post cannot carry) about this task naming the same waiting reason, whole, as
+    ``(waiting_for_answer:<ids>)``, is still pending. A failure is logged, never raised.
+    """
+    try:
+        from sky_tower_orchestrator.db.queries.task_waits import wait_ceiling
+
+        from ..runner.provenance import post_system
+
+        row = conn.execute(
+            "SELECT board, scope, fail_reason FROM comms_messages WHERE id=?",
+            (task_id,),
+        ).fetchone()
+        if row is None:
+            return
+        reason = row["fail_reason"] or WAITING_FOR_ANSWER + ":" + ",".join(question_ids)
+        told = conn.execute(
+            "SELECT 1 FROM comms_messages WHERE type='escalation' AND reply_to=? "
+            "AND to_agent='human' AND status='pending' AND deleted_at IS NULL "
+            "AND author_source='system' AND instr(text, ?) > 0 LIMIT 1",
+            (task_id, f"({reason})"),
+        ).fetchone()
+        if told is not None:
+            return
+        post_system(
+            conn,
+            board=row["board"],
+            scope=row["scope"],
+            from_agent="system",
+            to_agent="human",
+            type="escalation",
+            text=_held_text(task_id, question_ids, wait_ceiling(conn), reason),
+            reply_to=task_id,
+        )
+    except Exception as exc:
+        logger.warning(
+            "held loop task %s: posting the escalation failed: %s", task_id, exc
+        )
 
 
 def carry_park(run_id: str, question_ids: list, parked: str) -> None:

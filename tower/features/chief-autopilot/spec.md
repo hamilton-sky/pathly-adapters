@@ -4,14 +4,14 @@
 
 The Operator chief (chief-agent round one) can plan a goal, start runs, steer them and relay the
 person's answers, but only while the person sits at the tab. Spike 19 part B
-(`pathly/features/chief-agent/spike19-part-b-report.md`, 2026-10-26, claude 2.1.310) and the
+(`tower/features/chief-agent/spike19-part-b-report.md`, 2026-10-26, claude 2.1.310) and the
 independent review of this plan (`/mnt/project-files/chief-autopilot/independent-review-2026-10-26.md`)
 show why it cannot be left alone yet:
 
-- The chief starts in claude's auto mode, so commands other than `pathly` run when a classifier
-  allows them. Its hook secret sits in `~/.pathly/chief/<run_id>/hook_secret`; a chief that reads
+- The chief starts in claude's auto mode, so commands other than `tower` run when a classifier
+  allows them. Its hook secret sits in `~/.sky-tower/chief/<run_id>/hook_secret`; a chief that reads
   it can forge a "typed by the person" message and cite it.
-- A headless agent printed its `PATHLY_RUN_TOKEN` into its output, which a chief can read back
+- A headless agent printed its `SKY_TOWER_RUN_TOKEN` into its output, which a chief can read back
   through `GET /runs/<id>` (`run_log.stdout`). The chief gate treats a request with an unknown or a
   non-chief token as anonymous, with full rights, so a leaked or junk token is a way around it.
 - `POST /runs` with `kind: flow` opens interactive tabs that wait forever at claude's "Bypass
@@ -25,7 +25,7 @@ show why it cannot be left alone yet:
 The person also wants the chief to carry a goal, or a whole feature, to done: decompose it, run
 several agents (in parallel where the work allows), let agents answer each other's questions
 (architect, designer, product owner) and only stop for the person when only the person can
-decide. feature-flow (0.10.0 to 0.15.0) has working versions of three pieces Pathly lacks:
+decide. feature-flow (0.10.0 to 0.15.0) has working versions of three pieces Sky Tower lacks:
 parallel lanes in git worktrees with an enforced file footprint, questions routed to a role agent,
 and a per-run record of what each check caught.
 
@@ -60,12 +60,12 @@ pytest tests/ -q -p no:cacheprovider` passes in full.
 **As** the person, **I want** to leave an Operator chief (claude engine) open while a goal runs,
 **so that** I do not have to watch the tab for it to be safe.
 
-- [ ] The chief's claude runs in `dontAsk` mode: `pathly` commands and claude's built-in read-only
+- [ ] The chief's claude runs in `dontAsk` mode: `tower` commands and claude's built-in read-only
       commands inside the project run, everything else is denied without asking.
-- [ ] Nothing outside the project folder is readable to it, and `~/.pathly/` is denied by name.
-- [ ] A request with a run token Pathly does not know, or a revoked one, is refused (401), so a
+- [ ] Nothing outside the project folder is readable to it, and `~/.sky-tower/` is denied by name.
+- [ ] A request with a run token Sky Tower does not know, or a revoked one, is refused (401), so a
       leaked or invented token is no way around the chief gate.
-- [ ] No text Pathly stores (events, run logs, board rows, task reasons) contains a raw run token.
+- [ ] No text Sky Tower stores (events, run logs, board rows, task reasons) contains a raw run token.
 
 A codex chief is not covered: `--sandbox read-only` reads the whole file system. The launcher
 says so next to the engine choice (ticket 13), and round two looks at it.
@@ -135,7 +135,7 @@ Not in round one:
 | Trigger | Expected behaviour | Handled in ticket |
 |---|---|---|
 | A claude without `dontAsk` | claude exits on the flag; the chief never starts in auto mode (unverified, map Open questions) | 01 |
-| `PATHLY_RUN_TOKEN=<x> pathly api ...` from the chief | not matched by `Bash(pathly *)` (docs), so denied under `dontAsk`; a junk or revoked token is 401 at the server anyway | 01, 10 |
+| `SKY_TOWER_RUN_TOKEN=<x> tower api ...` from the chief | not matched by `Bash(tower *)` (docs), so denied under `dontAsk`; a junk or revoked token is 401 at the server anyway | 01, 10 |
 | A token printed in the middle of a long line | the stored copy shows `[run token]` in its place | 03 |
 | Studio's Monitor New-run button starts a flow | unchanged: headless only when a chief token starts it, or the body says `"interactive": false` | 04 |
 | drain-dag claims with `"$GOAL_ID-single"` | `claimed_by` is the caller's run id; the body value is ignored | 11 |
@@ -149,7 +149,7 @@ Not in round one:
 ## Design
 
 ```
- chief tab ──pathly api──► chief gate ──► POST /runs ──► start_run (headless for chief)
+ chief tab ──tower api──► chief gate ──► POST /runs ──► start_run (headless for chief)
                (dontAsk)   unknown token: 401  │
                                │ record run_id  ▼
                                ▼          agent claims task ── claimed_by = run id (token)
@@ -170,19 +170,19 @@ Not in round one:
   answers. Claude's built-in read-only commands still run in every mode (docs), so the chief can
   list and read the project; reads outside the working directories need approval and are denied.
 - **Hook-secret protection** — options: deny rules for each way the chief might read it, or no
-  read path plus no way to call Pathly as anyone else. Chosen: the second, with a sliding-window
-  scan of chief text as defence in depth. Redirect deny rules (`Bash(pathly *<*)`) rejected: an
+  read path plus no way to call Sky Tower as anyone else. Chosen: the second, with a sliding-window
+  scan of chief text as defence in depth. Redirect deny rules (`Bash(tower *<*)`) rejected: an
   input redirect is already checked against `Read` deny rules (docs), a raw file is not a JSON body
   (`chief_cli.py::_json_object`), and the rule would deny ordinary bodies containing `<`.
 - **Unknown run tokens** — options: keep treating them as anonymous, or refuse them. Chosen: a
-  request carrying `X-Pathly-Run-Token` that does not resolve to a live token is 401 on every
+  request carrying `X-Tower-Run-Token` that does not resolve to a live token is 401 on every
   route. Why: a leaked token, once revoked, and an invented one are both ways around the chief
   gate today (`chief_gate` passes them untouched). No header at all stays anonymous, as today.
 - **Run-token redaction** — options: redact with the raw token at the spawn site, or scan for
   anything that hashes to a known token. Chosen: scan. Why: the server stores only `sha256` of each
   token (`db/queries/run_tokens.py`), and `AGENT_DONE` arrives without a token or is written by the
   agent's own process. A sliding window of 43 URL-safe characters (`secrets.token_urlsafe(32)`) is
-  hashed and looked up in `run_tokens`, at the DB write, plus the `PATHLY_RUN_TOKEN=` / `:`
+  hashed and looked up in `run_tokens`, at the DB write, plus the `SKY_TOWER_RUN_TOKEN=` / `:`
   patterns. The same scanner serves ticket 02's hook-secret check.
 - **Which run a task belongs to** — options: trust the claim body's `run_id`, or stamp it from the
   caller's run token. Chosen: the token (`runner/provenance` already resolves the caller); the
@@ -221,11 +221,11 @@ Not in round one:
 ## Interfaces
 
 - `runner/chief_argv.py::chief_argv` (claude): adds `--permission-mode dontAsk`.
-- `runner/chief_argv.py::claude_settings`: `Grep(~/.pathly/**)` and `Glob(~/.pathly/**)` denies,
+- `runner/chief_argv.py::claude_settings`: `Grep(~/.sky-tower/**)` and `Glob(~/.sky-tower/**)` denies,
   and `permissions.blockReadsOutsideWorkingDirectories: true`.
 - New `db/secret_scan.py`: `find_run_tokens(conn, text)`, `redact_run_tokens(conn, text)`,
   `contains_secret_hash(text, sha256_hex)` (sliding window).
-- Every route: an unresolvable `X-Pathly-Run-Token` is 401 `{"error": "unknown run token"}`.
+- Every route: an unresolvable `X-Tower-Run-Token` is 401 `{"error": "unknown run token"}`.
 - `POST /runs` `kind: flow`: headless for a chief token or `"interactive": false`;
   `GET /runs` reports packaged flows as `kind: "flow"`.
 - `POST /comms/tasks/claim`, `/comms/tasks/run`: `claimed_by` = the caller's run id.
@@ -241,8 +241,8 @@ Not in round one:
 ## Migration and compatibility
 
 All additive. The new table is created by `migrations_chief`. A chief opened before the change
-keeps its argv until it is closed. A caller that sent a junk `X-Pathly-Run-Token` and relied on
-being anonymous gets 401: no Pathly code path does that (ticket 10 checks the fragments).
+keeps its argv until it is closed. A caller that sent a junk `X-Tower-Run-Token` and relied on
+being anonymous gets 401: no Sky Tower code path does that (ticket 10 checks the fragments).
 
 ## Risks
 

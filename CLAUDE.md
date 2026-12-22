@@ -390,13 +390,14 @@ run (board/single/loop) whose agent self-reported none, keyed by `run_id` and ru
 So a missing `completion-report` no longer means "vanished + unbilled."
 
 **Run TYPE is a stamped column, not a guess.** The Monitor's RECENT list buckets finished runs
-into `flow` / `single` / `loop`, but the invocation's `scope_tier` (feature/project/global) is the
+into `flow` / `single` / `loop` / `consult`, but the invocation's `scope_tier` (feature/project/global) is the
 board tier, not the run type — so board/single runs used to mis-bucket as `flow`. Now
 `agent_invocations.category` carries the real type, stamped INTO the `AGENT_DONE` event (so it
 survives the startup backfill): `completion-report` writes `<run_category>`, substituted to `flow`
 by `fsm_compose._inject_prompt_vars` (default) and to `single` by
-`board_run._inject_board_prompt_vars`; Fix A's synthetic `AGENT_DONE` stamps `single` (or `loop`
-for `flow=='goal-loop'`). The projection guards it to the valid set (an unsubstituted placeholder →
+`board_run._inject_board_prompt_vars`, and to `consult` by `consult_run` for a role
+consultation; Fix A's synthetic `AGENT_DONE` stamps `single` (or `loop` for
+`flow=='goal-loop'`, `consult` for `flow=='consult'`). The projection guards it to the valid set (an unsubstituted placeholder →
 NULL), and `useRecentEngines` prefers it, falling back to the old `scope_tier` heuristic only when
 NULL.
 

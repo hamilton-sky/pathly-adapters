@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master, main]
 
+# Do not spend runner time on a superseded commit of the same PR.
+concurrency:
+  group: python-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -20,8 +25,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: pip install -e ".[dev]" pytest-cov
+        run: pip install -e ".[dev]" "pytest-xdist>=3.6,<4"
 
+      # Keep module fixtures and related tests together. Start large files early
+      # and let pytest-cov combine the workers' coverage on Python 3.12.
       # Coverage is measured on 3.12, not 3.11: CPython 3.11 guards sys.settrace with one
       # process-wide flag, so when coverage installs its tracer in two threads at once the
       # loser raises "Cannot install a trace function while another trace function is being
@@ -29,11 +36,11 @@ jobs:
       # every test, without the tracer.
       - name: Run tests
         if: matrix.python-version != '3.12'
-        run: pytest
+        run: pytest -n 4 --dist=loadfile --durations=20
 
       - name: Run tests with coverage
         if: matrix.python-version == '3.12'
-        run: pytest --cov=src --cov-report=xml --cov-report=term-missing
+        run: pytest -n 4 --dist=loadfile --durations=20 --cov=src --cov-report=xml --cov-report=term-missing
 
       - name: Upload coverage
         if: matrix.python-version == '3.12'

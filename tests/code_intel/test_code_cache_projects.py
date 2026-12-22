@@ -42,6 +42,8 @@ def gateway(monkeypatch):
     import sky_tower_orchestrator.runner.code_context as cc
     from sky_tower_orchestrator.http_server.blueprints.code import query
 
+    # Exercise the legacy engine routes even when CodeIntel is installed on PATH.
+    monkeypatch.setattr(cc, "_auto_backend", lambda: "none")
     monkeypatch.setattr(query, "_QUERY_CACHE", {})
     monkeypatch.setattr(cc, "maybe_reindex", lambda *a, **k: None)
     calls: list[str] = []

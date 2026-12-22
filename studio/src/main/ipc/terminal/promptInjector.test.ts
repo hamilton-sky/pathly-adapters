@@ -19,16 +19,22 @@ const PASTE = '\x1b[200~' + PROMPT + '\x1b[201~'
 
 function fakePty() {
   const listeners = new Set<(d: string) => void>()
+  const exitListeners = new Set<(e: { exitCode: number }) => void>()
   const writes: string[] = []
   const pty = {
     onData: (fn: (d: string) => void) => {
       listeners.add(fn)
       return { dispose: () => { listeners.delete(fn) } }
     },
+    onExit: (fn: (e: { exitCode: number }) => void) => {
+      exitListeners.add(fn)
+      return { dispose: () => { exitListeners.delete(fn) } }
+    },
     write: vi.fn((d: string) => { writes.push(d) }),
   }
   const emit = (d: string): void => { for (const l of [...listeners]) l(d) }
-  return { pty: pty as unknown as IPty, emit, writes }
+  const exit = (): void => { for (const l of [...exitListeners]) l({ exitCode: 0 }) }
+  return { pty: pty as unknown as IPty, emit, exit, writes }
 }
 
 const pastes = (writes: string[]): number => writes.filter((w) => w.startsWith('\x1b[200~')).length
@@ -147,5 +153,98 @@ describe('attachStartupHandling', () => {
     emit('Do you trust the files in this folder?')
     vi.advanceTimersByTime(1500)
     expect(writes).toEqual(['\r'])
+  })
+
+  it('answers a non-chief trust screen first seen at 4.5 s, and the fallback does not paste before the answer', () => {
+    const { pty, emit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: 'tab-8', initialInput: PROMPT, headlessEngine: false })
+    vi.advanceTimersByTime(4500)
+    emit(TRUST_SCREEN)
+    vi.advanceTimersByTime(999)   // 5.499 s: the 5 s fallback came due while the screen was up
+    expect(writes).toEqual([])
+    vi.advanceTimersByTime(1)     // 5.5 s: the answer
+    expect(writes).toEqual(['\x1b[B\r'])
+    emit('> ')
+    expect(writes).toEqual(['\x1b[B\r', PASTE])
+  })
+
+  it('pastes after the answer when the fallback came due during the screen and no ready prompt shows', () => {
+    const { pty, emit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: 'tab-9', initialInput: PROMPT, headlessEngine: false })
+    vi.advanceTimersByTime(4500)
+    emit(TRUST_SCREEN)
+    vi.advanceTimersByTime(1000)
+    expect(writes).toEqual(['\x1b[B\r'])
+    vi.advanceTimersByTime(30000)
+    expect(writes[0]).toBe('\x1b[B\r')
+    expect(pastes(writes)).toBe(1)
+    expect(writes[1]).toBe(PASTE)
+  })
+
+  it('gets a bare Enter when the last option line has the cursor on Yes (an earlier redraw had it on "No, exit")', () => {
+    const { pty, emit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: CHIEF_TAB, initialInput: PROMPT, headlessEngine: false })
+    emit(TRUST_SCREEN)
+    // The person pressed Down during the 1 s wait: claude redraws with the cursor on Yes.
+    emit('\r\n   No, exit\r\n ❯ Yes, I trust this folder\r\n')
+    vi.advanceTimersByTime(1500)
+    expect(writes).toEqual(['\r'])
+  })
+
+  it('gets a bare Enter on a headless tab whose last option line is Yes', () => {
+    const { pty, emit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: 'run-4', headlessEngine: true })
+    emit(TRUST_SCREEN)
+    emit('\r\n   No, exit\r\n ❯ Yes, I trust this folder\r\n')
+    vi.advanceTimersByTime(1500)
+    expect(writes).toEqual(['\r'])
+  })
+
+  it('reads the cursor from the option line, not a workspace path that holds the text', () => {
+    const { pty, emit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: 'run-5', headlessEngine: true })
+    emit(' Accessing workspace:\r\n\r\n /home/me/❯ No, exit\r\n\r\n'
+      + ' Quick safety check: Is this a project you created or one you trust?\r\n'
+      + ' ❯ Yes, I trust this folder\r\n   No, exit\r\n')
+    vi.advanceTimersByTime(1500)
+    expect(writes).toEqual(['\r'])
+  })
+
+  it('writes nothing from a trust timer after the PTY exits (interactive)', () => {
+    const { pty, emit, exit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: CHIEF_TAB, initialInput: PROMPT, headlessEngine: false })
+    emit(TRUST_SCREEN)
+    exit()
+    vi.advanceTimersByTime(60000)
+    expect(writes).toEqual([])
+  })
+
+  it('writes nothing from the fallback after the PTY exits', () => {
+    const { pty, exit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: 'tab-10', initialInput: PROMPT, headlessEngine: false })
+    vi.advanceTimersByTime(3000)
+    exit()
+    vi.advanceTimersByTime(60000)
+    expect(writes).toEqual([])
+  })
+
+  it('writes nothing from the Enter fallback after the PTY exits', () => {
+    const { pty, emit, exit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: 'tab-11', initialInput: PROMPT, headlessEngine: false })
+    emit('> ')
+    expect(writes).toEqual([PASTE])
+    exit()
+    vi.advanceTimersByTime(60000)
+    expect(writes).toEqual([PASTE])
+  })
+
+  it('writes nothing from a trust timer after the PTY exits (headless)', () => {
+    const { pty, emit, exit, writes } = fakePty()
+    attachStartupHandling(pty, { tabId: 'run-6', headlessEngine: true })
+    emit(TRUST_SCREEN)
+    exit()
+    vi.advanceTimersByTime(60000)
+    expect(writes).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

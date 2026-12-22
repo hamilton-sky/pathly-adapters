@@ -21,5 +21,5 @@ and `consistency` took 7m25s and passed); ticket 13 runs the full suite once.
 
 Build: `python -m build --wheel`
 Test: `python -m pytest tests/comms_board tests/db tests/runner_supervisor tests/http_api -q -x -p no:cacheprovider`
-Lint: `black --check src/ tests/ && mypy src/ --ignore-missing-imports --no-strict-optional && python scripts/check_file_size.py && python scripts/check_no_mirror_reads.py && python scripts/gen_test_index.py --check && lint-imports && bandit -q -r src/ -ll -x src/pathly_data/ && python scripts/check_adapters.py && python scripts/check_entry_points.py`
-Smoke: `python -c "import pathly_orchestrator.http_server.app, pathly_orchestrator.supervisor.terminal, pathly_orchestrator.runner.read_policy, pathly_orchestrator.db.queries.run_tokens"`
+Lint: `black --check src/ tests/ && mypy src/ --ignore-missing-imports --no-strict-optional && python scripts/check_file_size.py && python scripts/check_no_mirror_reads.py && python scripts/gen_test_index.py --check && lint-imports && bandit -q -r src/ -ll -x src/sky_tower_data/ && python scripts/check_adapters.py && python scripts/check_entry_points.py`
+Smoke: `python -c "import sky_tower_orchestrator.http_server.app, sky_tower_orchestrator.supervisor.terminal, sky_tower_orchestrator.runner.read_policy, sky_tower_orchestrator.db.queries.run_tokens"`

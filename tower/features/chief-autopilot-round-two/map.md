@@ -2,7 +2,7 @@
 
 ## Destination
 
-Round two of `pathly/features/chief-autopilot/` ("agents answer agents"). When it is done, a
+Round two of `tower/features/chief-autopilot/` ("agents answer agents"). When it is done, a
 board `question` that a running agent addresses to architect, designer, po, planner, tester or
 reviewer is answered by a one-shot, read-only consult run of that role that the server starts
 itself; the answer reaches the asking task (a loop task is parked and run again in the same drain,
@@ -22,8 +22,8 @@ no:cacheprovider` passes in full.
 
 ## How to work this
 
-- Plans live in `pathly/features/` (root `CLAUDE.md`, "Feature plans"); once this draft is copied
-  there, run the scripts with `FLOW_DIR=pathly/features FLOW_TICKETS=tasks`.
+- Plans live in `tower/features/` (root `CLAUDE.md`, "Feature plans"); once this draft is copied
+  there, run the scripts with `FLOW_DIR=tower/features FLOW_TICKETS=tasks`.
 - See what is ready: `python3 scripts/flow-status.py chief-autopilot-round-two`. Take the lowest
   numbered READY ticket.
 - Claim: set `Status: claimed` in the ticket and save before starting.
@@ -31,7 +31,7 @@ no:cacheprovider` passes in full.
   Decisions so far below.
 - See the graph: `python3 scripts/flow-status.py chief-autopilot-round-two --mermaid`.
 - Commands live in `commands.md` (frozen). Lessons live in `learnings.md` (append only). Round
-  one's `pathly/features/chief-autopilot/learnings.md` has the test recipes (driving a board spawn,
+  one's `tower/features/chief-autopilot/learnings.md` has the test recipes (driving a board spawn,
   a goal-loop run, a loop goal end to end, an in-process fake host): read it first.
 - Status lives only in the ticket files. This map never repeats it.
 - Design is in `spec.md`. Round one's plan and its HANDOFF lines
@@ -41,7 +41,7 @@ no:cacheprovider` passes in full.
   400 are named in each ticket), layer rule `db -> runner -> supervisor -> http_server` with lazy
   imports inside routes, new endpoints in a matching or new blueprint domain, living docs in the
   same change, unique test basenames and `python scripts/gen_test_index.py` after adding tests.
-  CI runs `bandit -r src/ -ll -x src/pathly_data/`: keep SQL one literal, never `# nosec`.
+  CI runs `bandit -r src/ -ll -x src/sky_tower_data/`: keep SQL one literal, never `# nosec`.
 
 ## Round two tickets and the brief
 
@@ -81,7 +81,7 @@ The router, delivery, caps and lint are decided by the codebase.
 - 01 (rework) — the per-task cap is recounted inside `record_route`'s insert (False over the cap); the cost line is soft; agent-written `to_agent` is echoed only as one line of at most 40 chars; `hand_to_person` skips deleted questions and keeps an ended route's status.
 - 02 — `supervisor/consult_run.start_consult` spawns a `consult-<12hex>` headless run (`planning/consult-answer`, flow `consult`, asking run's headless adapter else claude-sonnet-4-6), reads its AGENT_DONE by run id and posts `ANSWER:` stamped `**runner.provenance.consult_stamp(role, run_id)` (token, the role, the consult run; callable only from `consult_run.py`) (+ architect/po/designer `DECISION:` row), `ANSWER: USER`/no answer → `hand_to_person` (no answer: route `failed`).
 - 02 (rework) — the consult's route moves only by compare-and-set on its run id (`queued`→`running`→end; a lost claim spawns nothing; a question handed on or answered meanwhile keeps its end); two non-synthetic AGENT_DONEs for one consult run fail it; the answer is posted before the decision. A forged AGENT_DONE for a consult whose agent writes none is still read: `/runner/event` is unauthenticated (outside 02).
-- 03 — `supervisor/consult_window.py`: `open_window` before the consult spawn, `blamed` after its summary; findings (HEAD moved, paths outside feedback/, `pathly/` and in-progress tasks' `files`) withhold the answer (route `withheld`, `hand_to_person`, one system escalation to human); no git -> delivered plus an "answer not measured" status.
+- 03 — `supervisor/consult_window.py`: `open_window` before the consult spawn, `blamed` after its summary; findings (HEAD moved, paths outside feedback/, `tower/` and in-progress tasks' `files`) withhold the answer (route `withheld`, `hand_to_person`, one system escalation to human); no git -> delivered plus an "answer not measured" status.
 
 Outside facts relied on (tickets 13 to 15, 18):
 
@@ -123,7 +123,7 @@ Outside facts relied on (tickets 13 to 15, 18):
 - Ticket 13's answers are the brief's recommended ones, pending the person's tap; if the tap
   differs, ticket 13 reopens and tickets 14, 15 and 18 are planned again.
 - Whether `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` (if a person sets it) strips
-  `PATHLY_CHIEF_HOOK_SECRET` from the hook is not measured; ticket 15's hook then records nothing
+  `SKY_TOWER_CHIEF_HOOK_SECRET` from the hook is not measured; ticket 15's hook then records nothing
   (exit 0), which loses citations but forges nothing.
 - 04 — `supervisor/consult_router.on_question` (none/person/routed/no_host) is called by the `after_request` hook `http_server/consult_trigger.py` on `POST /comms/post` for a question; `start_consult` runs on a `consult-<qid[:8]>` thread (a raise, or not started while still queued → route `failed` + `hand_to_person`); `app.main` runs `end_stale_routes` in its own try before `chief_startup_cleanup`.
 - 04 (round 1) — the consult's project root, board and scope come from the asking run's token row (`caller_identity`), never the body; no root, or a board/scope other than the question's, hands it to the person.
@@ -137,13 +137,13 @@ Outside facts relied on (tickets 13 to 15, 18):
 - 08 — `POST /comms/post` refuses (422 `{error, reason, task}`, nothing stored) a `type: task` from a live planner run token with no ```check command and no `Check: none <why>` line (`blueprints/comms/_task_post_lint.py`); tokenless, chief and other roles unchanged; `ref_warning` moved there unchanged
 - 11 — `POST /comms/answer` stamps a chief's cited answer `chief`/<chief run from the token>/`chief_relayed` (`chief_cite.relayed_stamp`), `from_agent` stays `human`; `answer_question` forwards optional author kwargs; other answers stay `none`
 - 14 — chief tabs (`^chief-[0-9a-f]{12}$`) paste only on claude's ready prompt (`> ` or `❯`+U+00A0, measured 2.1.319), never the 5 s fallback; trust screen (old + current wording, fixture measured on claude 2.1.319) answered after 1 s with Down+Enter when the cursor is on "No, exit" (a bare Enter exits claude), else Enter
-- 15 — no file holds the chief hook secret: claude chiefs only, sha256 in the row, plaintext in `supervisor/chief_secret_claim` (offer/claim/forget); tokenless `POST /chief/hook-secret` 200 once, 409 + close + TERMINAL_KILL after, 404 unknown/closed/codex, 403 any run token; hook reads `PATHLY_CHIEF_HOOK_SECRET`; settings deny `Bash(env*)`, `Bash(printenv*)`, `Read(/proc/**)` and `Read/Grep/Glob(//proc/**)`
-- 15 (rework) — docs state the real property: until ticket 18 nothing claims the hook secret, so a tokenless same-user claim goes undetected; the second-claim close detects theft only once Studio claims; deny rules do not stop shell expansion of `$PATHLY_CHIEF_HOOK_SECRET` in an allowed `pathly api` body
+- 15 — no file holds the chief hook secret: claude chiefs only, sha256 in the row, plaintext in `supervisor/chief_secret_claim` (offer/claim/forget); tokenless `POST /chief/hook-secret` 200 once, 409 + close + TERMINAL_KILL after, 404 unknown/closed/codex, 403 any run token; hook reads `SKY_TOWER_CHIEF_HOOK_SECRET`; settings deny `Bash(env*)`, `Bash(printenv*)`, `Read(/proc/**)` and `Read/Grep/Glob(//proc/**)`
+- 15 (rework) — docs state the real property: until ticket 18 nothing claims the hook secret, so a tokenless same-user claim goes undetected; the second-claim close detects theft only once Studio claims; deny rules do not stop shell expansion of `$SKY_TOWER_CHIEF_HOOK_SECRET` in an allowed `tower api` body
 - 16 — consult runs are `consult` on the TERMINAL_SPAWN payload (`fsm_compose_vars.spawn_category`), the synthetic AGENT_DONE and the projection guard; `_spawn_role` names the asked role for `flow == "consult"`
 - 09 — `consult-` runs are kind `consult` (own row; parent window cost skips `category = 'consult'`); `run_consults.consults_of_run`/`waiting_for_person` back `run.consults` on `GET /runs/<id>` and on notices; notices take `limit` 1..200 (gate key listed); `record_session_run` prunes rows read >30 days ago
 - 10 — Studio category union is `flow | loop | single | consult` in every copy; consult gets its own `Consults` section and dock colour `var(--orange)`, single's controls
 - 17 — `http_server/consult_guard.py` (before_request after `run_token_guard`) 403s a live `consult-` run token's `POST /comms/answer` and `POST /comms/post` with type answer; its other posts, other callers and non-JSON bodies pass
-- 18 — Studio main claims a claude chief's hook secret (`terminal/chiefSecret.ts`, tokenless `POST /chief/hook-secret` before the gate, refused spawn on any failure); `buildSpawnEnv` and the pty host strip `PATHLY_CHIEF_HOOK_SECRET` from every other child; launcher shows a same-user line for a claude chief
+- 18 — Studio main claims a claude chief's hook secret (`terminal/chiefSecret.ts`, tokenless `POST /chief/hook-secret` before the gate, refused spawn on any failure); `buildSpawnEnv` and the pty host strip `SKY_TOWER_CHIEF_HOOK_SECRET` from every other child; launcher shows a same-user line for a claude chief
 - 19 — consult_trigger passes `sse._broadcast_runner`; the consult fragment posts `"board": "<board>"`; `api.start_run(board=)` sets scope_tier (goal flow runs get the goal's board); AGENT_DONE lookups in runner/events and terminal_reconcile key the root by `eventlog._project_root_of`
 - 19 (review round 1) — only `goal-loop` gets the goal's board as scope_tier (team-build stage prompts derive `<board>` from storage, so their tokens stay `feature`); `resume_parked_run` carries scope_tier
 - 20 — `proof/tree.snapshot` retries `git add -A` (3 attempts, `_add_all`/`_vanished` over a new `_git_run`) only when stderr says `unable to stat` + `No such file or directory`; any other failure is None at once
@@ -151,5 +151,10 @@ Outside facts relied on (tickets 13 to 15, 18):
 - 21 — both retries (`handle_retry`, `/runner/retry`) pass the ended run's `interactive`, `goal_id` and `scope_tier` (as `board`) to `start_run`, and pop the registry entry only after the body validates
 - 22 — floor_gate fails closed when a base tree exists but the snapshot now fails (GATE_FAILED reason snapshot_failed, FLOOR_FAILURES.md names floor.enabled); tree.py runs git with LC_ALL=C and sleeps ADD_RETRY_SECONDS (0.2, via tree._sleep) between add retries
 - 23 — the planner task lint runs before `context_refs` resolution in `comms_post` (a refused post writes nothing); `Check: none` reason must be on the same line (`[ \t]`); `POST /comms/edit` by a planner run of a task row runs it too (`_task_post_lint.edit_refusal`, 422, nothing changes)
-- 24 — tokenless claims may not name a `consult-` or minted run (403); `consult_window.minted` (any run_tokens row) gates `_claimed_by_others`; `/runner/event` 403s a consult's event without that run's own token (completion-report sends PATHLY_RUN_TOKEN as X-Pathly-Run-Token); consult_guard matches routed endpoints
+- 24 — tokenless claims may not name a `consult-` or minted run (403); `consult_window.minted` (any run_tokens row) gates `_claimed_by_others`; `/runner/event` 403s a consult's event without that run's own token (completion-report sends SKY_TOWER_RUN_TOKEN as X-Tower-Run-Token); consult_guard matches routed endpoints
 - 25 — consult delivery is `supervisor/consult_deliver.deliver` (check + move + answer post in one write-lock step, answer cut at ANSWER_MAX 4000 + ANSWER_CUT_LINE); consult_stamp stays in consult_run (`_poster`); any raise in `_run_consult` fails a running route; hand_to_person idempotent (human row + ended/to_person route -> False); route_decision person rule = SQL `lower(trim(...))`; record_route refuses kind none
+- 26 — a `held` loop park (fresh or carried) posts one system escalation to `human` (reply_to the task, deduped on a pending one naming the same `waiting_for_answer:<ids>`); OPERATOR names `answer_ready`; `/comms/answer` with a run token stores `stamp(caller_identity(request))`, so a self-answer there is one
+- 26 (round 2) — the held-park dedupe reads only author_source='system' escalations and matches the reason whole, as `(waiting_for_answer:<ids>)`
+- 27 — chief claim runs after the cap gate (`chiefSecret.admitThenClaimChiefSecret`, failed claim releases the slot), 5 s `CLAIM_TIMEOUT_MS`; renderer `toastRefusedChiefSpawn` error toast for a refused chief; injector answers from the last `❯` option line, defers the 5 s fallback while a trust screen is unanswered (re-armed 5 s from the answer), clears every timer on PTY exit
+- 28 — dock Recent rows bucket via `CliMonitorBar/recentCategory.ts` (stamped category if flow/loop/single/consult, else scope_tier rule); DockFilter has a Consult segment; CategoryBadge has an orange consult rule
+- 29 — chief hook-secret docstrings say Studio claims at spawn (first tokenless claim closes the chief); chief_cite says env not file; root CLAUDE.md run types include consult; studio/CLAUDE.md: the chief and every process it starts inherit the secret; test renamed to test_a_question_to_a_role_parks_the_task; read-policy SOURCES has chief_relayed

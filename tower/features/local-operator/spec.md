@@ -2,7 +2,7 @@
 
 > Supersedes the `local-worker-adapter` draft (2026-10-14): the local
 > model is NOT a planner worker. It is a small operator — it answers
-> simple questions and performs simple actions through Pathly's API,
+> simple questions and performs simple actions through Sky Tower's API,
 > which spawns the heavy work on cloud headless CLIs.
 
 ## Problem
@@ -19,7 +19,7 @@ fleet.
 
 HQ gains an **Operator (local)** mode: the free local model answers
 simple questions from the board packet (as in `hq-copilot`) AND invokes
-a tiny, bounded set of Pathly API tools. Every mutating action is
+a tiny, bounded set of Sky Tower API tools. Every mutating action is
 proposed in the chat and executed only after the user confirms. The
 operator never touches directives, agent questions, settings, or
 complex orchestration — that is the chief's job.
@@ -35,7 +35,7 @@ no call is made; and the model is never offered the forbidden tools
 
 ### Simple actions, free
 
-**As a** Pathly user, **I want** to say "pause the builder" / "rerun
+**As a** Sky Tower user, **I want** to say "pause the builder" / "rerun
 the failed stage" / "start a planner for goal X" **so that** trivial
 ops cost nothing and take one sentence.
 
@@ -45,7 +45,7 @@ ops cost nothing and take one sentence.
 
 ### Heavy work still goes to cloud
 
-**As a** Pathly user, **I want** the operator to spawn — not perform —
+**As a** Sky Tower user, **I want** the operator to spawn — not perform —
 heavy work **so that** planning/building still run on frontier CLIs.
 
 - [ ] "Plan the auth refactor" → operator spawns a planner run
@@ -55,7 +55,7 @@ heavy work **so that** planning/building still run on frontier CLIs.
 
 ### Small hands by construction
 
-**As a** Pathly user, **I want** the operator incapable of dangerous
+**As a** Sky Tower user, **I want** the operator incapable of dangerous
 operations **so that** a confused local model cannot damage the fleet.
 
 - [ ] The tool surface is exactly: spawn_planner, start_run,
@@ -88,7 +88,7 @@ Not in scope:
 - Ollama / Python harness: moot under this design — the loop lives in
   Electron main next to `llm.ts`, tools are HTTP to localhost. No new
   runtime dependency.
-- The read-only HQ copilot: `pathly/features/hq-copilot/` (the
+- The read-only HQ copilot: `tower/features/hq-copilot/` (the
   operator mode reuses its board packet).
 
 ## Happy path
@@ -118,7 +118,7 @@ Not in scope:
 
 The loop lives in the Electron main process (extends
 `studio/src/main/ipc/llm.ts`), because the model already lives there
-and the tools are plain HTTP calls to the local Pathly server.
+and the tools are plain HTTP calls to the local Sky Tower server.
 
 ```
 [HQ Operator mode] ── message ──► [llm:operate]
@@ -132,7 +132,7 @@ and the tools are plain HTTP calls to the local Pathly server.
       │◄── Run/Cancel card ── [confirm gate] (mutating only)
       │         │ Run
       │         ▼
-      │   [Pathly HTTP API → existing endpoints]
+      │   [Sky Tower HTTP API → existing endpoints]
       │         │ result ──► model ──► final answer
       ▼         ▼
 [audit log: actor=local-operator, tool, args, result]

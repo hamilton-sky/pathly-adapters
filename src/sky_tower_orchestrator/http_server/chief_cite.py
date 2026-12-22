@@ -26,7 +26,8 @@ may change: ``/runner/agent-answer`` strips the answer before it supplies it, ``
 stores the cited text unstripped (it strips only to see whether it is blank). It does not prove the person meant the words for that question (a chief can
 cite an unrelated later remark). A ``human`` row is what the hook endpoint recorded, not proof of
 who typed it (the hook's own docstring says why): a headless agent an ``operator`` chief starts
-runs as the same OS user and can post a row itself if it reads the session's secret file and
+runs as the same OS user and can post a row itself if it reads the hook secret from the chief
+claude's environment (``SKY_TOWER_CHIEF_HOOK_SECRET``; no file holds it) and the
 ``--session-id``. And the rule guards the chief token's own calls, not a process the chief
 starts: that agent can call the unchanged answer routes with no ``cite`` at all.
 

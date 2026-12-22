@@ -22,7 +22,7 @@ import {
 } from './terminal/shells'
 import { preflightEngines } from './terminal/preflight'
 import { buildSpawnEnv, validProjectRoot } from './terminal/spawnEnv'
-import { chiefSecretForSpawn } from './terminal/chiefSecret'
+import { admitThenClaimChiefSecret } from './terminal/chiefSecret'
 import {
   activePtys, ptyWindows, ptyOwners, ptyOutput, runnerTabMeta, ptyKilledByRunner, runnerScripts,
   sendToWindow, tailMeaningfulOutput, killPtyTree,
@@ -109,9 +109,6 @@ export function registerTerminalHandlers(win: BrowserWindow): void {
       ;({ shell, args: shellArgs } = resolveShell(command))
     }
 
-    // A claude chief's tab gets its hook secret, claimed once from the server; no secret refuses it.
-    const chiefHookSecret = await chiefSecretForSpawn(runnerTabMeta.get(tabId)?.run_id, runnerArgv, !!initialInput)
-
     // The monitor record for this engine, from what's known now: adapter, plus category/feature/
     // role from the runner topic or spawn telemetry. Used both while queued (waiting for a slot)
     // and once the PTY spawns, so a queued engine renders with the same identity it'll run with.
@@ -139,26 +136,30 @@ export function registerTerminalHandlers(win: BrowserWindow): void {
     const cmdEngine = !!command && CLI_ENGINES.has(command)
     const headlessEngine = argvEngine && !initialInput            // one-shot — queued
     const interactiveEngine = (argvEngine && !!initialInput) || cmdEngine  // chat / manual — rejected over cap
-    if (headlessEngine) {
-      // Runner/board stages register before spawn → give them priority so a headless burst
-      // can't starve the pipeline. Then honor any active rate-limit cooldown.
-      const priority = runnerTabMeta.has(tabId) ? 10 : 0
-      slog('headless', tabId, canStartHeadless() ? 'run now' : 'QUEUED', 'priority=' + priority, '|', spawnCounts())
-      await acquireEngineSlot(tabId, priority, buildEngineMeta(Date.now()))
-      const cd = rateLimitCooldownRemaining()
-      if (cd > 0) slog('headless', tabId, `rate-limit cooldown ${cd}ms`)
-      await awaitRateLimitCooldown()
-    } else if (interactiveEngine) {
-      if (!canStartInteractive()) {
-        console.error('[spawn] reject: interactive over cap', tabId, '|', spawnCounts())
-        throw new Error(`Too many engines running (${totalRunning()}/${caps.global}). Close a session before opening another.`)
+    // A claude chief's tab gets its hook secret, claimed once from the server only after the gate
+    // admits the spawn (a refusal there never spends it); no secret gives the slot back and refuses it.
+    const chiefHookSecret = await admitThenClaimChiefSecret(async () => {
+      if (headlessEngine) {
+        // Runner/board stages register before spawn → give them priority so a headless burst
+        // can't starve the pipeline. Then honor any active rate-limit cooldown.
+        const priority = runnerTabMeta.has(tabId) ? 10 : 0
+        slog('headless', tabId, canStartHeadless() ? 'run now' : 'QUEUED', 'priority=' + priority, '|', spawnCounts())
+        await acquireEngineSlot(tabId, priority, buildEngineMeta(Date.now()))
+        const cd = rateLimitCooldownRemaining()
+        if (cd > 0) slog('headless', tabId, `rate-limit cooldown ${cd}ms`)
+        await awaitRateLimitCooldown()
+      } else if (interactiveEngine) {
+        if (!canStartInteractive()) {
+          console.error('[spawn] reject: interactive over cap', tabId, '|', spawnCounts())
+          throw new Error(`Too many engines running (${totalRunning()}/${caps.global}). Close a session before opening another.`)
+        }
+        interactiveRunning.add(tabId)
+        slog('interactive', tabId, 'run now', '|', spawnCounts())
+        broadcastSpawnState()
+      } else {
+        slog('ungated', tabId, '(manual shell / non-engine)')
       }
-      interactiveRunning.add(tabId)
-      slog('interactive', tabId, 'run now', '|', spawnCounts())
-      broadcastSpawnState()
-    } else {
-      slog('ungated', tabId, '(manual shell / non-engine)')
-    }
+    }, () => { if (headlessEngine || interactiveEngine) releaseEngineSlot(tabId) }, runnerTabMeta.get(tabId)?.run_id, runnerArgv, !!initialInput)
 
     let ptyProcess: import('node-pty').IPty
     try {

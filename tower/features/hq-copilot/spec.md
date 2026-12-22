@@ -2,7 +2,7 @@
 
 ## Problem
 
-Pathly Studio's HQ panel is a chat box with `/pathly` command chips and a
+Sky Tower Studio's HQ panel is a chat box with `/tower` command chips and a
 local-model picker, but the model behind it knows nothing about the user's
 boards. Asking "what's stuck?" or "how far is the MCP goal?" gets a
 generic answer or nothing useful, because `chat_agent.py` answers from the
@@ -15,7 +15,7 @@ boards by hand.
 ## Goal and the bar
 
 Every HQ message is answered by the local model with a live, token-budgeted
-snapshot of the Pathly boards injected into its context: it answers status
+snapshot of the Sky Tower boards injected into its context: it answers status
 and progress questions from real board facts, stays strictly read-only, and
 costs nothing beyond the machine it runs on.
 
@@ -29,7 +29,7 @@ started, stopped, posted, or answered).
 
 ### Fleet status in one question
 
-**As a** Pathly user, **I want** to ask HQ "what's happening?" **so that**
+**As a** Sky Tower user, **I want** to ask HQ "what's happening?" **so that**
 I get a grounded summary of every board without opening each one.
 
 - [ ] The answer names each active goal, its progress (done/total tasks),
@@ -39,7 +39,7 @@ I get a grounded summary of every board without opening each one.
 
 ### Pending questions triage
 
-**As a** Pathly user, **I want** to ask "what needs my attention?" **so
+**As a** Sky Tower user, **I want** to ask "what needs my attention?" **so
 that** I see every agent question waiting on me, per goal.
 
 - [ ] Every unanswered agent question appears with its goal and a
@@ -48,7 +48,7 @@ that** I see every agent question waiting on me, per goal.
 
 ### Safe by construction
 
-**As a** Pathly user, **I want** HQ to refuse to act **so that** a casual
+**As a** Sky Tower user, **I want** HQ to refuse to act **so that** a casual
 "restart the builder" cannot mutate my fleet through the free chat box.
 
 - [ ] An action request ("start X", "stop the run", "answer the
@@ -125,7 +125,7 @@ hallucination presented as board fact.
   fetches board state via existing endpoints and builds the packet in
   TS; server builds it in Python. Chosen: server. Why: the read-policy
   and hydration logic already live server-side; one implementation, and
-  the `pathly` CLI (chief ticket 17) can reuse it later.
+  the `tower` CLI (chief ticket 17) can reuse it later.
 - **Fixed system prompt, not user-editable** — options: editable prompt
   in settings; fixed prompt. Chosen: fixed. Why: the read-only guarantee
   is load-bearing; an editable prompt lets a stray paste turn HQ into an
@@ -136,7 +136,7 @@ hallucination presented as board fact.
   frontier call allowed (the feature's point is zero marginal cost), and
   dropping whole sections keeps every included fact exact.
 - **No tools for the model, ever** — options: give the model a
-  read-only `pathly` tool; pure context injection. Chosen: pure
+  read-only `tower` tool; pure context injection. Chosen: pure
   injection. Why: small local models are unreliable tool callers; a
   read-only tool is one prompt-injection away from a confused deputy.
   Revisit only with a model that passes a tool-safety eval.
@@ -147,7 +147,7 @@ hallucination presented as board fact.
   sections: [{name, included: bool, reason?}], budget: int}` (new; the
   packet the model saw, for the Studio manifest and debugging).
 - `chat_agent.py`: gains `build_hq_prompt(user_message, board_id)`.
-- New module: `src/pathly_orchestrator/hq_context.py` —
+- New module: `src/sky_tower_orchestrator/hq_context.py` —
   `assemble_packet(board_id, budget_tokens) -> ContextPacket`.
 - App settings (user-set, never chief-set): `hq.default_model`,
   `hq.context_budget_tokens` (default 6000).

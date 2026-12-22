@@ -52,7 +52,7 @@ marketplace is added, Sky Tower is available from any Codex workspace on that
 machine.
 
 ```powershell
-git clone https://github.com/hamilton-sky/pathly-adapters sky-tower
+git clone https://github.com/hamilton-sky/sky-tower.git
 cd sky-tower
 pip install -e .
 tower-setup codex --apply

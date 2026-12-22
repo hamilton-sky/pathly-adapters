@@ -70,7 +70,7 @@ def test_a_star_or_a_role_name_is_an_address(client, project, chief_root, to_age
         True,
         ["builder"],
     ],
-    ids=repr,
+    ids=lambda value: "missing" if value is GONE else repr(value),
 )
 def test_anything_else_is_not_an_address(client, project, chief_root, to_agent):
     opened = open_session(project, chief_root)

@@ -2,16 +2,16 @@
 
 ## Problem
 
-The user wants one seat from which to run the whole of Pathly: "the user will only interact with
-chief agent". That agent should read Pathly's state and configuration (agent settings, the board,
+The user wants one seat from which to run the whole of Sky Tower: "the user will only interact with
+chief agent". That agent should read Sky Tower's state and configuration (agent settings, the board,
 which agents are running, which features and tasks are planned and done) and get work done by
 starting the configured agents (planner, builder, reviewer, tester, designer or any other), each
-opened by Pathly's normal spawn path as a visible tab. Today that seat is the HQ chat panel backed
+opened by Sky Tower's normal spawn path as a visible tab. Today that seat is the HQ chat panel backed
 by `chat_agent.py`, a regex matcher with no model behind it. The previous chief plan (one headless
 `claude -p --resume` turn per message behind a chat panel, woken by events; git `72292b35`) was
 set aside in favour of an interactive CLI the user talks to directly.
 
-Two things stand in the way. First, an LLM with write access to Pathly's HTTP API is only safe if
+Two things stand in the way. First, an LLM with write access to Sky Tower's HTTP API is only safe if
 the server knows the caller is the chief and what it may do, and today three holes let any client
 holding or reading a run token act as someone else: the raw `run_token` in the `TERMINAL_SPAWN`
 payload is broadcast to `/events/runner` and `/events/runs` clients, `POST /db/query` accepts
@@ -24,18 +24,18 @@ makes must keep reaching worker prompts after someone acknowledges it.
 
 A **Chief** button in Studio's top bar, next to the HQ toggle, opens an interactive CLI tab, and HQ
 stays as it is beside it (the user's decision, 2026-10-14). The user picks the engine and a chief
-style in the shared prompt picker, Pathly pastes the style's prompt (the user presses Enter), and
-the chief acts only through Pathly's HTTP API and a `pathly` command set over it. The chief never
+style in the shared prompt picker, Sky Tower pastes the style's prompt (the user presses Enter), and
+the chief acts only through Sky Tower's HTTP API and a `tower` command set over it. The chief never
 writes code and never opens agent CLIs itself. The server knows the chief by a run token with role
 `chief`, bound to the style's permission tier, handed to the CLI in the environment as
-`PATHLY_RUN_TOKEN` (never in the prompt) and revoked when the tab closes.
+`SKY_TOWER_RUN_TOKEN` (never in the prompt) and revoked when the tab closes.
 
 The work lands in two rounds, following the user's decision for rounds. Round one, this plan's
 tickets, builds the server core and proves the brief's bar. Round two builds the surfaces on top of
-it: the `pathly` command set, the overview and inbox calls, the built-in preset texts, Studio
+it: the `tower` command set, the overview and inbox calls, the built-in preset texts, Studio
 pasting without Enter, the Chief button next to the HQ toggle in the top bar, the inbox badge, the
 stale-directive re-queue and billing the chief's own session. It is outlined in `map.md` § Round
-two and planned as `pathly/features/chief-agent-round-two/` once round one is built, because its
+two and planned as `tower/features/chief-agent-round-two/` once round one is built, because its
 tickets build on round-one code that does not exist yet. `map.md` § Brief coverage maps every
 In-scope line of the brief to a round-one ticket or a round-two item. The other option, planning
 round two now in this folder, is in `map.md` § Open questions.
@@ -46,16 +46,16 @@ round two now in this folder, is in `map.md` § Open questions.
   a fake spawn host:
   - opening the chief mints a `chief` token for the chosen style and spawns an interactive tab
     with the style's prompt pasted and not sent;
-  - with the Operator style, the chief's API calls create a goal and start a run that Pathly
+  - with the Operator style, the chief's API calls create a goal and start a run that Sky Tower
     spawns through its normal spawn path;
   - a Status-style token is refused on a write;
-  - an agent question stays pending until the chief cites a human message and Pathly relays
+  - an agent question stays pending until the chief cites a human message and Sky Tower relays
     that message's own text, and an uncited answer, or one carrying the chief's own words, is
     refused;
   - a binding decision reaches the next builder, reviewer and tester prompts after an
     acknowledgement, and no caller but the chief can retire it;
   - a run above the chief's cost ceiling and a call on another project's run are refused;
-  - `pathly api` works from the chief's tab with the chief's token;
+  - `tower api` works from the chief's tab with the chief's token;
   - the raw run token no longer appears on `/events/runner` or `/events/runs`.
 - `python -m pytest tests/ -q -p no:cacheprovider` passes in full.
 
@@ -63,11 +63,11 @@ round two now in this folder, is in `map.md` § Open questions.
 
 ### Open a chief in the style I want
 
-**As a** Pathly user, **I want** to open a chief tab with an engine and a style I choose, **so
+**As a** Sky Tower user, **I want** to open a chief tab with an engine and a style I choose, **so
 that** one agent runs the system for me with exactly the powers I gave it.
 
 - [ ] Opening mints a `chief` run token whose session records the tier resolved from the preset;
-      the token reaches the CLI only through `PATHLY_RUN_TOKEN`.
+      the token reaches the CLI only through `SKY_TOWER_RUN_TOKEN`.
 - [ ] The style's prompt is pasted into the tab and not submitted.
 - [ ] A second open for the same project returns the open session instead of a second chief.
 - [ ] Closing the tab revokes the token; a server restart closes every chief left open.
@@ -105,7 +105,7 @@ questions without risk.
 
 - [ ] Every prompt the user submits in a claude chief tab is recorded by a hook.
 - [ ] A chief-token answer must cite a recorded human message from the same session, typed after
-      the question was asked; Pathly relays that message's text, and an answer that carries the
+      the question was asked; Sky Tower relays that message's text, and an answer that carries the
       chief's own words is refused; otherwise the question stays pending.
 - [ ] Each typed message can be cited once.
 - [ ] The chief can close a human-addressed escalation only by citing a message typed after it.
@@ -130,7 +130,7 @@ tab on day one, **so that** I can leave it running without surprises.
 - [ ] A chief cannot act on a run or a board row of another project, even by id.
 - [ ] A chief run above `chief.max_cost_usd_per_run`, or past `chief.max_runs_per_session`
       starts, is refused.
-- [ ] `pathly api` reaches every route with the chief's token and refuses to run without it;
+- [ ] `tower api` reaches every route with the chief's token and refuses to run without it;
       the three styles have built-in texts.
 
 ## Scope
@@ -147,7 +147,7 @@ In (round one, this plan):
   standing-orders block, `POST /comms/directives`, edits refused on binding rows, supersede and
   delete refused to everyone but the chief, hydration storing `binding = 0`.
 - Project binding for id-addressed calls; a cost and run ceiling per chief session.
-- The `pathly api` command, built-in Status, Planner and Operator texts and the `chief-connect`
+- The `tower api` command, built-in Status, Planner and Operator texts and the `chief-connect`
   fragment that carries the fixed rules, so round one can be used from a tab opened with
   `POST /chief/open`.
 - The chief's claude starts in restricted mode with its own session id, so no user or project
@@ -155,7 +155,7 @@ In (round one, this plan):
 - The acceptance test, living docs and CHANGELOG.
 
 In (round two, per the user's decision for rounds; outlined in `map.md` § Round two): the friendly
-`pathly` commands on top of `pathly api`, `GET /chief/overview` and `GET /chief/inbox`, richer
+`tower` commands on top of `tower api`, `GET /chief/overview` and `GET /chief/inbox`, richer
 preset texts and the `chief` Library category, Studio paste-without-Enter, the Chief button next to
 the HQ toggle in the top bar (HQ stays), hosting the shared `PromptActionConfig` picker, the inbox
 badge, the stale-directive re-queue, billing the chief's own session, and round two's acceptance
@@ -168,7 +168,7 @@ Not in scope:
 - Headless event-triggered chief turns, a chat thread store, a chat UI (set aside with the old plan).
 - Episodic memory and scheduled consolidate/promote (a later plan).
 - The rest of the read wall: wiring `read_policy` into read paths (RRP-4/5), the UI token
-  (RRP-2b), warn/enforce rollout (`pathly/features/role-read-policy/map.md`).
+  (RRP-2b), warn/enforce rollout (`tower/features/role-read-policy/map.md`).
 - Multi-user.
 - Human-message capture for codex (round one opens codex chiefs without it; see Open questions).
 - Any change to HQ, in either round (the user's decision, 2026-10-14). HQ's chat panel, its
@@ -185,17 +185,17 @@ Not in scope:
    `TERMINAL_SPAWN` (claude in restricted mode with that `--session-id`; prompt = the style text
    plus the `chief-connect` fragment) with
    `interactive: true, submit: false` → Studio opens a "Chief · Operator" tab, exports
-   `PATHLY_RUN_TOKEN`, pastes the prompt → the user sees the prompt waiting in the input.
+   `SKY_TOWER_RUN_TOKEN`, pastes the prompt → the user sees the prompt waiting in the input.
 3. User presses Enter → the hook records the submission (first one = `style_prompt`) → the chief
-   reads the board and the open runs with `pathly api GET …` (round two adds `pathly inbox` and
-   `pathly overview`).
+   reads the board and the open runs with `tower api GET …` (round two adds `tower inbox` and
+   `tower overview`).
 4. User: "plan and build the export feature" → the chief posts a goal, decomposes it, starts a run
    (`POST /runs`) → the gate allows each call for `operator` → the server spawns the planner and
    builder tabs through `_run_stage_via_terminal` as usual.
 5. The builder asks a question → it is held pending → the chief reads it from the inbox and asks
    the user → the user types "use CSV" (hook records it as human message 41) → the chief answers
    with `cite: 41` and no text of its own → the gate checks the citation and that 41 was not
-   cited before, records it, and Pathly relays "use CSV" → the builder continues.
+   cited before, records it, and Sky Tower relays "use CSV" → the builder continues.
 6. User: "from now on, no new dependencies" → the chief posts a binding directive to `*` → every
    later builder, reviewer and tester prompt carries it, even after the decision is acknowledged.
 7. User closes the tab → Studio reports the result → the session closes and the token is revoked.
@@ -208,9 +208,9 @@ Not in scope:
 | Open with `copilot` or `antigravity` | 400 naming the supported engines (`claude`, `codex`) | 06 |
 | Open from a caller that sends a live run token (an agent) | 403 | 07 |
 | Preset unknown, user file without `tier:`, or `tier: admin` | Status tier | 04 |
-| User file `pathly/prompts/chief/operator.md` without front matter | Status (the file overrides the built-in name) | 04 |
+| User file `tower/prompts/chief/operator.md` without front matter | Status (the file overrides the built-in name) | 04 |
 | No spawn host starts the tab within 30 s | session closed, token revoked | 06 |
-| Only `pathly-pty-host` is running (refuses interactive spawns) | its failed result closes the session | 06 |
+| Only `tower-pty-host` is running (refuses interactive spawns) | its failed result closes the session | 06 |
 | Server restarts with a chief open | at start every open session is closed and its token revoked | 07 |
 | Chief sends its revoked token | 401 `chief session closed`, never anonymous | 08 |
 | Chief token on an unlisted write (`/db/query`, `/skills/prompts`, `/chief/open`, `/comms/edit`) | 403 | 08 |
@@ -248,7 +248,7 @@ Not in scope:
 | `/comms/supersede` or `/comms/delete` on a directive without a chief token | 403 | 16 |
 | `BOARD.json` row with `binding: 1`, or a row for another board | hydrated with `binding = 0` and `author_source = "legacy"`, or skipped | 16 |
 | Newer ordinary decision on the same topic as a directive | listed below the standing-orders block; the directive still applies | 11 |
-| `pathly api` with `PATHLY_RUN_TOKEN` unset (or filtered by codex) | exit 2 naming the variable, no request | 17 |
+| `tower api` with `SKY_TOWER_RUN_TOKEN` unset (or filtered by codex) | exit 2 naming the variable, no request | 17 |
 | `POST /chief/open` with a built-in preset and no `prompt` | the built-in text is pasted | 17 |
 | `WITH x AS (...) INSERT ...` on `/db/query` | 400, nothing written | 02 |
 | Studio renames a goal another role posted | stored text changes and the stamp becomes the editor's | 03 |
@@ -268,9 +268,9 @@ Not in scope:
                       TERMINAL_SPAWN {interactive, submit:false}
                          │ /events/spawn only carries run_token
                          ▼
-                      [spawn host tab] PATHLY_RUN_TOKEN in env
+                      [spawn host tab] SKY_TOWER_RUN_TOKEN in env
                          │                    │ UserPromptSubmit
-                         │ pathly ... (HTTP)  ▼
+                         │ tower ... (HTTP)  ▼
                          │            POST /chief/human-messages
                          ▼                    │ hook secret
  [_log_request] ─► [chief_gate] ─► existing routes
@@ -317,7 +317,7 @@ that closes the session when the result arrives.
   `/comms/project/decompose`), which start plan-only planner or consultation agents, with any body
   that carries `prompt_override` or `stage_overrides` also needing `run`; B) posting goals and
   tasks only, so a Planner starts no agent at all. Chosen: A, the user's decision for the
-  Planner style. Why: decomposing is how a goal becomes a plan in Pathly, and the overrides are the
+  Planner style. Why: decomposing is how a goal becomes a plan in Sky Tower, and the overrides are the
   one way the caller's text reaches the spawned agents verbatim, so refusing them keeps the
   decomposers on their own skills. Build runs (`POST /runs`, goal start) and run control stay
   `run` and `stop`, which a Planner lacks.
@@ -397,32 +397,32 @@ that closes the session when the result arrives.
   closing `/events/spawn` itself needs the UI token (RRP-2b).
 - **Engines** — options: A) claude fully, codex in a read-only sandbox without human-message
   capture, others refused; B) claude only. Chosen: A. Why: the brief lets the user pick the
-  engine; codex passes `PATHLY_RUN_TOKEN` to its commands by default, `--sandbox read-only` keeps it
+  engine; codex passes `SKY_TOWER_RUN_TOKEN` to its commands by default, `--sandbox read-only` keeps it
   from editing files and makes it ask before each command, and the cited-answer rule fails closed
   when no human message exists.
 - **The chief's claude permissions** — options: A) claude starts with `--restricted` (no user,
   project or local settings files; managed settings and `--settings` still apply) and `--tools
-  Bash,Read,Glob,Grep`, plus a session settings file that allows `Bash(pathly *)` and denies
+  Bash,Read,Glob,Grep`, plus a session settings file that allows `Bash(tower *)` and denies
   `Edit`, `Write`, `NotebookEdit`, `Agent`, `CronCreate`, `Workflow`, `WebFetch`, `WebSearch`,
-  `Read(~/.pathly/**)`, `Bash(curl *)` and `Bash(wget *)`, with no permission-bypass flag,
+  `Read(~/.sky-tower/**)`, `Bash(curl *)` and `Bash(wget *)`, with no permission-bypass flag,
   `--strict-mcp-config` and an empty MCP config; B) the settings file alone, on top of whatever
   the user's and project's settings load. Chosen: A (revised 2026-10-14; B was the earlier
   choice). Why: allow rules from every loaded settings file merge, so under B a user or project
   rule such as `Bash(python3 *)` or `WebFetch` lets the chief reach the server without its token,
   and anonymous loopback callers are unrestricted until RRP-2b. Under A only the chief's own rules
-  apply, every Bash command other than `pathly …` asks the human, and no user or project MCP
-  server (Serena's edit tools, the `pathly-fsm` MCP) reaches it. If the installed claude does not
+  apply, every Bash command other than `tower …` asks the human, and no user or project MCP
+  server (Serena's edit tools, the `tower-fsm` MCP) reaches it. If the installed claude does not
   fire the `--settings` hook under `--restricted`, ticket 06 uses `--setting-sources` with an
   empty value instead. Cost: the chief does not get the user's own hooks either (the stop-hook
   billing fallback and daycap's guard among them).
 
-- **What a citation proves** — options: A) the chief sends only `cite`; Pathly relays the cited
+- **What a citation proves** — options: A) the chief sends only `cite`; Sky Tower relays the cited
   message's text itself, each message citable once, no `answer` text or `option_id` from the
   chief; B) the chief sends the answer and it must equal the cited text, verbatim; C) the cited
   message only has to exist and come after the question. Chosen: A (revised 2026-10-14; B was
   chosen after the independent review of 2026-10-13). Why: under C a chief can cite the user's
   "ok" and relay any answer it likes, and reuse one citation for every question. Under B the
-  chief retypes the user's words inside a shell-quoted JSON argument to `pathly api`, and quoting
+  chief retypes the user's words inside a shell-quoted JSON argument to `tower api`, and quoting
   slips (apostrophes, quotes, line breaks) refuse honest answers; under A the chief never
   supplies answer text, so it cannot change it. The cost: the whole cited message reaches the
   agent as typed (a message that also tells the chief to do something reaches the agent whole),
@@ -444,7 +444,7 @@ that closes the session when the result arrives.
   Chosen: A. Why: an injected or confused chief can start runs in a loop while the user is away.
   A start the route answers with a 4xx started nothing, so it gives its slot back; a 2xx or 5xx
   keeps it.
-- **Usable in round one** — options: A) a generic `pathly api` command and three short built-in
+- **Usable in round one** — options: A) a generic `tower api` command and three short built-in
   texts now, the friendly commands in round two; B) everything in round two. Chosen: A. Why:
   under B round one ends with a chief that has no allowed way to call the API (curl is denied
   and every other command asks).
@@ -452,8 +452,8 @@ that closes the session when the result arrives.
   every style text, built-in or user file; B) the rules written into each style text; C) the
   existing worker fragments. Chosen: A (2026-10-14). Why: style texts are user-editable, so under
   B a saved Operator style could drop the cite rule or the prompt-injection paragraph. Fragments
-  are Pathly's un-editable layer (root `CLAUDE.md`), so the chief's prompt goes through one like
-  every other prompt Pathly sends. C does not fit: the worker fragments teach `curl`, which the
+  are Sky Tower's un-editable layer (root `CLAUDE.md`), so the chief's prompt goes through one like
+  every other prompt Sky Tower sends. C does not fit: the worker fragments teach `curl`, which the
   chief is denied, and a one-shot `AGENT_DONE` completion that a long-lived session never
   writes.
 
@@ -466,10 +466,10 @@ that closes the session when the result arrives.
 - `POST /chief/close` `{project_root}` → 200 `{closed: true|false}`.
 - `GET /chief/session?project_root=` → `{open, run_id, tab_id, tier, engine, opened_at,
   runs_started, max_runs_per_session, max_cost_usd_per_run}`.
-- `pathly api <METHOD> <path> [<json> | -]` → prints the body; exit 0 on 2xx, 1 otherwise, 2 on
-  usage or a missing `PATHLY_RUN_TOKEN`. `pathly help`.
+- `tower api <METHOD> <path> [<json> | -]` → prints the body; exit 0 on 2xx, 1 otherwise, 2 on
+  usage or a missing `SKY_TOWER_RUN_TOKEN`. `tower help`.
 - Answers from a chief token carry only `cite: <human message id>` (no `answer`, no `option_id`);
-  Pathly relays the cited message's text. `/comms/acknowledge` on a human escalation carries
+  Sky Tower relays the cited message's text. `/comms/acknowledge` on a human escalation carries
   `cite`.
 - `POST /chief/human-messages` `{run_id, hook_secret, text, session_id, relayed?}` → 201 `{id,
   kind}`; 403 bad secret or a `session_id` that is not the chief's claude session; 404 no open
@@ -485,9 +485,9 @@ that closes the session when the result arrives.
   `chief-connect` fragment. Claude `argv`: `claude --restricted --tools Bash,Read,Glob,Grep
   --settings <file> --mcp-config <empty> --strict-mcp-config --session-id <uuid> [--model <m>]`.
   `run_token` is present only on the `/events/spawn` copy of any spawn.
-- Hook: `<python> -m pathly_hooks.chief_prompt --run-id <id> --secret-file <path> --port <port>`;
+- Hook: `<python> -m sky_tower_hooks.chief_prompt --run-id <id> --secret-file <path> --port <port>`;
   reads the UserPromptSubmit JSON on stdin (`prompt`, `session_id`); for a `human` message prints
-  `Pathly recorded this as human message <id>; cite it with cite=<id> when you relay an answer.`
+  `Sky Tower recorded this as human message <id>; cite it with cite=<id> when you relay an answer.`
   and always exits 0.
 - Tables: `chief_sessions(run_id PK, project_root, preset, tier, engine, tab_id,
   cli_session_id, hook_secret_hash, settings_dir, opened_at, closed_at, close_reason)`,
@@ -518,8 +518,8 @@ that closes the session when the result arrives.
 
 - A chief that drops its token is anonymous, and anonymous loopback callers can still do
   everything until RRP-2b. Mitigation: the claude chief loads no user or project settings
-  (restricted mode) and pre-allows only `Bash(pathly *)`, so any other command asks the human,
-  and `WebFetch` is not among its tools; `pathly api` (ticket 17) refuses to run without the
+  (restricted mode) and pre-allows only `Bash(tower *)`, so any other command asks the human,
+  and `WebFetch` is not among its tools; `tower api` (ticket 17) refuses to run without the
   token.
 - UserPromptSubmit also fires on scheduled tasks, background subagents reporting back and
   messages from other sessions (docs: hooks), so a cross-session message from a worker's claude
@@ -529,18 +529,18 @@ that closes the session when the result arrives.
   session id; ticket 09 measures whether it can be labelled `relayed`, and if not it stays an
   open question in map.md.
 - The hook secret file is readable by the user's processes. Mitigation: mode 0600, a `Read` deny
-  rule for `~/.pathly/**` (and restricted mode confines Read to the working directories), deleted
+  rule for `~/.sky-tower/**` (and restricted mode confines Read to the working directories), deleted
   when the session closes.
-- The chief session is not billed in round one: Studio sets `PATHLY_GATE_BILLED` for runner tabs,
+- The chief session is not billed in round one: Studio sets `SKY_TOWER_GATE_BILLED` for runner tabs,
   the result callback has no `RunnerState` for the chief's topic, and restricted mode does not
   load the user's stop hook. An interactive claude tab prints no JSON cost summary, so the tab's
   output cannot bill it. Following the user's decision for cost, round two bills it from the
   claude transcript, which the stored `cli_session_id` locates (`map.md` § Round two, item 8).
 - A user-set codex `shell_environment_policy.ignore_default_excludes = false` strips
-  `PATHLY_RUN_TOKEN` from codex's commands (docs: codex config). Mitigation: the `pathly` CLI
+  `SKY_TOWER_RUN_TOKEN` from codex's commands (docs: codex config). Mitigation: the `tower` CLI
   (round two) reports the missing variable by name.
 
-- A chief can cite an unrelated later message; Pathly then relays the user's real words, but to
+- A chief can cite an unrelated later message; Sky Tower then relays the user's real words, but to
   the question the chief picked. The rule binds the words, not the intent. Mitigation: the user
   sees every relayed answer on the board; the acceptance test documents the limit.
 - Prompt injection: board text, artifacts and agent output reach the chief, and an Operator
@@ -567,7 +567,7 @@ Window 1060 px wide or more:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│ Pathly   my-app ▾   editor ▾        [cpu] [Chief 2] [HQ] [theme] [>_ ▾] [Update] │
+│ Sky Tower   my-app ▾   editor ▾        [cpu] [Chief 2] [HQ] [theme] [>_ ▾] [Update] │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -575,7 +575,7 @@ Narrower than 1060 px (`TOPBAR_COMPACT_BREAKPOINT`), the Chief button keeps its 
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│ Pathly   my-app ▾   editor ▾        [cpu] [icon 2] [HQ] [theme] [>_ ▾] [Update]  │
+│ Sky Tower   my-app ▾   editor ▾        [cpu] [icon 2] [HQ] [theme] [>_ ▾] [Update]  │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -595,9 +595,9 @@ shows. HQ is unchanged and opens its chat panel as today.
 │  Tier: Operator — starts and stops runs,   │
 │  answers agents, posts decisions           │
 │  ┌──────────────────────────────────────┐  │
-│  │ You are the Pathly chief. Use only   │  │
-│  │ the `pathly` commands. Start with    │  │
-│  │ `pathly inbox` and `pathly overview`.│  │
+│  │ You are the Sky Tower chief. Use only   │  │
+│  │ the `tower` commands. Start with    │  │
+│  │ `tower inbox` and `tower overview`.│  │
 │  └──────────────────────────────────────┘  │
 │  [ Save current as prompt ]                │
 │  2 waiting: 1 agent question, 1 decision   │

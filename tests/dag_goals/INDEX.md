@@ -4,7 +4,7 @@
 
 Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals read-model, PRD import.
 
-32 test file(s).
+33 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -39,4 +39,5 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_task_proof_window.py` | `supervisor/task_proof.wrap` on its own (build-proof 05) | 6 |
 | `test_task_proof_worktree.py` | A worktree task is proven in its worktree (parallel-lanes, Story 3, first criterion) | 10 |
 | `test_task_retry.py` | Tests for supervisor/task_retry.py — per-task retry/escalation + deadlock detection | 19 |
+| `test_task_stops_tell_the_person.py` | chief-autopilot-round-two 26: a task that stops on a question tells the person | 11 |
 | `test_task_waits_for_answer.py` | chief-autopilot 06: a single run's task parks on its open question and is freed by any answer | 10 |

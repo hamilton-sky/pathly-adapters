@@ -2,7 +2,7 @@
 
 **Date:** 2026-06-11
 **Branch:** `claude/rabbitcode-framework-review-pyz7hy`
-**Scope:** Evaluate the "rabbitcode" framework against `pathly-adapters` and identify
+**Scope:** Evaluate the "rabbitcode" framework against `sky-tower` and identify
 borrowable ideas, accounting for the new **Command Center / comms board** layer.
 
 ---

@@ -13,10 +13,19 @@ pipx install sky-tower
 
 ### Development install
 ```bash
-git clone <repo>
+git clone https://github.com/hamilton-sky/sky-tower.git
 cd sky-tower
 pip install -e ".[dev]"
 ```
+
+For an existing checkout, update the remote from the repository root. Use the SSH URL below if you already use SSH.
+
+```bash
+git remote set-url origin git@github.com:hamilton-sky/sky-tower.git
+git remote -v
+```
+
+For HTTPS, use `https://github.com/hamilton-sky/sky-tower.git` instead.
 
 ## Environment Variables
 

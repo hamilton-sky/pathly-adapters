@@ -36,7 +36,7 @@ posts); control *targets* one. Design docs in this folder:
 - `PO_NOTES.md` / `RESEARCH.md` — scope boundary + SSE/retention findings.
 
 ## 2. State (2026-07-31)
-Branch `feat/unified-control-plane` — **pushed to origin** (github.com/hamilton-sky/pathly-adapters).
+Branch `feat/unified-control-plane` — **pushed to origin** (github.com/hamilton-sky/sky-tower).
 7 commits. **P0 backend done and tested; frontend (e) is next.**
 
 | Commit | What |
