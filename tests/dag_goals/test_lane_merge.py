@@ -1105,4 +1105,4 @@ def test_a_refresh_forged_while_another_worktree_is_cut_is_not_vouched(tmp_path,
     assert result["outcome"] == "failed" and "## Merge" in result["error"]
     assert lane_registry.vouched(str(integrate)) == known
     park = lane_registry.take_park(RUN)
-    assert park and park["error_kind"] == "lane_merge"
+    assert park and "moved outside the supervisor" in park["reason"]
