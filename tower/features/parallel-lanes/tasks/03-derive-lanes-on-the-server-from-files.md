@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -637,3 +637,24 @@ would reformat /home/user/pl3/.feature-flow/lanes/parallel-lanes/lane-1/tests/da
 
 Oh no! 💥 💔 💥
 2 files would be reformatted, 787 files would be left unchanged.
+
+## Review findings (round 5, single review)
+
+Review round 3 of ticket 03 ($END = 0827e51 = HEAD). Worktree clean before and after; probes in /tmp/rv03r4.
+
+SPEC
+- Part A (test_lane_groups, check_file_size, tests/runner_supervisor + tests/dag_goals): MET (conductor)
+- Part B (test_spawn_workspace, tests/db/test_run_history_identity): MET (conductor)
+- Part C (test_pty_host_project_root, vitest spawnEnv, studio typecheck, tsc node config): MET (conductor)
+- Part D (test_worktree_isolation, test_isolation): MET (conductor); re-ran with test_mixed_isolation: 27 passed.
+- Part E (test_mixed_isolation, test_parallel_states_schema + test_fan_out): MET (conductor)
+- acceptance: failures are Story 1 attempts==1, Story 2 mixed-default (ticket 11), Stories 5-7; none charged here.
+- earlier findings: round 3 #1 (aborted drain leak) fixed; #2 (symlink) fixed; round 4 (black) fixed.
+- scope: OK. test first: OK (fa20cf0 before 9ffe752).
+
+QUALITY
+1. blocker supervisor/lane_registry.py (wait_turn) with scheduler.py's abort release: a task waiting its turn still spawns its agent after the run was aborted, in the shared tree beside another goal's overlapping running task. The abort release removes the waiter's placement; wait_turn wakes, finds `mine` None and returns True before checking stop(); _worker calls spawn_fn. Probe /tmp/rv03r4/probe_abort_waiter.py (non-git folder; other goal's shared placement holds src/shared.py; waiter on src/shared.py; quick task on src/api.py whose spawn sets abort): 3/3 runs `waiter spawns after abort: [('sched-…#1', True)]`. Orphan agent, claimed task, completion to an unread queue. Fix: in wait_turn a key that disappears while waiting returns False; check stop() before returning True; _worker checks abort_check() after wait_turn and before spawn_fn. Test: abort while a task waits behind another goal's overlapping shared task; spawn_fn never called for it.
+2. minor scheduler.py (abort release): removes a running shared task's placement while its agent may still be alive until abort kills it; another goal may claim the shared tree in that window. Acceptable if abort always kills terminals; note it in a comment/docstring.
+
+LEVEL: 3
+REVIEW: FAIL
