@@ -1,7 +1,7 @@
 # Story 3: Worktree tasks are proven in their worktree and merge one at a time behind the build gate
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 03
 Test first: yes
 Level: 3
@@ -146,3 +146,88 @@ exit 0
 ```
 
 ## Answer
+
+Work started at `40e10bbfa80e7762ce0781aedd7b0860c44a12f4`; test-only commit `5082667` (both
+parts' test files; at it `test_task_proof_worktree.py` had 5 failed / 2 passed, the check ran in
+the project root, and `test_lane_merge.py` failed on the missing `lane_registry` API).
+
+**Built**
+
+- Part A: `supervisor/task_proof.py` (`_begin` takes `lane_workspace.folder(run_id, root)` and
+  returns it; the window, `opened`, both snapshots, the floor scan, `charge` and
+  `run_task_checks` use it; windows overlap only when their folders' real paths match; 397
+  lines), `supervisor/task_footprint.py` (`remember` uses the window's folder),
+  `tests/dag_goals/test_task_proof_worktree.py` (7 tests).
+- Part B: `supervisor/lane_merge.py` (new: `wrap(spawn_fn, isolation=None)`, `park_text`),
+  `supervisor/lane_registry.py` (`placement`, the merge queue `join_merge_queue`/`merging`/
+  `leave_merge_queue`/`merge_queue`/`merge_history`, `merge_failed`/`merge_passed`, the run park
+  `park`/`parked`/`take_park`), `supervisor/lane_git.py` (`commit_merge`), `supervisor/drain.py`
+  (`tracker.wrap(lane_merge.wrap(task_proof.wrap(spawn_fn), isolation))`), `supervisor/fan_out.py`
+  (`_abort_check` also stops on `lane_registry.parked(state.run_id)`; 365 lines),
+  `supervisor/orchestrator_stage.py` (after `take_run_waits`: takes the park, posts the human
+  escalation, `_park("lane_merge", ...)`), `tests/dag_goals/test_lane_merge.py` (7 tests).
+- `tests/INDEX.md`, `tests/dag_goals/INDEX.md` regenerated.
+
+**Proof** (run fresh after the last edit)
+
+- Part A `python -m pytest tests/dag_goals/test_task_proof_worktree.py -q -p no:cacheprovider`:
+  7 passed, exit 0 (check runs with cwd in the worktree; a check needing the file the agent wrote
+  there passes; `## Footprint` names `src/stray.py`; a deleted test is `## Floor guard`, floor
+  `failed`, the project tree keeps the test; a builder feedback file under the run's storage in the
+  worktree is not charged (item 2: `board_home`/`stage_writes` are repo-relative to the main root,
+  which names the same paths in a worktree, so no change was needed); a shared task and a
+  worktree task at once are both clean, and a worktree task that writes the shared task's
+  declared path in its worktree is charged with it).
+- `python scripts/check_file_size.py`: "1094 source files checked; 16 known over 400 lines, none
+  new, none grown", exit 0.
+- Part B `python -m pytest tests/dag_goals/test_lane_merge.py -q -p no:cacheprovider`: 7 passed
+  (4 runs): history `[(a, merging), (a, merged), (b, merging), (b, merged)]` and both files on
+  `tower/<g>/integration`; red `verify.build` leaves no merge commit, `fail_reason` has `## Merge`
+  and the build output, integration worktree clean; planted conflict fails the second task's
+  first attempt (its retry prompt has `## Merge` naming `src/shared.py`), the retry's worktree
+  reads the first task's line and merges; a second conflict ends `parked`/`lane_merge` with one
+  escalation naming `tower/<g8>/<t8>` and the task id, no third attempt, worktree kept; a no-change
+  task completes with no merge commit and no `merging` step; a refused lease fails without
+  spawning and parks; `lane_git.commit_merge` makes a two-parent commit.
+- `python -m pytest tests/dag_goals tests/runner_supervisor tests/fsm_flows -q -p no:cacheprovider`:
+  1611 passed, 9 skipped, exit 0. `tests/consistency`: 95 passed. `black --check src/ tests/`,
+  mypy on the changed modules, `lint-imports`, bandit on the new code, `gen_test_index.py --check`:
+  clean.
+
+**Decisions**
+
+- `lane_merge.wrap` takes the drain's isolation as a second argument (the ticket's form plus one
+  keyword) and reaches the `WorktreeIsolation` through `MixedIsolation._worktree` (ticket 03's
+  handoff names it), for `recut` and `integrate_dir`. A worktree task is recognised by its
+  `lane_registry` placement (`place == worktree`, with path and branch), keyed by the run id.
+- The merge holds the goal's merge lock and, inside it, the drain's `WorktreeIsolation._lock`, so
+  an acquire's integration refresh (a `git merge` in the same integration worktree) never runs
+  during a stopped merge or `verify.build`. Order is always merge lock -> worktree lock.
+- A worktree commit that fails (a person's commit hook) counts as a failed merge with its output.
+- The failure count is per goal and task; it is cleared on a clean merge and when the run parks,
+  so a resumed run gives the task one recut again.
+- Parks have their own lock in `lane_registry`: `wait_turn` calls the abort predicate while holding
+  `_lock`, and `parked` under `_lock` deadlocked `test_when_worktrees_fail_at_runtime_an_overlapping_pair_still_waits`.
+- A refused lease parks naming the task's would-be branch `tower/<goal>/<task>`.
+
+**Shortcuts taken**
+
+- `lane_merge` reads two private attributes (`MixedIsolation._worktree`, `WorktreeIsolation._lock`)
+  because `mixed_isolation.py`/`worktree_isolation.py` are outside `Touches:`; a public accessor
+  there would be cleaner.
+- Holding the worktree lock during `verify.build` blocks the scheduler thread if it needs a new
+  worktree meanwhile (it waits for the build). Fine for short builds; a long build delays new
+  claims.
+- `git merge --abort` restores tracked files only; untracked files a red `verify.build` left in the
+  integration worktree stay there.
+- The merge queue, history (1000 steps per goal), failure counts and parks are in memory, like the
+  rest of `lane_registry`.
+
+**For later tickets**
+
+- Ticket 11: integration commits are `tower: merge task <id>`; `lane_registry.merge_queue(goal)`
+  should be empty before landing.
+- Ticket 14 Part A: show `lane_registry.merge_queue(goal_id)` (`[{task_id, step}]`, steps
+  `waiting`/`merging`) and `merge_history`.
+- Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` does not describe `lane_merge`, the
+  per-worktree proof or `error_kind: lane_merge` (not in this ticket's `Touches:`).

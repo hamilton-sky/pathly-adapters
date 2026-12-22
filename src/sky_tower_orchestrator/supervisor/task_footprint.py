@@ -332,7 +332,7 @@ def remember(
     from .spawn_window import _storage_path
 
     try:
-        root = str(state.project_root)
+        root = str(getattr(window, "root", "") or state.project_root)
         storage = _storage_path(state)
         charge(
             root,

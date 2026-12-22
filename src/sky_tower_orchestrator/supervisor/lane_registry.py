@@ -10,11 +10,17 @@ schedulers cannot both put overlapping tasks there. A shared placement that had 
 is marked refused with its reason. Also kept: the worktree tasks of each goal that have not landed
 yet, so a task that depends on one is put in a worktree too. Thread-safe, in memory, cleared on
 restart like ``file_claims``.
+
+``lane_merge`` keeps each goal's merge queue here: a task joins it ``waiting``, takes the goal's
+merge lock ``merging`` and leaves it ``merged``, ``failed`` (``merge_history`` keeps the order,
+bounded), with the count of failed merges per task; and the park of an FSM run whose task failed
+its merge twice, which ``fan_out``'s abort predicate reads and ``orchestrator_stage`` takes.
 """
 
 from __future__ import annotations
 
 import threading
+from collections import deque
 from typing import Callable, Optional
 
 from . import file_claims
@@ -25,6 +31,19 @@ _placements: dict[str, dict] = {}
 _seq = [0]
 _refused: dict[str, str] = {}
 _unlanded: dict[str, set[str]] = {}
+_merge_locks: dict[str, threading.Lock] = {}
+_queue: dict[str, dict[str, str]] = (
+    {}
+)  # goal -> {task: "waiting"|"merging"}, in line order
+_history: dict[str, deque[tuple[str, str]]] = {}
+_merge_fails: dict[tuple[str, str], int] = {}
+_parks: dict[str, dict] = {}
+# Parks have a lock of their own: ``parked`` is read by an abort predicate, which ``wait_turn``
+# calls while it holds ``_lock``.
+_park_lock = threading.Lock()
+
+# How many merge steps ``merge_history`` keeps per goal.
+_HISTORY_LIMIT = 1000
 
 SHARED = "shared"
 WORKTREE = "worktree"
@@ -159,3 +178,90 @@ def landed(goal_id: str) -> None:
     """The goal's integration branch landed: none of its worktree tasks is pending any more."""
     with _lock:
         _unlanded.pop(goal_id, None)
+
+
+def placement(key: str) -> dict | None:
+    """A copy of ``key``'s placement, or None."""
+    with _lock:
+        found = _placements.get(key)
+        return dict(found) if found is not None else None
+
+
+# ── the merge queue ──────────────────────────────────────────────────────────
+
+
+def _step(goal_id: str, task_id: str, step: str) -> None:
+    """Record ``task_id``'s merge step (``_lock`` held)."""
+    _history.setdefault(goal_id, deque(maxlen=_HISTORY_LIMIT)).append((task_id, step))
+    if step in ("waiting", "merging"):
+        _queue.setdefault(goal_id, {})[task_id] = step
+    else:
+        _queue.get(goal_id, {}).pop(task_id, None)
+
+
+def join_merge_queue(goal_id: str, task_id: str) -> threading.Lock:
+    """Put ``task_id`` in its goal's merge queue (``waiting``); return the goal's merge lock."""
+    with _lock:
+        _step(goal_id, task_id, "waiting")
+        return _merge_locks.setdefault(goal_id, threading.Lock())
+
+
+def merging(goal_id: str, task_id: str) -> None:
+    """``task_id`` holds its goal's merge lock."""
+    with _lock:
+        _step(goal_id, task_id, "merging")
+
+
+def leave_merge_queue(goal_id: str, task_id: str, result: str) -> None:
+    """``task_id`` left the queue with ``result`` (``merged`` or ``failed``)."""
+    with _lock:
+        _step(goal_id, task_id, result)
+
+
+def merge_queue(goal_id: str) -> list[dict]:
+    """The tasks in the goal's merge queue now, in line order: ``{task_id, step}``."""
+    with _lock:
+        queued = _queue.get(goal_id, {})
+        return [{"task_id": t, "step": step} for t, step in queued.items()]
+
+
+def merge_history(goal_id: str) -> list[tuple[str, str]]:
+    """The goal's merge steps ``(task_id, step)``, oldest first."""
+    with _lock:
+        return list(_history.get(goal_id, ()))
+
+
+def merge_failed(goal_id: str, task_id: str) -> int:
+    """Count a failed merge of ``task_id``; how many it has had now."""
+    with _lock:
+        key = (goal_id, task_id)
+        _merge_fails[key] = _merge_fails.get(key, 0) + 1
+        return _merge_fails[key]
+
+
+def merge_passed(goal_id: str, task_id: str) -> None:
+    """Forget ``task_id``'s failed merges (it merged, or its run parked on them)."""
+    with _lock:
+        _merge_fails.pop((goal_id, task_id), None)
+
+
+# ── parks ────────────────────────────────────────────────────────────────────
+
+
+def park(run_id: str, record: dict) -> None:
+    """Park the FSM run ``run_id`` on ``record`` (``task_id``, ``branch``, ``reason``); the
+    first park of a run is kept."""
+    with _park_lock:
+        _parks.setdefault(str(run_id), dict(record))
+
+
+def parked(run_id: str) -> bool:
+    """True when the FSM run ``run_id`` has a park nobody took yet."""
+    with _park_lock:
+        return str(run_id or "") in _parks
+
+
+def take_park(run_id: str) -> dict | None:
+    """The FSM run's park, cleared once read; None when it has none."""
+    with _park_lock:
+        return _parks.pop(str(run_id or ""), None)

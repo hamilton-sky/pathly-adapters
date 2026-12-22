@@ -240,7 +240,7 @@ def _drain(
     that still wait (``task_waits.still_waiting``).
     """
     import sky_tower_orchestrator.supervisor as _sup
-    from sky_tower_orchestrator.supervisor import consult_wait
+    from sky_tower_orchestrator.supervisor import consult_wait, lane_registry
     from sky_tower_orchestrator.supervisor.drain import drain_frontier
     from sky_tower_orchestrator.supervisor.task_wait_outcome import note_run_waits
 
@@ -263,8 +263,10 @@ def _drain(
         )
 
     def _abort_check() -> bool:
-        # ONLY the FSM's own abort — drain_frontier folds the cost cap in, so neither
-        # caller can forget it.
+        # The FSM's own abort, or a lane merge that parked the run — drain_frontier folds
+        # the cost cap in, so neither caller can forget it.
+        if lane_registry.parked(getattr(state, "run_id", "") or ""):
+            return True
         return bool(getattr(state, "_abort_flag", False))
 
     def _drain_once(tracker=None):

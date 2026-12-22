@@ -153,6 +153,12 @@ def merge(folder: str, ref: str, message: str, *, commit: bool = True) -> Done:
     )
 
 
+def commit_merge(folder: str, message: str) -> Done:
+    """``git commit -m <message>`` in ``folder``: concludes a merge stopped by ``--no-commit``
+    with what the merge staged only (nothing else is added)."""
+    return run(folder, *IDENTITY, "commit", "-q", "-m", message)
+
+
 def merge_abort(folder: str) -> Done:
     return run(folder, "merge", "--abort")
 
