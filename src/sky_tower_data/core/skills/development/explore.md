@@ -24,7 +24,7 @@ Do NOT use to debug a known bug — use `debug` instead.
 ## File structure
 
 ```
-tower/explorations/<topic>/
+tower/project/explorations/<topic>/
   EXPLORE.md          ← session log: question, findings, file:line refs, open threads
   TRACE.md            ← scout output: code path traced, files visited
   CONCLUSIONS.md      ← what was learned; recommendation (build/don't build/investigate more)
@@ -40,7 +40,7 @@ If `$ARGUMENTS` is blank: ask "What do you want to explore? (used as folder name
 
 Store the topic as `TOPIC`.
 
-Write `tower/explorations/<topic>/EXPLORE.md`:
+Write `tower/project/explorations/<topic>/EXPLORE.md`:
 
 ```markdown
 # Exploration — <topic>

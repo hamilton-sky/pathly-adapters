@@ -16,7 +16,7 @@ Use `debug` instead if the root cause is unknown.
 ## File structure
 
 ```
-tower/fixes/<fix-name>/
+tower/project/fixes/<fix-name>/
   ISSUE.md      ← what is broken and where (written at skill entry)
   FIX.md        ← what changed and why (written by builder)
   feedback/
@@ -32,7 +32,7 @@ Parse `$ARGUMENTS`: the first non-keyword word is `FIX_NAME` (used as folder nam
 
 If `$ARGUMENTS` is blank: ask "Describe the issue in a few words (used as folder name)."
 
-Write `tower/fixes/<FIX_NAME>/ISSUE.md`:
+Write `tower/project/fixes/<FIX_NAME>/ISSUE.md`:
 
 ```markdown
 # Issue — <fix-name>
@@ -85,16 +85,16 @@ On **[1] Run**: execute the agent returned by the FSM.
 
 **SCOPING (scout):** spawn `scout` with the prompt:
 ```
-Read ISSUE.md at tower/fixes/<FIX_NAME>/ISSUE.md.
+Read ISSUE.md at tower/project/fixes/<FIX_NAME>/ISSUE.md.
 Locate the code responsible for the described behaviour.
 List the files and functions that need to change. Keep it brief — this is a fast fix.
 ```
 
 **FIXING (builder):** spawn `builder` with the prompt:
 ```
-Read tower/fixes/<FIX_NAME>/ISSUE.md and the scout findings above.
+Read tower/project/fixes/<FIX_NAME>/ISSUE.md and the scout findings above.
 Apply the minimal correct fix. Do not refactor beyond the fix.
-Write tower/fixes/<FIX_NAME>/FIX.md when done:
+Write tower/project/fixes/<FIX_NAME>/FIX.md when done:
   ## What changed
   [files and lines modified]
   ## Why
@@ -103,9 +103,9 @@ Write tower/fixes/<FIX_NAME>/FIX.md when done:
 
 **VERIFYING (tester):** spawn `tester` with the prompt:
 ```
-Read tower/fixes/<FIX_NAME>/FIX.md.
+Read tower/project/fixes/<FIX_NAME>/FIX.md.
 Run the relevant tests for the changed files.
-If tests fail, write tower/fixes/<FIX_NAME>/feedback/TEST_FAILURES.md and halt.
+If tests fail, write tower/project/fixes/<FIX_NAME>/feedback/TEST_FAILURES.md and halt.
 If all pass, confirm clean.
 ```
 

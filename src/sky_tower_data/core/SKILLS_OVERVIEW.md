@@ -527,7 +527,7 @@ debug <symptom>
       │
       ▼
   INVESTIGATING
-  Create tower/debugs/<symptom>/
+  Create tower/project/debugs/<symptom>/
   Write SYMPTOM.md
       │
       ▼

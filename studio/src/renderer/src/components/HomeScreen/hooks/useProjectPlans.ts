@@ -6,8 +6,8 @@ import type { PlanRow, ProjectPlans } from '../types'
 
 const ROOTS: Array<{ subdir: string; flowType: 'team' | 'debug' | 'explore' }> = [
   { subdir: 'tower/features',     flowType: 'team'    },
-  { subdir: 'tower/debugs',       flowType: 'debug'   },
-  { subdir: 'tower/explorations', flowType: 'explore' },
+  { subdir: 'tower/project/debugs',       flowType: 'debug'   },
+  { subdir: 'tower/project/explorations', flowType: 'explore' },
 ]
 
 async function scanRoot(

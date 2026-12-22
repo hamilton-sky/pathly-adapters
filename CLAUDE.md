@@ -165,6 +165,9 @@ tower/pipeline-walkthrough/<slug>/  point-in-time pipeline records (never sync t
 # Retired (board-scoped-storage P2+P3): the shared top-level buckets tower/debugs/,
 # tower/explorations/, tower/fixes/ — runs now nest under their board
 # (features/<f>/<kind>/<slug> or project/<kind>/<slug>); discovery no longer scans the old roots.
+# A debug, explore or quick-fix run started with a bare topic (an interactive /tower skill,
+# tower-fsm-call) has no board, so its flow's storage_path puts it on the project board:
+# tower/project/<kind>/<topic>/.
 ~/.sky-tower/                         GLOBAL scope (cross-project): tower.db, lessons/, global/BOARD.json
 
 # Legacy, still resolved for back-compat: tower/plans/<name>/
