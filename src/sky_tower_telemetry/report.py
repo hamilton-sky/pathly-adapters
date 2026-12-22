@@ -32,7 +32,11 @@ def _adapter_for(entry: dict) -> str:
 
 def main() -> None:
     if sys.argv[1:2] in (["-h"], ["--help"]):
-        print("Usage: tower-tokens\n\nShow the token use recorded in " + str(ACTIVITY_FILE) + ".")
+        print(
+            "Usage: tower-tokens\n\nShow the token use recorded in "
+            + str(ACTIVITY_FILE)
+            + "."
+        )
         return
     if not ACTIVITY_FILE.exists():
         print(
