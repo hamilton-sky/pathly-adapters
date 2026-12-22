@@ -1,7 +1,7 @@
 # Story 3: Worktree tasks are proven in their worktree and merge one at a time behind the build gate
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 03
 Test first: yes
 Level: 3
@@ -231,3 +231,28 @@ the project root, and `test_lane_merge.py` failed on the missing `lane_registry`
   `waiting`/`merging`) and `merge_history`.
 - Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` does not describe `lane_merge`, the
   per-worktree proof or `error_kind: lane_merge` (not in this ticket's `Touches:`).
+
+## Review findings (round 1, single review)
+
+Review of ticket 09 over 40e10bb..7126bc0 ($END = HEAD). Read ticket at 40e10bb, not the Answer. No files left in worktree; probes in /tmp/rv09.
+
+SPEC
+- Part A: pytest tests/dag_goals/test_task_proof_worktree.py passes: MET (conductor); listed coverage present.
+- Part A: python scripts/check_file_size.py passes: MET (conductor); task_proof.py 397.
+- Part A: existing tests under tests/dag_goals pass: MET (conductor).
+- Part B: pytest tests/dag_goals/test_lane_merge.py passes: MET (conductor); listed coverage present.
+- Part B: check_file_size passes: MET (conductor); fan_out.py 365.
+- Part B: pytest tests/dag_goals tests/runner_supervisor tests/fsm_flows passes: MET (conductor).
+- scope: OK (map.md/learnings.md bookkeeping).
+- test first: OK (5082667).
+
+QUALITY
+1. blocker supervisor/lane_merge.py (_merge): the merged commit is not checked against the proven work. task_proof proves the worktree's working tree; lane_merge runs commit_all on whatever HEAD is, then merges ref tower/<goal>/<task>, which the agent can move. Probe /tmp/rv09/probe.py (real WorktreeIsolation): agent commits src/evil.py on its branch, then `git checkout -b decoy HEAD~1` and writes declared src/ok.py; status shows only `?? src/ok.py`, proof clean, outcome success, integration got src/a.py and src/evil.py, not src/ok.py. Fix: supervisor builds the task commit itself from the proven after-snapshot tree (lane_git.commit_tree with the cut commit recorded at acquire as parent, update_ref the branch, merge that commit); at least refuse (## Merge) unless HEAD is refs/heads/<branch> and the branch tip tree equals the proven snapshot. Test: agent switches branch / moves the ref.
+2. major lane_merge.py: an agent can move the goal's integration branch itself (shared refs: `git update-ref refs/heads/tower/<goal>/integration ...` from its worktree, or commit in the integrate folder), skipping the merge lock and verify.build. Fix: record the integration head after each supervisor merge/refresh; before the next merge, if the head differs, park the run (lane_merge), like reviewer_unchanged.
+3. major supervisor/task_proof.py (_begin/_judge): a worktree task's proof only looks in its worktree; if its agent writes into the project root, its own proof misses it, and a concurrent shared-tree task (separate window) is charged with those paths instead. Fix: for a worktree task also snapshot the project root and fail it on changes no running shared task declared, or at least keep those paths from being charged to shared tasks. Add a test.
+4. minor lane_merge.py: WorktreeIsolation._lock held through verify.build blocks every worktree acquire and the scheduler's acquire step. Hold it only for merge + abort/commit.
+5. minor lane_registry.py: _parks entries removed only by orchestrator_stage; clear when the run ends any other way.
+6. minor lane_merge.py: commit_all `git add -A` commits files the footprint lets through (htmlcov, exports, feedback files, unignored *.tsbuildinfo) into integration.
+
+LEVEL: 3
+REVIEW: FAIL
