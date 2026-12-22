@@ -107,14 +107,17 @@ def test_setup_runs_once_in_each_new_worktree_and_the_integration_worktree(
     assert lanes.host.of(ids["C"])[0].notes["marker"] is True
     assert lanes.host.of(ids["D"])[0].notes["marker"] is True
     assert lanes.host.of(ids["A"])[0].notes["marker"] is False
+    # ``verify.build`` judges a scratch checkout of the merged tree, set up before each build.
     lines = log_lines(log)
-    first_setup = lines.index(("setup", integrate_dir(root, goal)))
-    verifies = [
-        i
-        for i, line in enumerate(lines)
-        if line == ("verify", integrate_dir(root, goal))
+    builds = [
+        (i, cwd)
+        for i, (kind, cwd) in enumerate(lines)
+        if kind == "verify" and os.path.basename(cwd).startswith("tower-build-")
     ]
-    assert verifies and min(verifies) > first_setup, lines
+    assert builds, lines
+    first_setup = lines.index(("setup", integrate_dir(root, goal)))
+    assert builds[0][0] > first_setup, lines
+    assert all(("setup", cwd) in lines[:i] for i, cwd in builds), lines
     assert result.get("status") == "done", result
 
 

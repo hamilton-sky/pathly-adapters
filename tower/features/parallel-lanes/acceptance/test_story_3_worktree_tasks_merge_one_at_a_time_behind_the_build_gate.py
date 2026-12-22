@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from lanes_acceptance_support import (
     LOG_CWD,
     append,
@@ -174,7 +176,10 @@ def test_a_red_build_in_the_integration_worktree_fails_the_attempt_and_reruns_it
     assert spawns[1].where == lane_dir(root, goal, d)
     assert "v02 = 'C'" in spawns[1].notes["shared"]
     assert "BAD" not in spawns[1].notes["shared"]
-    assert any(cwd == integrate_dir(root, goal) for kind, cwd in log_lines(log))
+    # It ran in a scratch checkout of the merged tree, never in the integration worktree.
+    builds = [cwd for kind, cwd in log_lines(log)]
+    assert any(os.path.basename(cwd).startswith("tower-build-") for cwd in builds)
+    assert integrate_dir(root, goal) not in builds
     assert task_row(d)["task_status"] == "done"
     assert result.get("status") == "done", result
     shared = (root / "src" / "shared.py").read_text(encoding="utf-8")

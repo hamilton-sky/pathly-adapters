@@ -86,7 +86,10 @@ def test_a_path_the_other_running_task_declared_is_not_charged(tmp_path, lanes):
     assert "src/stray_first.py" in footprint
     assert "src/other.py" not in footprint
     assert task_row(second)["task_status"] == "done"
-    assert task_row(second)["attempts"] == 1
+    # The second is not charged the path the first declared. (It may still be sent back for the
+    # undeclared stray, which a shared tree cannot pin on one agent.)
+    for text in [s.prompt for s in b[1:]] + [task_row(second)["fail_reason"] or ""]:
+        assert "src/api.py" not in (section(text, "Footprint") or "")
 
 
 # A task that declares no `files` is not footprint-checked.
