@@ -225,7 +225,9 @@ def test_a_lane_landing_park_keeps_only_the_integration_branch_and_a_resume_land
     assert result["error"] == "lane_landing", result
     assert _worktrees(root) == [os.path.realpath(root)]
     assert _branches(root) == [f"tower/{goal[:8]}/integration"]
-    assert _refs(root) == []
+    assert _refs(root) == [
+        f"refs/tower/{goal[:8]}/base"
+    ]  # kept with the branch for a resume
     assert not _goal_dir(root, goal).exists()
 
     # The person puts the path back and resumes: the kept branch lands, then goes.
@@ -236,6 +238,59 @@ def test_a_lane_landing_park_keeps_only_the_integration_branch_and_a_resume_land
     assert state.status == "done", (state.status, state.error_kind)
     shared = (root / "src" / "shared.py").read_text(encoding="utf-8")
     assert f"v02 = {C_VALUE}\n" in shared and f"v18 = {D_VALUE}\n" in shared
+    _assert_gone(root, goal)
+
+
+def test_a_resume_after_a_lane_landing_park_runs_new_worktree_tasks_and_lands_them(
+    tmp_path, monkeypatch
+):
+    """Review round 1: the park keeps the base ref with the integration branch.
+
+    Without it the resume's refresh is not vouched, so the next worktree merge parked
+    ``lane_merge`` and every later resume parked again.
+    """
+    from sky_tower_orchestrator import supervisor
+    from sky_tower_orchestrator.supervisor import lane_land
+
+    root = _project(tmp_path)
+    goal = _goal()
+    c = _task(goal, "C: set the first limit", ["src/shared.py"])
+    d = _task(goal, "D: set the last limit", ["src/shared.py"])
+    original = (root / "src" / "shared.py").read_text(encoding="utf-8")
+    real_land = lane_land.land
+    edit = [True]
+
+    def person_edits_first(state, goal_id):
+        if edit:
+            edit.clear()
+            _set_line(root, 2, "'PERSON'")
+        return real_land(state, goal_id)
+
+    monkeypatch.setattr(lane_land, "land", person_edits_first)
+    steps = {
+        c: lambda f: _set_line(f, 2, C_VALUE),
+        d: lambda f: _set_line(f, 18, D_VALUE),
+    }
+    result, topics = _start_goal(root, goal, steps, monkeypatch)
+    assert result["error"] == "lane_landing", result
+
+    (root / "src" / "shared.py").write_text(original, encoding="utf-8")
+    e = _task(goal, "E: set a middle limit", ["src/shared.py"])
+    f = _task(goal, "F: set another middle limit", ["src/shared.py"])
+    steps[e] = lambda w: _set_line(w, 8, "'E'")
+    steps[f] = lambda w: _set_line(w, 12, "'F'")
+    finished = threading.Event()
+    state = supervisor.resume_parked_run(topics[0], on_done=lambda *_: finished.set())
+    assert finished.wait(150), state.status
+    assert state.status == "done", (state.status, state.error_kind)
+    shared = (root / "src" / "shared.py").read_text(encoding="utf-8")
+    for line in (
+        f"v02 = {C_VALUE}\n",
+        "v08 = 'E'\n",
+        "v12 = 'F'\n",
+        f"v18 = {D_VALUE}\n",
+    ):
+        assert line in shared, (line, shared)
     _assert_gone(root, goal)
 
 
