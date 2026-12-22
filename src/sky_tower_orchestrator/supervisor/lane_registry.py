@@ -28,8 +28,6 @@ import threading
 from collections import deque
 from typing import Callable, Optional
 
-from sky_tower_orchestrator.proof import tree
-
 from . import file_claims, lane_git
 
 _lock = threading.Lock()
@@ -49,6 +47,7 @@ _parks: dict[str, dict] = {}
 # calls while it holds ``_lock``.
 _park_lock = threading.Lock()
 _vouched: dict[str, tuple[str, str]] = {}
+_made: dict[str, tuple[str, str]] = {}
 _proven: dict[str, str] = {}
 # (seq, project_root, files) of the latest shared placements.
 _shared_log: deque[tuple[int, str, list]] = deque(maxlen=1000)
@@ -252,40 +251,32 @@ def vouch(integrate: str, head: str, base: str) -> None:
         _vouched[os.path.realpath(integrate)] = (head, base)
 
 
+def made(integrate: str, head: str, base: str) -> None:
+    """``WorktreeIsolation`` itself refreshed ``integrate`` to ``head`` on base ``base``."""
+    with _lock:
+        _made[os.path.realpath(integrate)] = (head, base)
+
+
 def vouched(integrate: str) -> tuple[str, str] | None:
     """``(head, base)`` the supervisor last vouched for in ``integrate``, or None."""
     with _lock:
         return _vouched.get(os.path.realpath(integrate))
 
 
-def _refreshes(folder: str, known: tuple[str, str], head: str, base: str) -> bool:
-    """True when ``head`` and ``base`` are ``known`` (head, base), or a refresh of them: a merge
-    of that head and a new base commit cut on that base, with the tree merging them makes.
-    """
-    if head == known[0]:
-        return base == known[1]
-    return (
-        lane_git.parents(folder, head) == [known[0], base]
-        and lane_git.parents(folder, base) == [known[1]]
-        and lane_git.merge_tree(folder, known[0], base)
-        == lane_git.tree_of(folder, head)
-    )
-
-
 def look(integrate: str, base_ref: str, before: tuple[str, ...], cut: bool) -> None:
     """After an acquire (the drain's worktree lock held from before it), vouch for the
     integration head and base it left only when the supervisor made them: ``before`` (the
     branch tip and base read before the acquire) has no tip (the acquire made the branch);
-    nothing is vouched yet (the first look); or the acquire ``cut`` a worktree (so it
-    refreshed), ``before[:2]`` is the vouched pair and the head is a refresh of it whose new
-    base is the project tree (``before[2]``) now: a base forged during the cut holds what the
-    tree never had. Anything else keeps the vouch, so the next merge parks."""
+    nothing is vouched yet (the first look); or the acquire ``cut`` a worktree, ``before`` is
+    the vouched pair and the pair now is unchanged or the refresh ``WorktreeIsolation``
+    recorded making (``made``; a pair an agent forged during the cut was never recorded).
+    Anything else keeps the vouch, so the next merge parks."""
     head = lane_git.out(lane_git.rev_parse(integrate, "HEAD"))
     base = lane_git.out(lane_git.rev_parse(integrate, base_ref)) or ""
     known = vouched(integrate)
-    fresh = cut and before[:2] == known and _refreshes(integrate, known, head, base)
-    if fresh and (head, base) != known and len(before) > 2:
-        fresh = lane_git.tree_of(integrate, base) == tree.snapshot(before[2])
+    with _lock:
+        mine = _made.pop(os.path.realpath(integrate), None)
+    fresh = cut and before == known and (head, base) in (known, mine)
     if head and (not before[0] or known is None or fresh):
         vouch(integrate, head, base)
 

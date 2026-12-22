@@ -366,7 +366,7 @@ class _Guarded:
             before = tuple(
                 lane_git.out(lane_git.rev_parse(root, ref)) or ""
                 for ref in (f"refs/heads/{names.integration_branch}", names.base_ref)
-            ) + (root,)
+            )
             recut = getattr(worktree, "_recut", ())
             cuts = task_id in recut or not names._is_worktree(path)
             ws = self._inner.acquire(task, state)

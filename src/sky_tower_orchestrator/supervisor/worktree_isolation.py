@@ -28,7 +28,7 @@ import threading
 
 from sky_tower_orchestrator.proof import tree
 
-from . import lane_git
+from . import lane_git, lane_registry
 from .isolation import TaskWorkspace
 
 logger = logging.getLogger("tower.worktree_isolation")
@@ -163,6 +163,8 @@ class WorktreeIsolation:
         self._git_ok(
             lane_git.update_ref(self._root, self.base_ref, new), "git update-ref"
         )
+        head = lane_git.out(lane_git.rev_parse(self.integrate_dir, "HEAD")) or ""
+        lane_registry.made(self.integrate_dir, head, new)
 
     def _integration_head(self) -> str:
         """Create or refresh the integration worktree; return its ``HEAD``."""
