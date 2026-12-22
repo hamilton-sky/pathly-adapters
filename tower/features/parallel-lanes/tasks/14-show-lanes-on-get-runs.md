@@ -1,7 +1,7 @@
 # Story 8: The person and the chief see the lanes
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 09, 11
 Test first: yes
 Level: 2
@@ -113,3 +113,42 @@ exit 0
 ```
 
 ## Answer
+
+### Part A
+
+`GET /runs/<run_id>` now carries `lanes` (null unless the run has a live placement). The view is
+`supervisor/lane_view.view(run_id)`, not `lane_registry.view`: the registry is at the 400-line
+limit (396 now). `lane_registry` gained `set_max_workers` / `workers`, `held(key)` and a `key` on
+each placement; `MixedIsolation.acquire` records its `max_workers` (on every acquire, idempotent).
+
+To check:
+
+- `running` omits a task that is in the merge queue (listed there instead, as in the spec's UI
+  mock), one waiting its turn in the shared tree, and a refused lease: none of them runs an agent.
+- `path` is `.` for a shared-tree task.
+- The view reads the registry in several locked steps, not one; a poll can be a step stale.
+- No chief filter drops the field (`chief_field_reads` only judges the request).
+
+Outside Touches: `supervisor/lane_view.py` (new); `tests/http_api/test_runs_read.py` (its exact
+key set of the detail gained `lanes`, and asserts it is null).
+
+### Part B
+
+A `Lanes` tab on the run page (`LanesTab/`), shown only when `detail.lanes` is not null, with the
+running count; if the lanes end while it is open the page shows Stages. Lists are `<ul>`s named by
+their headings, place and merge state are words, a worktree's path and branch are a labelled list.
+
+To check:
+
+- Merge queue rows show state and short id only: the API's entries carry no text (the spec's UI
+  mock draws one).
+- The header's N is the running count, so a task that is merging is not in it.
+
+Outside Touches: `RunDetailPage/RunDetailPage.test.tsx` (new, for the tab).
+
+Tests run: only the story's files. Not run: the whole `tests/http_api` folder and the whole
+Studio suite, which the Done when names (the person's decision: CI runs them).
+
+Follow-ups: merge queue entries could carry the task text; the run page's tab buttons expose the
+selected tab by `data-active` only (no `aria-selected` / `aria-pressed`), for every tab; ticket 17
+documents `lanes` on `GET /runs/<id>`.
