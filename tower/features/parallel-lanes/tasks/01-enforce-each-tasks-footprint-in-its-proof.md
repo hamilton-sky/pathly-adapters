@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -580,5 +580,29 @@ Hardening against a deliberately hostile agent:
 5. minor (pre-existing): in a repo not ignoring __pycache__, running tests charges tests/__pycache__/*.pyc (untracked, not ignored, charged as written). Note for the plan.
 
 Level 3 probes: --ignore-submodules=none on both diff calls (all callers get it, no honest regression); real pytest/mypy/ruff caches no longer charged (only finding 5's .pyc); custom-named venv charged (1); forged marker outside cache folder hidden (2); cache-named folder inside src hidden, only that folder (3); embedded repo with diff.ignoreSubmodules now charged.
+
+REVIEW: FAIL
+
+## Review findings (round 9, single review)
+
+Reviewed 65c11fd..f372845 ($END = HEAD). Read the ticket at base and the Ask, Consulted and Review findings sections; not the Answer. Worktree clean.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Re-ran: 61 passed, incl. this round's cases.
+- `python scripts/check_file_size.py` passes: MET (conductor). tree.py 399, task_footprint.py 384, task_proof.py 392.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- scope: OK. test first: OK (250812c's forged-marker and stdlib-venv cases fail on 7a18b06, pass now).
+
+QUALITY
+Breaks Story 1's promise for honest work (remaining, not introduced this round):
+1. major src/sky_tower_orchestrator/proof/tree.py (`_TOOL_NAMES`, `_tool_folder`), used by task_footprint._drift: coverage.py writes a self-ignoring htmlcov/.gitignore ("# Created by coverage.py\n*\n") for an HTML report; htmlcov not in _TOOL_NAMES and coverage writes neither CACHEDIR.TAG nor pyvenv.cfg. Reproduced with wrap: an attempt writing only src/app.py plus htmlcov/.gitignore and htmlcov/index.html fails with `## Footprint ... ignored htmlcov/.gitignore`; lone task keeps base -> escalation. Fix: add htmlcov to _TOOL_NAMES and an htmlcov case to test_a_tool_cache_the_repo_does_not_ignore_writing_its_own_gitignore_passes. Not verified: other tools (pixi .pixi/).
+
+Hardening (accepted per ruling):
+2. minor tree.py (`_tool_folder`): forged CACHEDIR.TAG / pyvenv.cfg / tool-named folder still hides files (docstring says forgeable; ticket 09 is the cure).
+3. minor tree.py: 399 lines; move tool-folder constants/helper out on the next change.
+4. minor (pre-existing): .pyc charged in repos not ignoring __pycache__.
+5. Not findings (ruled).
+
+Level 3 probes: stdlib venv env passes; .venv/venv, cache names, CACHEDIR.TAG pass; htmlcov fails (1); own-folder-only rule works; root exempt only with pyvenv.cfg at root; forged marker body now charged; forged CACHEDIR.TAG/pyvenv.cfg hides (2, accepted).
 
 REVIEW: FAIL
