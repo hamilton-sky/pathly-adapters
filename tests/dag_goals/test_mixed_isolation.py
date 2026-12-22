@@ -99,6 +99,14 @@ def _task(text: str, files, depends_on=None) -> str:
     return mid
 
 
+@pytest.fixture
+def keep_lanes(monkeypatch):
+    """Leave the lanes after a clean landing (Story 5 removes them), to inspect them."""
+    from sky_tower_orchestrator.supervisor import lane_cleanup
+
+    monkeypatch.setattr(lane_cleanup, "finish_run", lambda *a, **k: [])
+
+
 def _drain(root: Path, config: dict, hold: float = HOLD) -> dict:
     """Run the drain; return {task_id: {"cwd", "project_root", "start", "end"}}."""
     seen: dict = {}
@@ -154,6 +162,7 @@ def _lane(root: Path, task_id: str) -> str:
     return str(root / ".sky-tower" / "lanes" / GOAL[:8] / task_id[:8])
 
 
+@pytest.mark.usefixtures("keep_lanes")
 def test_disjoint_tasks_share_the_tree_and_an_overlapping_pair_get_worktrees(
     tmp_path: Path,
 ):

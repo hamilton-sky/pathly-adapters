@@ -1,5 +1,8 @@
 """The goal file-claim gate — goals that would edit the same files never build at once.
 
+Its release is also the goal run's end hook: given the run's result it removes the goal's
+lane worktrees and branches (``lane_cleanup``).
+
 Moved out of ``goal_executor.start_goal_run`` (parallel-lanes Story 6). A goal claims the
 ``files`` its open (pending/in_progress) tasks declare, under the goal's own id, so two goals
 of one feature check each other, and the end of one never drops the other's claim. A goal whose
@@ -29,7 +32,7 @@ _board_runs: dict[str, str] = {}
 _board_runs_lock = threading.Lock()
 
 
-def _noop() -> None:
+def _noop(*_done) -> None:
     return None
 
 
@@ -40,9 +43,26 @@ def _serializing(conn) -> bool:
     return value.strip().lower() not in ("false", "0", "off", "no")
 
 
+def _end_lanes(goal_id: str, project_root: str, executor: str, done: tuple) -> None:
+    """Remove the goal's lanes by how its run ended (``done`` is ``on_done``'s ``(run_id,
+    result)``; empty when no run ended). A ``lane_landing`` park keeps the integration branch;
+    any other park keeps everything, for the person to inspect and resume. A ``single`` goal
+    cuts no lanes.
+    """
+    from sky_tower_orchestrator.supervisor import lane_cleanup
+
+    result = done[1] if len(done) > 1 and isinstance(done[1], dict) else {}
+    landing = result.get("status") == "parked" and result.get("error") == "lane_landing"
+    if executor == "single" or not (
+        landing or result.get("status") in ("done", "error", "aborted")
+    ):
+        return
+    lane_cleanup.finish_run(project_root, goal_id, keep_integration=landing)
+
+
 def claim(
     conn, goal_id: str, scope: str, project_root: str, executor: str = "single"
-) -> tuple[dict | None, Callable[[], None]]:
+) -> tuple[dict | None, Callable[..., None]]:
     """Claim ``goal_id``'s files; return ``(refusal or None, release)``.
 
     ``executor`` ``loop`` registers the claim without the overlap check (never refused);
@@ -50,13 +70,17 @@ def claim(
 
     The refusal is the ``project_busy`` dict ``start_goal_run`` returns as is; on a refusal
     nothing is claimed and ``release`` does nothing. ``release`` drops only this goal's claim
-    (idempotent).
+    (idempotent). Called with the run's ``on_done`` arguments it first removes the goal's
+    lanes (``_end_lanes``), while the claim is still held; this happens with the gate off too.
     """
     from sky_tower_orchestrator.db.queries.comms_tasks import feature_task_files
     from sky_tower_orchestrator.supervisor import file_claims
 
+    def end(*done) -> None:
+        _end_lanes(goal_id, project_root, executor, done)
+
     if not _serializing(conn):
-        return None, _noop
+        return None, end
     if goal_id in file_claims.active():
         # The goal is already running (a duplicate start): its claim belongs to that run.
         return None, _noop
@@ -78,7 +102,8 @@ def claim(
             "holder": holder,
         }, _noop
 
-    def release() -> None:
+    def release(*done) -> None:
+        end(*done)
         with _board_runs_lock:
             _board_runs.pop(goal_id, None)
         file_claims.release(goal_id)

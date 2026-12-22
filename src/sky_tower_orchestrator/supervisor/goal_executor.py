@@ -166,7 +166,7 @@ def start_goal_run(
 
     def _on_done_release(*args) -> None:
         try:
-            _release_project()
+            _release_project(*args)
         finally:
             _safe_call(on_done, *args)
 

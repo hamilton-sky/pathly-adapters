@@ -208,7 +208,7 @@ def update_ref(root: str, ref: str, oid: str) -> Done:
 
 
 def delete_ref(root: str, ref: str) -> Done:
-    return run(root, "update-ref", "-d", ref)
+    return run(root, "update-ref", "--no-deref", "-d", ref)
 
 
 def branch_delete(root: str, branch: str) -> Done:
@@ -217,9 +217,8 @@ def branch_delete(root: str, branch: str) -> Done:
 
 def goal_branches(root: str, goal: str) -> Done:
     """The goal's lane branches, one ``tower/<goal>/...`` name per line."""
-    return run(
-        root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/tower/{goal}/"
-    )
+    refs = f"refs/heads/tower/{goal}/"
+    return run(root, "for-each-ref", "--format=%(refname:lstrip=2)", refs)
 
 
 # ── commits ──────────────────────────────────────────────────────────────────

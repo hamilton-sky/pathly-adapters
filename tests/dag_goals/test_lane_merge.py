@@ -41,6 +41,14 @@ def _quiet(_isolate_db, monkeypatch):
 
 
 @pytest.fixture
+def keep_lanes(monkeypatch):
+    """Leave the lanes after a clean landing (Story 5 removes them), to inspect them."""
+    from sky_tower_orchestrator.supervisor import lane_cleanup
+
+    monkeypatch.setattr(lane_cleanup, "finish_run", lambda *a, **k: [])
+
+
+@pytest.fixture
 def goal() -> str:
     return "%s-0000-4000-8000-000000000010" % uuid.uuid4().hex[:8]
 
@@ -177,6 +185,7 @@ def _wait_merged(goal: str, task_id: str):
     return wait
 
 
+@pytest.mark.usefixtures("keep_lanes")
 def test_two_worktree_tasks_merge_one_at_a_time_and_both_reach_the_integration_branch(
     monkeypatch, tmp_path, goal
 ):
@@ -252,6 +261,7 @@ def test_a_red_verify_build_leaves_the_integration_head_and_fails_with_a_merge_s
     assert _git(integrate, "status", "--porcelain", "--untracked-files=no") == ""
 
 
+@pytest.mark.usefixtures("keep_lanes")
 def test_a_conflict_fails_the_first_attempt_and_the_retry_runs_on_the_new_head(
     monkeypatch, tmp_path, goal
 ):
@@ -347,6 +357,7 @@ def test_a_second_conflict_of_the_same_task_parks_the_run_for_a_human(
     assert lane_registry.take_park(RUN) is None
 
 
+@pytest.mark.usefixtures("keep_lanes")
 def test_a_worktree_task_that_changed_nothing_completes_without_a_merge_commit(
     monkeypatch, tmp_path, goal
 ):

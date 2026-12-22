@@ -1,7 +1,7 @@
 # Remove a goal's lane worktrees and branches when it ends, and sweep orphans at server start
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 11
 Test first: yes
 Level: 3
@@ -67,3 +67,51 @@ exit 0
 - `src/sky_tower_orchestrator/http_server/app.py` (search `end_stale_routes`)
 
 ## Answer
+
+Built.
+
+- Part 1: `supervisor/lane_cleanup.py`: `end_goal`, `sweep_lanes`, and `finish_run` (what the two
+  end-of-run callers use). Only worktrees under `<root>/.sky-tower/lanes/<goal>/`, branches
+  `tower/<goal>/*` and `refs/tower/<goal>/base` are touched; none of them raises.
+- Part 2: `fan_out._drain` calls `finish_run` after a clean landing with no failed, deadlocked or
+  waiting task. The release from `goal_claims.claim` takes `on_done`'s `(run_id, result)`:
+  `done`/`error`/`aborted` remove everything, a `lane_landing` park keeps the integration branch,
+  every other park keeps everything, a `single` goal does nothing. It also works with
+  `serialize_feature_builds` off.
+- Part 3: `http_server/app.py` runs `sweep_lanes()` at start in its own `try`, only when nothing
+  else already answers on the host and port (a running server's lanes are not swept). The wiring
+  has no test of its own.
+- Part 4: no new git command. `lane_git.delete_ref` got `--no-deref` (a base ref turned into a
+  symref must not delete its target) and `goal_branches` prints `lstrip=2` names. `lane_git.py` is
+  still 400 lines or fewer, so no new `lane_git_*` module.
+
+Decisions to check.
+
+- `finish_run` keeps an integration branch this process never vouched (`lane_registry.vouched`):
+  it may be one an earlier server left for the person. `end_goal` itself does what the ticket says.
+- `lane_land.land` now lands when the integration worktree is gone but its branch is there. Without
+  this, the resume of a `lane_landing` park (worktree removed by this ticket) landed nothing and
+  then deleted the branch.
+- A failed task in a drain keeps every lane until the run's end hook.
+
+Outside Touches: `supervisor/goal_executor.py` (passes `on_done`'s arguments to the release),
+`supervisor/lane_land.py` (above), `tests/dag_goals/test_lane_merge.py` and
+`test_mixed_isolation.py` (four tests read lane branches after a drain: they now use a
+`keep_lanes` fixture that turns the cleanup off; no assertion changed).
+
+Tests: the Done when's whole-folder command was not run (coordinator's instruction). Ran the
+`tests/dag_goals` and `tests/http_api` files that use the changed modules, plus
+`test_worktree_isolation.py`, `test_goal_claims.py` and `test_fan_out.py`: 1281 passed, 4 failed
+(the four above); after the fixture, those two files and `test_lane_cleanup.py`: 57 passed.
+
+Follow-ups.
+
+- `resume_parked_run` and the run retry pass no `on_done`: a resumed run that ends `aborted` or
+  `error` keeps its lanes until the next server start.
+- After a `lane_landing` park the base ref is gone (as the ticket says). If the resumed run then
+  cuts a new worktree task, the refresh is not vouched and the next merge may park
+  `lane_merge` (read from `lane_registry.look`, not reproduced).
+- After an abort, a worker thread still cutting its worktree could recreate a lane after the
+  cleanup; the sweep removes it at the next start.
+- `git worktree prune` (asked by the ticket) also drops the records of the person's own unlocked
+  worktrees whose folder is missing.

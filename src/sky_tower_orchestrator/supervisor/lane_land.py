@@ -100,7 +100,11 @@ def land(state: Any, goal_id: str | None) -> dict:
         return _result(True, [], "the run has no goal")
     names = WorktreeIsolation(goal_id, root)
     integrate = names.integrate_dir
-    known = lane_registry.vouched(integrate) if os.path.isdir(integrate) else None
+    # A park removes the worktree but keeps the branch: a resume still lands it.
+    there = os.path.isdir(integrate) or lane_git.out(
+        lane_git.rev_parse(root, f"refs/heads/{names.integration_branch}")
+    )
+    known = lane_registry.vouched(integrate) if there else None
     if known is None or not known[0] or not known[1]:
         return _result(
             True, [], "the supervisor merged nothing into an integration branch"

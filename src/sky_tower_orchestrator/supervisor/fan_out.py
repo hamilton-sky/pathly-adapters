@@ -239,10 +239,12 @@ def _drain(
     are concatenated, the cost is the one tracker's total, and ``waiting`` keeps only the tasks
     that still wait (``task_waits.still_waiting``). Then, unless the run was aborted or parked,
     the goal's integration branch lands in the project tree (``lane_land.land``); a landing that
-    does not apply parks the run ``lane_landing`` (``lane_land.park``).
+    does not apply parks the run ``lane_landing`` (``lane_land.park``). After a clean landing
+    with no failed, deadlocked or waiting task the goal's lanes are removed (``lane_cleanup``).
     """
     import sky_tower_orchestrator.supervisor as _sup
     from sky_tower_orchestrator.supervisor import consult_wait, lane_land, lane_registry
+    from sky_tower_orchestrator.supervisor import lane_cleanup
     from sky_tower_orchestrator.supervisor.drain import drain_frontier
     from sky_tower_orchestrator.supervisor.task_wait_outcome import note_run_waits
 
@@ -319,6 +321,9 @@ def _drain(
         landing = lane_land.land(state, goal_id)
         if not landing["landed"]:
             lane_land.park(state, goal_id, landing)
+        elif not any(drained.get(k) for k in ("failed", "deadlocked", "waiting")):
+            # A failed task's worktree stays until the run ends (the run's end hook).
+            lane_cleanup.finish_run(state.project_root, goal_id)
     merged = _merge_drain_result(drained, tracker.total)
     note_run_waits(state, merged["result"]["waiting"])
     tracker.report(merged)  # stamps error/cost_cap_exceeded when the cap was breached
