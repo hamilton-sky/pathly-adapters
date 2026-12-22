@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -141,6 +141,17 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
   - The `footprint: clean|off|failed: ...` line in the `TASK_PROOF` warnings.
   - The carry across retries: lone attempts only. A path is dropped once covered, or once another task changed it between attempts.
   - `proof/tree.snapshot` clears skip-worktree and assume-unchanged on its private index copy. The only exception is absent skip-worktree entries in a sparse checkout.
+
+**Sixth round, after the single review (round 2), from `400e16a`; test-only commit `9ca0aa2`.**
+- Built: `supervisor/task_footprint.py` (233 lines) gains `charge` (`outside` then `carry`), `remember` (for an attempt that reports its own failure: records what it was charged with through `charge`, never raises, returns the outcome unchanged, records no `TASK_PROOF`) and `opened(root, task_id)` (an open mark per window, a counter per project root). `carry` records each path with the mark of the attempt that left it, and drops a carried path that changed between attempts only when another task's window opened in between (mark gap > 1). `_CARRIED` and the marks keep at most `_MAX_TASKS` (1000) tasks, oldest dropped. `supervisor/task_proof.py` (399 lines): `wrap` takes the after snapshot and closes the window before looking at the outcome, and a self-reported failure goes to `remember`; `_begin` calls `opened`; `_judge` calls `charge`. 4 new tests in `tests/dag_goals/test_task_footprint.py` (`_two_attempts` takes the first attempt's outcome and a step between attempts); `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh): `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `26 passed`. At `9ca0aa2` the 4 new tests failed for the right reasons: the retry after a self-reported failure passed (`'success' == 'failed'`); the retry that undid that stray was charged for the deletion; the path rewritten between attempts with no other task running was dropped (`'success' == 'failed'`); `_MAX_TASKS` did not exist. Quick at `9ca0aa2`: `1 failed, 106 passed`. `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0. `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `308 passed`. Also run: Quick (`121 passed`); the 7 other test files that use `task_proof` (`tests/fsm_flows`, `tests/db`: `114 passed`); `black --check src/ tests/` (clean); `mypy` on both modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on `task_footprint.py` (clean). Story 1 acceptance, 3 runs: `2 passed, 1 failed`, the failure still only `assert task_row(second)["attempts"] == 1` (`2 == 1`), ruled the tester's by the product owner.
+- Review fixes:
+  - Finding 1 (major, a stray laundered through a self-reported failure): fixed with the reviewer's first option. The attempt is not proven and its outcome is untouched, but its strays are carried (lone attempts only, as for any carry). Tests: `test_a_stray_left_by_an_attempt_that_reports_its_own_failure_is_still_charged`, `test_a_retry_after_a_self_reported_failure_that_undoes_the_stray_passes`.
+  - Finding 2 (minor, a change between attempts counted as a takeover): fixed. Only a gap in which another task's window opened counts. Test: `test_a_carried_stray_rewritten_while_no_other_task_ran_is_still_charged`; the takeover tests from round 1 still pass.
+  - Finding 3 (minor, records never removed): bounded at `_MAX_TASKS` tasks, oldest dropped (a passing attempt already clears its own). Test: `test_the_carry_record_is_bounded`.
+  - Finding 4 (noted only, overlap strays not carried): unchanged, per the architect's ruling.
+- Shortcuts taken: a failed attempt now costs one more snapshot (git add of the tree). An attempt parked on a question, or one whose spawn raises, notes its open mark but never reaches `carry`; a later attempt of the same task then reads that as another window, so a carried path it changed is dropped (fails open). Marks with no `opened` call (a direct `carry`) keep the old reading.
+- For later tickets: ticket 17 (docs) should also name the self-reported-failure carry and the 1000-task bound.
 
 ## Ask: architect
 

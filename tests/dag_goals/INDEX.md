@@ -29,7 +29,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_project_goal_decompose.py` | Tests for T6: goal-slug routing at goal call sites | 6 |
 | `test_retry_debug_guide.py` | A second attempt carries the root-cause debugging guide (build-proof 11) | 15 |
 | `test_single_role_questions.py` | chief-autopilot-round-two 07: a single run's unfinished task parks on its role question | 4 |
-| `test_task_footprint.py` | A loop task's attempt stays inside its declared `files` (parallel-lanes 01) | 20 |
+| `test_task_footprint.py` | A loop task's attempt stays inside its declared `files` (parallel-lanes 01) | 24 |
 | `test_task_proof.py` | A goal-loop task is proven after it reports success (build-proof 05) | 10 |
 | `test_task_proof_window.py` | `supervisor/task_proof.wrap` on its own (build-proof 05) | 6 |
 | `test_task_retry.py` | Tests for supervisor/task_retry.py — per-task retry/escalation + deadlock detection | 19 |

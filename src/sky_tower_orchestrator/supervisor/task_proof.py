@@ -41,7 +41,7 @@ from sky_tower_orchestrator.proof.command import clip_to
 
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
-from .task_footprint import carry, footprint_body, footprint_note, outside
+from .task_footprint import charge, footprint_body, footprint_note, opened, remember
 
 logger = logging.getLogger("tower.task_proof")
 
@@ -144,6 +144,7 @@ def _begin(
     if task is None or task.get("type") != "task":
         return None
     _open_window(run_id, os.path.realpath(root), _declared(task))
+    opened(root, task_id)
     return task, _snapshot(root)
 
 
@@ -273,9 +274,8 @@ def _judge(
     floor_lines, warnings = scanned if scanned is not None else ([], [])
     text_lines = _text_findings(task, allow)
     declared = _declared(task)
-    stray = outside(root, before, after, declared, others, storage)
-    stray = carry(
-        root, task["id"], before, after, stray, declared | others, window.alone
+    stray = charge(
+        root, task["id"], before, after, declared, others, storage, window.alone
     )
     if declared:
         warnings.append(footprint_note(stray))
@@ -386,12 +386,12 @@ def wrap(spawn_fn: Optional[Callable]) -> Callable:
         task, before = begun
         try:
             outcome = spawn(state, instructions, adapter, model, run_id, broadcast_fn)
-            if _outcome_is_failure(outcome):
-                return outcome
             after = _snapshot(str(state.project_root))
             window = _close_window(run_id)
         finally:
             _close_window(run_id)
+        if _outcome_is_failure(outcome):
+            return remember(state, task, before, after, window, outcome)
         if _parked_on_question(task_id, run_id):
             return outcome
         return _prove(state, run_id, task, before, after, window, outcome)
