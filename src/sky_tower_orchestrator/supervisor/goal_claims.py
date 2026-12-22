@@ -11,11 +11,22 @@ A ``loop`` goal (the ``goal-loop`` flow, whose ``DRAINING`` is ``isolation: mixe
 refused for overlap: its claim is registered without the check (``file_claims.register``), so a
 later overlapping ``single`` or ``team`` goal is still refused, and ``MixedIsolation`` sends the
 loop's tasks that overlap another goal's claim to their own worktrees.
+
+A running ``single`` goal holds its board's run-lock. It records that board run here
+(``record_board_run``), so a ``loop`` goal of the same board may start beside it
+(``is_claimed_goal_run``): the single goal's file claim keeps the loop's overlapping tasks out of
+the shared tree. Any other lock holder (a board run that is no goal) claims no files, so a loop
+goal beside it is still refused ``board_busy``.
 """
 
 from __future__ import annotations
 
+import threading
 from typing import Callable
+
+# goal id -> the board run (run id) holding its board's lock for it (a running ``single`` goal).
+_board_runs: dict[str, str] = {}
+_board_runs_lock = threading.Lock()
 
 
 def _noop() -> None:
@@ -46,6 +57,9 @@ def claim(
 
     if not _serializing(conn):
         return None, _noop
+    if goal_id in file_claims.active():
+        # The goal is already running (a duplicate start): its claim belongs to that run.
+        return None, _noop
     files = feature_task_files(conn, scope, goal_id) if scope else set()
     if executor == "loop":
         file_claims.register(goal_id, files)
@@ -65,6 +79,24 @@ def claim(
         }, _noop
 
     def release() -> None:
+        with _board_runs_lock:
+            _board_runs.pop(goal_id, None)
         file_claims.release(goal_id)
 
     return None, release
+
+
+def record_board_run(goal_id: str, run_id: str) -> None:
+    """Record that ``run_id`` holds the board lock for the running goal ``goal_id``."""
+    with _board_runs_lock:
+        _board_runs[goal_id] = run_id
+
+
+def is_claimed_goal_run(run_id: str) -> bool:
+    """True if ``run_id`` is a goal's board run and that goal's file claim is registered."""
+    from sky_tower_orchestrator.supervisor import file_claims
+
+    with _board_runs_lock:
+        goals = [g for g, r in _board_runs.items() if r == run_id]
+    claimed = file_claims.active()
+    return any(g in claimed for g in goals)

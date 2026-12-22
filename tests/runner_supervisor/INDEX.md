@@ -22,7 +22,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_fan_out.py` | supervisor/fan_out.py — the DAG scheduler as an FSM stage executor (fan-out Phase C) | 19 |
 | `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 9 |
 | `test_fsm_port_config.py` | SKY_TOWER_FSM_HTTP_PORT reaches every caller, so Sky Tower can run beside another server on 8765 | 7 |
-| `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 5 |
+| `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 7 |
 | `test_isolation.py` | Tests for supervisor/isolation.py — LaneIsolation workspace seam | 11 |
 | `test_no_live_fsm_server.py` | The test process never reaches the developer's FSM server, nor starts one | 5 |
 | `test_park_resume.py` | Tests for the human-checkpoint "parked" status and its resume path | 8 |

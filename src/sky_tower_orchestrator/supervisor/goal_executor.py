@@ -252,6 +252,7 @@ def _run_single(
     block: bool,
 ) -> dict:
     """ONE agent drains the whole goal via start_board_run + drain-dag skill."""
+    from sky_tower_orchestrator.supervisor import goal_claims
     from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     instructions = (
@@ -279,6 +280,8 @@ def _run_single(
         block=block,
     )
     if isinstance(result, dict) and result.get("ok"):
+        if not block:  # a loop goal may share this goal's board lock (goal_claims.py)
+            goal_claims.record_board_run(goal_id, result.get("run_id") or "")
         result["executor"] = "single"
         result["goal_id"] = goal_id
     return result
@@ -363,11 +366,14 @@ def _run_team(
     event_broadcast_fn=None,
 ) -> dict:
     """Run an FSM flow (default team-build) on the goal's scope via start_run."""
-    from sky_tower_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock, goal_claims
     from sky_tower_orchestrator.supervisor.registry import get_state
 
-    # A loop goal shares its board with a running single goal: claims + mixed lanes keep them apart.
-    if flow != _LOOP_FLOW and board_lock.holder(board, scope) is not None:
+    # A loop goal may share its board only with a goal run whose file claim mixed lanes can see.
+    lock_holder = board_lock.holder(board, scope)
+    if lock_holder is not None and not (
+        flow == _LOOP_FLOW and goal_claims.is_claimed_goal_run(lock_holder)
+    ):
         return {
             "ok": False,
             "reason": "board_busy",

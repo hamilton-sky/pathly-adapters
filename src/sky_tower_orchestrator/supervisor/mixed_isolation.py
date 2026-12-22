@@ -5,8 +5,9 @@ Each time a task is acquired, :class:`MixedIsolation` decides where it builds (s
 ``all_worktree`` is set (``isolation: worktree``), or it declares no ``files``, or its text has a
 line ``Isolation: worktree``, or its ``files`` overlap another ready task's, a task running in the
 project's shared tree (any goal, ``lane_registry.shared_running``), a running worktree task of
-this goal or another goal's active file claim (``file_claims.active``), or a path the goal's integration branch changed and has not landed, or it depends on a
-task of this goal that ran in a worktree and has not landed. Else it builds in the shared tree
+this goal, another goal's active file claim (``file_claims.active``), or a path the goal's
+integration branch changed and has not landed, or it depends on a task of this goal that ran in a
+worktree and has not landed. Else it builds in the shared tree
 (``LaneIsolation``). Every placement is recorded in ``lane_registry``.
 
 Worktrees let overlapping tasks run at once, so :meth:`assign_lanes` gives every task its own lane.
