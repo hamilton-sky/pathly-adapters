@@ -98,7 +98,8 @@ def _ran(log: Path) -> list[str]:
 
 
 def _lane(root: Path, goal: str, name: str) -> str:
-    return os.path.realpath(root / ".sky-tower" / "lanes" / goal[:8] / name[:8])
+    folder = name if name == "integrate" else name[:8]
+    return os.path.realpath(root / ".sky-tower" / "lanes" / goal[:8] / folder)
 
 
 def _resolve(state, root: Path) -> None:

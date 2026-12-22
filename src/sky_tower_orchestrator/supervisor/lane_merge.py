@@ -28,7 +28,8 @@ first time for a task its worktree is recut from the new integration head
 (``WorktreeIsolation.recut``); the second time, or on a refused lease, the FSM run is parked
 (``lane_registry.park``; ``fan_out`` stops claiming and ``orchestrator_stage`` parks the run
 ``lane_merge`` with a human escalation, :func:`park_text`). Every git command goes through
-``lane_git``.
+``lane_git``. A ``lanes.setup`` failure (a refused lease, or in the build's checkout) parks the
+run ``lane_setup`` instead (``lane_setup``).
 """
 
 from __future__ import annotations
@@ -36,7 +37,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import tempfile
 from contextlib import nullcontext
 from typing import Any, Callable, Optional
 
@@ -44,8 +44,9 @@ from sky_tower_orchestrator.proof.command import clip_to
 
 from sky_tower_orchestrator.proof import tree
 
-from . import lane_git, lane_registry, lane_workspace
+from . import lane_git, lane_registry, lane_setup, lane_workspace
 from .file_claims import WILDCARD
+from .lane_build import build, stderr
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
 from .task_footprint import _named, unexplained
@@ -61,13 +62,6 @@ MOVED = (
     "the run is parked for a person to look at it."
 )
 _TRIES = 3  # merges redone on a head an acquire refreshed during ``verify.build``
-
-
-def _stderr(done) -> str:
-    if done is None:
-        return "git could not run"
-    text = (done.stdout or b"") + b"\n" + (done.stderr or b"")
-    return text.decode("utf-8", "surrogateescape").strip()
 
 
 def _branch(goal_id: str, task_id: str) -> str:
@@ -100,40 +94,6 @@ def _park(state: Any, placement: dict, branch: str, reason: str) -> None:
     )
 
 
-def _build(integrate: str, merged: str) -> Optional[str]:
-    """None when ``verify.build`` is unset or exits 0 in a fresh checkout of the tree
-    ``merged``, made from git objects (nothing left in the integration worktree counts, and
-    nothing the build writes stays there); else its report."""
-    from sky_tower_orchestrator.fsm.gates.command import _get_setting, _resolve_timeout
-    from sky_tower_orchestrator.proof.command import run_command
-
-    command = _get_setting("verify.build")
-    if not command:
-        return None
-    timeout = _resolve_timeout({})
-    with tempfile.TemporaryDirectory(
-        prefix="tower-build-", ignore_cleanup_errors=True
-    ) as scratch:
-        made = lane_git.checkout_tree(integrate, merged, scratch)
-        if made is None or made.returncode != 0:
-            return f"Checking out the merge for `verify.build` failed:\n{_stderr(made)}"
-        result = run_command(
-            command, scratch, timeout, extra_env={"SKY_TOWER_VERIFY_GATE": "1"}
-        )
-    if result.code == 0:
-        return None
-    if result.timed_out:
-        how = f"timed out after {timeout}s"
-    elif result.code is None:
-        how = f"could not run ({result.error})"
-    else:
-        how = f"exited {result.code}"
-    return (
-        f"`verify.build` (`{command}`) {how} on the integration branch with this task "
-        f"merged, so the merge was undone. Its output:\n{result.output or '(no output)'}"
-    )
-
-
 def _merged(integrate: str, head: str, commit: str, branch: str) -> tuple:
     """``(tree, None)``: the tree merging ``commit`` onto ``head`` makes; ``(None, why)``."""
     merged, paths, done = lane_git.merge_trees(integrate, head, commit)
@@ -146,7 +106,7 @@ def _merged(integrate: str, head: str, commit: str, branch: str) -> tuple:
             + "\nAnother task of this goal changed the same lines first; the merge was "
             "undone. Redo your change on top of that task's work."
         )
-    return None, f"Merging `{branch}` failed, so it was undone:\n{_stderr(done)}"
+    return None, f"Merging `{branch}` failed, so it was undone:\n{stderr(done)}"
 
 
 def _land(
@@ -160,14 +120,14 @@ def _land(
     new = lane_git.out(made)
     done = lane_git.switch_tree(integrate, head, new) if new else made
     if not new or done is None or done.returncode != 0:
-        return None, f"Committing the merge failed:\n{_stderr(done)}"
+        return None, f"Committing the merge failed:\n{stderr(done)}"
     moved = lane_git.move_branch(integrate, target, new, head)
     if moved is not None and moved.returncode == 0:
         return new, None
-    why = f"Committing the merge failed:\n{_stderr(moved)}"
+    why = f"Committing the merge failed:\n{stderr(moved)}"
     back = lane_git.switch_tree(integrate, new, head)
     if back is None or back.returncode != 0:
-        why += f"\nPutting the integration worktree back failed:\n{_stderr(back)}"
+        why += f"\nPutting the integration worktree back failed:\n{stderr(back)}"
     return None, why
 
 
@@ -182,7 +142,7 @@ def _into(integrate, target, base_ref, lock, commit, branch, task):
         if moved or known is None:
             return MOVED % moved, True
         merged, why = _merged(integrate, known[0], commit, branch)
-        why = why or _build(integrate, merged)
+        why = why or build(integrate, merged)
         if why:
             return why, False
         with lock:
@@ -224,7 +184,7 @@ def _task_commit(
     pointed = lane_git.point_branch(folder, branch, commit) if commit else made
     if commit and pointed is not None and pointed.returncode == 0:
         return commit, None
-    return None, f"Committing the worktree on `{branch}` failed:\n{_stderr(pointed)}"
+    return None, f"Committing the worktree on `{branch}` failed:\n{stderr(pointed)}"
 
 
 def _covered(changed: list, keep: set) -> set:
@@ -263,6 +223,12 @@ def _merge(state: Any, run_id: str, placement: dict, outcome: Any, isolation) ->
             try:
                 why, moved = _into(
                     integrate, target, base_ref, lock, commit, branch, task_id
+                )
+            except lane_setup.LaneSetupFailed as exc:
+                exc.folder = folder  # the build's own checkout is gone by now
+                refused = lane_setup.refusal(exc)
+                return lane_setup.park(
+                    _run_id_of(state, placement), task_id, refused, outcome
                 )
             finally:
                 result = "merged" if why is None else "failed"
@@ -328,8 +294,12 @@ def wrap(spawn_fn: Callable, isolation: Any = None) -> Callable:
             placement = lane_registry.placement(run_id) or {}
             goal_id = str(placement.get("goal_id") or getattr(state, "goal_id", ""))
             branch = _branch(goal_id, str(placement.get("task_id") or ""))
-            _park(state, placement, branch, refused)
-            return _failed({}, f"This task's worktree could not be made: {refused}")
+            if refused["kind"] == lane_setup.KIND:
+                run = _run_id_of(state, placement)
+                return lane_setup.park(run, placement.get("task_id"), refused)
+            reason = refused["reason"]
+            _park(state, placement, branch, reason)
+            return _failed({}, f"This task's worktree could not be made: {reason}")
         placement = lane_registry.placement(run_id) if run_id else None
         if not placement or placement.get("place") != lane_registry.WORKTREE:
             return spawn_fn(state, instructions, adapter, model, run_id, broadcast_fn)
@@ -371,7 +341,11 @@ class _Guarded:
             cuts = task_id in recut or not names._is_worktree(path)
             ws = self._inner.acquire(task, state)
             names = _worktree_of(self._inner) or names
-            cut = cuts and os.path.realpath(ws.cwd or "") == os.path.realpath(path)
+            # A worktree cut and then refused by ``lanes.setup`` was cut all the same.
+            cut = cuts and (
+                os.path.realpath(ws.cwd or "") == os.path.realpath(path)
+                or names._is_worktree(path)
+            )
             with getattr(names, "_lock", None) or nullcontext():
                 if os.path.isdir(names.integrate_dir):
                     lane_registry.look(names.integrate_dir, names.base_ref, before, cut)

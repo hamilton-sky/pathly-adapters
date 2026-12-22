@@ -35,7 +35,7 @@ _turn = threading.Condition(_lock)  # notified whenever a placement is added or 
 _placements: dict[str, dict] = {}
 workers: dict[str, int] = {}  # FSM run -> its drain's max_workers
 _seq = [0]
-_refused: dict[str, str] = {}
+_refused: dict[str, dict] = {}
 _unlanded: dict[str, set[str]] = {}
 _merge_locks: dict[str, threading.Lock] = {}
 _queue: dict[str, dict[str, str]] = (
@@ -189,16 +189,17 @@ def running(run_id: str) -> list[dict]:
         return [dict(p) for p in _placements.values() if p.get("run_id") == run_id]
 
 
-def refuse(key: str, reason: str) -> None:
+def refuse(key: str, reason: str, kind: str = "lane_merge", **detail: str) -> None:
     """Mark the lease ``key`` refused: its attempt must fail without spawning."""
     with _lock:
-        _refused[key] = reason
+        _refused[key] = {**detail, "kind": kind, "reason": reason}
 
 
-def refused(key: str) -> str | None:
-    """The reason ``key``'s lease was refused, or None."""
+def refused(key: str) -> dict | None:
+    """``{kind, reason, ...}`` of ``key``'s refused lease, or None."""
     with _lock:
-        return _refused.get(key)
+        found = _refused.get(key)
+        return dict(found) if found else None
 
 
 def unlanded(goal_id: str) -> set[str]:

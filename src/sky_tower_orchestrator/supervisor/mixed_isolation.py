@@ -18,7 +18,8 @@ one group at a time; a task already placed in the shared tree beside an overlapp
 the failure showed up, or another goal's task) waits in :meth:`wait_turn` until that one is done.
 The shared-tree decision is recorded atomically (``lane_registry.claim_shared``), so two goals'
 schedulers never both place overlapping tasks there.
-When the integration refresh conflicts (``LaneMergeConflict``), ``acquire`` does not raise into
+When the integration refresh conflicts (``LaneMergeConflict``) or ``lanes.setup`` fails
+(``LaneSetupFailed``), ``acquire`` does not raise into
 ``scheduler_loop``: it returns the project-root workspace and marks the lease refused in
 ``lane_registry`` with the reason.
 """
@@ -30,7 +31,7 @@ import logging
 import re
 from typing import Any, Optional
 
-from . import file_claims, lane_groups, lane_registry
+from . import file_claims, lane_groups, lane_registry, lane_setup
 from .isolation import LaneIsolation, TaskWorkspace
 from .task_wait_outcome import sched_run_id
 from .worktree_isolation import (
@@ -181,6 +182,8 @@ class MixedIsolation:
                 self._note_unavailable(str(exc))
             except LaneMergeConflict as exc:
                 lane_registry.refuse(key, str(exc))
+            except lane_setup.LaneSetupFailed as exc:
+                lane_registry.refuse(key, **lane_setup.refusal(exc))
             else:
                 branch = self._worktree.branch_of(task_id)
                 placed = {**placement, "place": lane_registry.WORKTREE}

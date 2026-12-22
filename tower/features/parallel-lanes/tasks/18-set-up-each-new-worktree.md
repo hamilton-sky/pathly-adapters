@@ -1,7 +1,7 @@
 # Run the project's `lanes.setup` command once in each new lane worktree before anything runs there
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03, 09, 11, 14
 Test first: yes
 Level: 3
@@ -90,3 +90,48 @@ exit 0
   (ticket 09 Part B), the park record (ticket 09 Part B and ticket 11)
 
 ## Answer
+
+Built (test 1d8a814, then the feat commit).
+
+1. `supervisor/lane_setup.py`: `LaneSetupFailed` (`folder`, `exit_code`, `output`, plus `command`
+   for the escalation), `run_setup(folder)` with the git-visible-change check, and the park record
+   and escalation text. It fails closed when the worktree cannot be snapshotted.
+2. `WorktreeIsolation`: setup runs in the integration worktree after it is added (and, in a new
+   isolation, before it is refreshed) and in each task worktree before `acquire` returns; success is
+   remembered per isolation and forgotten when a worktree is added again. A failed task worktree is
+   unlocked and kept.
+3. `MixedIsolation` catches `LaneSetupFailed`; `lane_registry.refused` now returns
+   `{kind, reason, ...}` (`folder`, `command` for `lane_setup`).
+4. `lane_merge.wrap` parks `lane_setup` without spawning; `orchestrator_stage` picks
+   `lane_setup.park_text` by the record's kind.
+
+For the reviewer to check:
+
+- `verify.build` has run in a temporary checkout of the merged tree since ticket 09's review, not in
+  the integration worktree, so setting up the integration worktree alone would not help it.
+  `lane_build.build` therefore also runs `lanes.setup` in that checkout, once per merge attempt.
+  There is no git-visible-change check there (the folder is not a repo and is thrown away). A setup
+  that needs `.git` fails there and parks the run; the escalation then names the task's worktree.
+- Acceptance: 7 of 8 pass. TEST WRONG:
+  `test_setup_runs_once_in_each_new_worktree_and_the_integration_worktree` expects `verify.build`'s
+  folder to be the integration worktree, which ticket 09's final design rules out. A copy outside
+  the repo with that one expectation changed to "each build checkout is set up before its build"
+  passed.
+- A file a failed setup left behind is remembered (in this process), so the next run in that folder
+  cannot pass just because the file was already there.
+- `lane_merge.guard` now counts an acquire that cut a worktree and was then refused as a cut, so a
+  refresh it made is still vouched for.
+- Outside Touches: `supervisor/lane_build.py` (new: `verify.build`'s runner moved out of
+  `lane_merge.py`, which was at 400 lines).
+- Per the run's instructions, only the story's test files and those importing the changed modules
+  were run (173 passed), not all of `tests/dag_goals` and `tests/runner_supervisor`.
+
+Follow-ups:
+
+- Setup runs inside `acquire`, on the scheduler thread and under the worktree lock: a slow one
+  delays other claims, merges and an abort until it ends or times out (`verify.timeout_seconds`).
+- A setup that writes the repo's shared git config (husky sets `core.hooksPath`) while another
+  worktree task's window is open would likely be charged to that task by `tree.guard`; not tested.
+- A new drain (after resume) sets up an existing worktree again.
+- Ticket 17: document `lanes.setup`, that it also runs in the build checkout, and `error_kind`
+  `lane_setup`.
