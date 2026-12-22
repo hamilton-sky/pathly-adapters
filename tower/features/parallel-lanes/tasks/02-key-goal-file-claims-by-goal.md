@@ -231,3 +231,23 @@ regenerated and are all listed.
   shared tree next to it. A fix would make it wait, or refuse the loop goal there.
 - `scripts/file_size_baseline.txt` still lists `goal_executor.py` at 492. It could be tightened
   to 469 with `--update`.
+
+### Review round 1 fixes
+
+Commits: ed23db8 (test), 30c3fbc (fix).
+
+- MAJOR (Part B, `_run_team` board-lock bypass): a loop goal now skips the board lock only when
+  the holder is a goal run whose file claim is registered. `_run_single` records its board run
+  id against its goal id (`goal_claims.record_board_run`, after a non-blocking start). `_run_team`
+  refuses `board_busy` unless the flow is `goal-loop` and `goal_claims.is_claimed_goal_run(holder)`.
+  A goal's release also drops its record. Any other holder (a task-claim build, `POST /comms/runs`,
+  a features/project board run, the decomposer) still gets `board_busy`, as it did at base. New
+  test: `test_a_loop_goal_beside_a_board_run_that_is_no_goal_is_refused_board_busy`.
+- MINOR (Part A): `goal_claims.claim` returns `(None, no-op release)` when the goal already
+  holds a claim, so a refused duplicate start no longer drops the running goal's claim. New test:
+  `test_a_refused_duplicate_start_of_a_running_goal_keeps_its_claim`.
+- MINOR: the long line in the `mixed_isolation.py` docstring is rewrapped.
+- Decision: with `serialize_feature_builds=false` no claims exist, so a loop goal beside a running
+  single goal is refused `board_busy` again (the safe side). In the short window between
+  `start_board_run` taking the lock and the run id being recorded, a loop goal is also refused.
+- `goal_executor.py` is now 475 lines, still below its 492 baseline.
