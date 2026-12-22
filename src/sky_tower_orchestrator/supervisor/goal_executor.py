@@ -372,7 +372,8 @@ def _run_team(
     # A loop goal may share its board only with a goal run whose file claim mixed lanes can see.
     lock_holder = board_lock.holder(board, scope)
     if lock_holder is not None and not (
-        flow == _LOOP_FLOW and goal_claims.is_claimed_goal_run(lock_holder)
+        flow == _LOOP_FLOW
+        and goal_claims.is_claimed_goal_run(lock_holder, other_than=goal_id)
     ):
         return {
             "ok": False,

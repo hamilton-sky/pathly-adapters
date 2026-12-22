@@ -92,11 +92,15 @@ def record_board_run(goal_id: str, run_id: str) -> None:
         _board_runs[goal_id] = run_id
 
 
-def is_claimed_goal_run(run_id: str) -> bool:
-    """True if ``run_id`` is a goal's board run and that goal's file claim is registered."""
+def is_claimed_goal_run(run_id: str, other_than: str = "") -> bool:
+    """True if ``run_id`` is another goal's board run and that goal's file claim is registered.
+
+    ``other_than`` is the goal asking: its own running board run never counts, so a goal
+    running as ``single`` is not started a second time as ``loop``.
+    """
     from sky_tower_orchestrator.supervisor import file_claims
 
     with _board_runs_lock:
-        goals = [g for g, r in _board_runs.items() if r == run_id]
+        goals = [g for g, r in _board_runs.items() if r == run_id and g != other_than]
     claimed = file_claims.active()
     return any(g in claimed for g in goals)

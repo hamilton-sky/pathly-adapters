@@ -251,3 +251,10 @@ Commits: ed23db8 (test), 30c3fbc (fix).
   single goal is refused `board_busy` again (the safe side). In the short window between
   `start_board_run` taking the lock and the run id being recorded, a loop goal is also refused.
 - `goal_executor.py` is now 475 lines, still below its 492 baseline.
+
+Review round 2 fix (direct, by the lead): `goal_claims.is_claimed_goal_run(holder, other_than=goal_id)`
+ignores the asking goal's own board run, so a goal running as `single` started again as `loop` is
+refused `board_busy` and keeps its claim (test
+`test_a_goal_running_as_single_is_refused_a_second_start_as_loop`). Left as a follow-up: two starts
+of one goal at the same instant can both pass the "already claimed" check; an atomic
+claim-if-absent in `file_claims` would close it.
