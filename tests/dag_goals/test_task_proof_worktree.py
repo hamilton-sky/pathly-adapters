@@ -84,7 +84,9 @@ def _in_worktree(state: State, tid: str, spawn):
         result = task_proof.wrap(spawn)(state, "p", "c", "m", _run_id(tid), None)
     finally:
         lane_workspace.unbind(_run_id(tid))
-    assert task_proof._IN_FLIGHT == {}
+    # Only this attempt's window must be closed: a shared-tree attempt run beside it (see
+    # _side_by_side) may still be in flight when this one ends.
+    assert not [k for k in task_proof._IN_FLIGHT if k.startswith(_run_id(tid))]
     return result, Path(ws.cwd)
 
 
