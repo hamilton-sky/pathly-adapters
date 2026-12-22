@@ -150,3 +150,41 @@ exit 0
 ```
 
 ## Answer
+
+### Attempt 1 (2026-12-22): Part A done, Part B stopped on three product bugs
+
+Commits: base `7670be0`, tests `a5acf5e`, docs `f748f10`.
+
+**Part A (done).** Root and orchestrator `CLAUDE.md`, `studio/CLAUDE.md`,
+`docs/WHAT_IS_SKY_TOWER.md`, `CHANGELOG.md`. The docs check prints `docs ok`;
+`check_adapters.py` exits 0. The "docs (17)" follow-ups are covered. Where the spec and the code
+differ, the docs follow the code (a failed review is fixed while the state stays `REVIEWING`;
+`max_concurrency` can hold a newly ready disjoint task).
+
+**Part B (not done).** `tests/dag_goals/test_parallel_lanes_acceptance.py` and
+`parallel_lanes_support.py`: 6 pass, 1 fails. Acceptance folder: 58 pass, 2 fail. The full suite
+was not run (the build's caller limited the runs).
+
+Three acceptance tests changed, as the caller allowed:
+1. Story 1 test 2: `attempts == 1` for the second task became "it is never charged `src/api.py`".
+   The spec only says a path the other task declared is not charged; an undeclared stray in a shared
+   tree is charged to both.
+2. Story 3 red build: `verify.build` is expected in a `tower-build-*` scratch checkout and never in
+   the integration worktree (ticket 09's design).
+3. Story 10 test 1: the same, and each build checkout is set up before its build.
+
+Bugs for a fix ticket (no test was weakened for them):
+1. **The supervisor's own `info/exclude` write is charged to a shared-tree task.** The first lane
+   worktree of a repository appends `.sky-tower/lanes/` (`lane_git.ensure_excluded`); a shared task
+   whose window is open then fails `## Footprint` with `git info/exclude`. A lone attempt keeps that
+   base, so every retry fails too and the task fails for good. Fails
+   `test_two_goals_never_share_a_file_in_the_shared_tree` every time (5 of 5); it passes with the
+   line already in `info/exclude`. Probable fix: write the line before the drain takes any guard.
+2. **`lane` isolation: one task with no `files` makes every task serial.** `lane_groups.derive`
+   takes connected components, and the wildcard task joins them all. Fails
+   `test_edge_cases.py::test_in_lane_isolation_a_task_without_files_runs_alone_and_the_rest_in_parallel`
+   (`assert a.overlaps(b)`).
+3. **`lane` isolation: a newly ready disjoint task waits.** `max_concurrency` counts the ready
+   tasks' lanes only, and the running ones are taken from that number (follow-up 03). Fails
+   `test_edge_cases.py::test_a_new_ready_task_overlapping_two_running_lanes_waits_for_both`
+   (`assert s_two.overlaps(sp) and s_two.overlaps(sq)`).

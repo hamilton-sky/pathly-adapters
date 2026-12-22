@@ -144,3 +144,4 @@ no:cacheprovider` passes in full.
 - 14 — `GET /runs/<id>` `lanes` is `supervisor/lane_view.view` (null without a live placement; merging, waiting-turn and refused tasks are not in `running`); the run page has a `Lanes` tab (`LanesTab/`)
 - 16 — a parallel state with no ready task and nothing unlanded runs its one agent (`fan_out_frontier.nothing_to_drain`, not for `goal-loop`); team-build opts in by a project flow row; `lane_land.pending` keeps a resumed landing park on the drain
 - 18 — `lanes.setup` (`supervisor/lane_setup.py`) runs in each new task and integration worktree and in `verify.build`'s temporary checkout (`lane_build.py`); a failure or a git-visible leftover parks `lane_setup`; `lane_registry.refused` returns `{kind, reason, ...}`
+- 17 (Part A) — the living docs describe parallel lanes; (Part B) stays open on three bugs: the supervisor's info/exclude write is charged to a shared task, and two lane-isolation serialisations (ticket Answer, Attempt 1)
