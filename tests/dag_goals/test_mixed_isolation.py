@@ -1,0 +1,223 @@
+"""`isolation: mixed` — the shared tree or an own worktree per task (parallel-lanes, Story 2).
+
+A real temporary git repo, the real `fan_out.run_stage` -> `scheduler_loop` -> terminal spawn,
+and a spawn host stand-in (the `broadcast_fn`) that holds each task for a while before it reports
+the result, so tasks that run at once are seen at once. A task whose `files` are disjoint from
+every other ready or running task spawns in the project root; one that overlaps, declares no
+`files`, says `Isolation: worktree`, or depends on a worktree task spawns in
+`<root>/.sky-tower/lanes/<goal>/<task>`.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from sky_tower_orchestrator.supervisor import fan_out, lane_registry
+from sky_tower_orchestrator.supervisor.registry import get_run
+from sky_tower_orchestrator.supervisor.state import RunnerState
+
+GOAL = "abcd1234-0000-4000-8000-000000000001"
+SCOPE = "feat-mixed"
+HOLD = 1.5
+
+
+@pytest.fixture(autouse=True)
+def _no_async_embed(monkeypatch):
+    import sky_tower_orchestrator.runner.embeddings as _emb_mod
+
+    monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=str(root),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def _repo(tmp_path: Path, git: bool = True) -> Path:
+    root = tmp_path / "project"
+    (root / "src").mkdir(parents=True)
+    (root / "studio").mkdir()
+    (root / "src" / "shared.py").write_text("s = 1\n", encoding="utf-8")
+    if git:
+        _git(root, "init", "-q", "-b", "main")
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", "first")
+    return root
+
+
+def _state(root: Path) -> RunnerState:
+    storage = root / "tower" / "features" / SCOPE
+    storage.mkdir(parents=True, exist_ok=True)
+    state = RunnerState(
+        topic=SCOPE,
+        flow="goal-loop",
+        project_root=str(root),
+        model="claude-sonnet-4-6",
+        timeout=60,
+        run_id="run-mixed",
+        current_state="DRAINING",
+    )
+    state.storage_path = str(storage)
+    state.goal_id = GOAL
+    state.board_scope = SCOPE
+    return state
+
+
+def _task(text: str, files, depends_on=None) -> str:
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import post_message
+
+    conn = get_db()
+    mid = post_message(
+        conn,
+        board="feature",
+        scope=SCOPE,
+        from_agent="planner",
+        type="task",
+        text=text,
+        files=files,
+        goal_id=GOAL,
+    )
+    conn.execute(
+        "UPDATE comms_messages SET task_status='pending', depends_on=? WHERE id=?",
+        (json.dumps(depends_on or []), mid),
+    )
+    conn.commit()
+    return mid
+
+
+def _drain(root: Path, config: dict, hold: float = HOLD) -> dict:
+    """Run the drain; return {task_id: {"cwd", "project_root", "start", "end"}}."""
+    seen: dict = {}
+    lock = threading.Lock()
+
+    def host(_topic, payload):
+        if payload.get("type") != "TERMINAL_SPAWN":
+            return
+        task_id = payload["run_id"][len("sched-") :].split("#", 1)[0]
+        with lock:
+            seen[task_id] = {
+                "cwd": payload["cwd"],
+                "project_root": payload["project_root"],
+                "start": time.monotonic(),
+            }
+        time.sleep(hold)
+        with lock:
+            seen[task_id]["end"] = time.monotonic()
+        run = get_run(payload["run_id"])
+        run.mark_started()
+        run.mark_pty_result({"result": {}, "exit_code": 0})
+
+    fan_out.run_stage(
+        _state(root),
+        {"states": ["DRAINING", "DONE"], "parallel_states": {"DRAINING": config}},
+        "DRAINING",
+        "x",
+        "claude",
+        "m",
+        "run-mixed",
+        host,
+    )
+    return seen
+
+
+def _peak(seen: dict) -> int:
+    events = sorted(
+        [(r["start"], 1) for r in seen.values()]
+        + [(r["end"], -1) for r in seen.values()]
+    )
+    peak = running = 0
+    for _, delta in events:
+        running += delta
+        peak = max(peak, running)
+    return peak
+
+
+def _overlap(a: dict, b: dict) -> bool:
+    return a["start"] < b["end"] and b["start"] < a["end"]
+
+
+def _lane(root: Path, task_id: str) -> str:
+    return str(root / ".sky-tower" / "lanes" / GOAL[:8] / task_id[:8])
+
+
+def test_disjoint_tasks_share_the_tree_and_an_overlapping_pair_get_worktrees(
+    tmp_path: Path,
+):
+    root = _repo(tmp_path)
+    backend = _task("backend", ["src/api.py"])
+    frontend = _task("frontend", ["studio/app.tsx"])
+    one = _task("pair one", ["src/shared.py"])
+    two = _task("pair two", ["src/shared.py"])
+
+    seen = _drain(root, {"isolation": "mixed"})
+
+    assert set(seen) == {backend, frontend, one, two}
+    assert _peak(seen) == 4, "all four builders must run at once"
+    assert seen[backend]["cwd"] == str(root)
+    assert seen[frontend]["cwd"] == str(root)
+    assert seen[one]["cwd"] == _lane(root, one)
+    assert seen[two]["cwd"] == _lane(root, two)
+    assert all(r["project_root"] == str(root) for r in seen.values())
+    branches = _git(root, "branch", "--list", f"tower/{GOAL[:8]}/*")
+    assert f"tower/{GOAL[:8]}/{one[:8]}" in branches
+    assert lane_registry.shared_running(str(root)) == []
+
+
+def test_max_workers_caps_the_peak(tmp_path: Path):
+    root = _repo(tmp_path)
+    for n in range(4):
+        _task(f"task {n}", [f"src/mod_{n}.py"])
+
+    seen = _drain(root, {"isolation": "mixed", "max_workers": 2}, hold=0.6)
+
+    assert len(seen) == 4
+    assert _peak(seen) == 2
+
+
+def test_no_files_and_an_isolation_line_get_worktrees(tmp_path: Path):
+    root = _repo(tmp_path)
+    undeclared = _task("no files here", None)
+    marked = _task("do it alone\nIsolation: worktree", ["studio/app.tsx"])
+
+    seen = _drain(root, {"isolation": "mixed"}, hold=0.3)
+
+    assert seen[undeclared]["cwd"] == _lane(root, undeclared)
+    assert seen[marked]["cwd"] == _lane(root, marked)
+
+
+def test_a_task_that_depends_on_a_worktree_task_gets_a_worktree(tmp_path: Path):
+    root = _repo(tmp_path)
+    first = _task("isolated\nIsolation: worktree", ["src/a.py"])
+    after = _task("after it", ["src/b.py"], depends_on=[first])
+
+    seen = _drain(root, {"isolation": "mixed"}, hold=0.2)
+
+    assert seen[first]["cwd"] == _lane(root, first)
+    assert seen[after]["cwd"] == _lane(root, after)
+
+
+def test_on_a_folder_without_git_the_pair_runs_one_after_the_other(tmp_path: Path):
+    root = _repo(tmp_path, git=False)
+    backend = _task("backend", ["src/api.py"])
+    one = _task("pair one", ["src/shared.py"])
+    two = _task("pair two", ["src/shared.py"])
+
+    seen = _drain(root, {"isolation": "mixed"}, hold=0.4)
+
+    assert set(seen) == {backend, one, two}, "every task completes"
+    assert all(r["cwd"] == str(root) for r in seen.values())
+    assert not _overlap(seen[one], seen[two])
+    assert _overlap(seen[backend], seen[one]) or _overlap(seen[backend], seen[two])
+    assert not (root / ".sky-tower").exists()

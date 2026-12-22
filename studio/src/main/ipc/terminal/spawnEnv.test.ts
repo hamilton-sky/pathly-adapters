@@ -34,6 +34,19 @@ describe('buildSpawnEnv', () => {
     expect(manual.PATH).toBe('/enriched/bin')
   })
 
+  it('sets SKY_TOWER_PROJECT_ROOT to the meta project_root when the spawn runs in a worktree', () => {
+    const env = buildSpawnEnv('/proj/.sky-tower/lanes/g/t', { run_token: 't', project_root: '/proj' })
+    expect(env.SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+    expect(env.SKY_TOWER_GATE_BILLED).toBe('1')
+    expect(env.SKY_TOWER_RUN_TOKEN).toBe('t')
+  })
+
+  it('falls back to cwd when the meta has no project_root (an older server)', () => {
+    expect(buildSpawnEnv('/proj', { run_token: 't' }).SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+    expect(buildSpawnEnv('/proj', { project_root: '' }).SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+    expect(buildSpawnEnv('/proj', undefined).SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+  })
+
   it('does not write the token into process.env', () => {
     buildSpawnEnv('/proj', { run_token: 'secret' })
     expect(process.env.SKY_TOWER_RUN_TOKEN).toBeUndefined()
