@@ -702,20 +702,19 @@ def test_broadcast_runner_ignores_other_topics():
 
 def test_runner_events_sends_connected_event(client):
     """SSE endpoint emits {"type":"connected"} immediately on subscribe."""
+    from sky_tower_orchestrator.http_server import _runner_clients, _runner_lock
+
     c, _ = client
+    topic = "ep-sse-connected"
+    # Close the stream while its Flask request context is still active.
+    with c.get(f"/events/runner?topic={topic}", buffered=False) as response:
+        assert response.mimetype == "text/event-stream"
+        event = next(iter(response.response))
+        assert event.startswith(b"data:") and event.endswith(b"\n\n")
+        assert json.loads(event.removeprefix(b"data:")) == {"type": "connected"}
 
-    # Use data=True so Flask test client accumulates the generator output
-    with c.application.test_request_context():
-        pass
-
-    # We can't easily drive a streaming response with the test client, but we can
-    # verify the endpoint is reachable and returns text/event-stream content type.
-    # The Flask test client buffers streaming responses when stream=False.
-    r = c.get("/events/runner?topic=some-topic")
-    # The response may hang on a real generator; with the test client in non-streaming
-    # mode it completes when the generator yields the first value and blocks.
-    # We assert the Content-Type and that the connected event is present in the response.
-    assert r.content_type.startswith("text/event-stream")
+    with _runner_lock:
+        assert not _runner_clients.get(topic)
 
 
 def test_broadcast_runner_full_queue_does_not_raise():
