@@ -23,7 +23,9 @@ vocabulary, so ``write_state``'s legality check, the ``STATE.json`` export, the 
 CLI and Studio's flow editor are all untouched.
 
 Phase C moved the fan-out here with ``SerialIsolation`` pinned; Phase D unpinned it behind
-``AuditedLaneIsolation`` (parallel only while the frontier's lane partition audits safe);
+``AuditedLaneIsolation`` (now: lanes derived on the server from the tasks' files, so only
+overlapping tasks wait; ``mixed`` puts overlapping tasks in their own git worktrees —
+``fan_out_isolation._resolve_isolation``);
 **Phase E made this the ONLY drain** — ``executor: loop`` is now the ``goal-loop`` flow,
 whose single ``DRAINING`` state comes through here like any other fan-out state.
 
@@ -34,6 +36,10 @@ from __future__ import annotations
 
 import logging
 from typing import Callable, Optional
+
+from .fan_out_isolation import (
+    _resolve_isolation,
+)  # re-exported: tests import it from here
 
 logger = logging.getLogger("tower.fan_out")
 
@@ -68,46 +74,6 @@ def parallel_config(flow_config: dict, state_name: str) -> Optional[dict]:
         return None
     entry = states[state_name]
     return dict(entry) if isinstance(entry, dict) else {}
-
-
-def _resolve_isolation(
-    config: dict, state_name: str, board: str, scope: str, goal_id: Optional[str]
-):
-    """The isolation this state drains with (Phase D — parallelism is on, but gated).
-
-    ``serial`` is obeyed literally. ``worktree`` is legal vocabulary whose implementation
-    is still a stub (``WorktreeIsolation`` raises ``NotImplementedError``), so it degrades
-    to serial with a warning rather than crashing a run.
-
-    ``lane`` — the default — returns ``AuditedLaneIsolation``: real lane parallelism, but
-    only for as long as the frontier's lane partition actually audits safe, re-checked
-    every scheduling round. On today's DAGs (no declared footprints) that audits UNSAFE
-    and the drain stays serial, which is the correct answer, not a failure: the swap can
-    never be worse than Phase C's behaviour, and becomes parallel exactly when a planner
-    has declared lanes and footprints that hold up.
-    """
-    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
-
-    requested = config.get("isolation") or "lane"
-    if requested == "serial":
-        return SerialIsolation()
-    if requested == "worktree":
-        logger.warning(
-            "fan_out: state %s asks for isolation='worktree', which is still a stub — "
-            "draining serially instead.",
-            state_name,
-        )
-        return SerialIsolation()
-
-    from sky_tower_orchestrator.supervisor.lane_partition import AuditedLaneIsolation
-
-    max_workers = config.get("max_workers")
-    return AuditedLaneIsolation(
-        board,
-        scope,
-        goal_id,
-        max_workers=max_workers if isinstance(max_workers, int) else None,
-    )
 
 
 def _frontier_scope(state) -> str:
@@ -306,7 +272,9 @@ def _drain(
             state,
             board,
             scope,
-            isolation=_resolve_isolation(config, state_name, board, scope, goal_id),
+            isolation=_resolve_isolation(
+                config, state_name, board, scope, goal_id, state.project_root
+            ),
             spawn_fn=_spawn,
             abort_check=_abort_check,
             broadcast_fn=broadcast_fn,

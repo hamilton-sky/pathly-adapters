@@ -509,15 +509,20 @@ def test_isolation_serial_is_obeyed_even_with_perfect_footprints(monkeypatch):
     assert _max_concurrent(records) == 1
 
 
-def test_isolation_worktree_degrades_to_serial_rather_than_crashing(monkeypatch):
-    """`WorktreeIsolation` is still a stub that raises — a run must not die on it."""
-    _, records = _drain_parallel(
+def test_isolation_worktree_degrades_to_serial_rather_than_crashing(
+    monkeypatch, tmp_path
+):
+    """`worktree` on a folder that is not a git repo falls back to the shared tree, and the
+    drain still finishes every task (parallel-lanes: no worktree without git)."""
+    monkeypatch.setattr(_FakeState, "project_root", str(tmp_path))
+    ids, records = _drain_parallel(
         monkeypatch,
         "d-worktree",
         [("backend", ["src/api.py"]), ("frontend", ["web/app.tsx"])],
         {"isolation": "worktree"},
     )
-    assert _max_concurrent(records) == 1, "the stub must degrade, not raise"
+    assert set(records) == set(ids), "every task must run, not raise"
+    assert all(r["end"] is not None for r in records.values())
 
 
 def test_the_audit_is_re_run_every_round_not_once(monkeypatch):

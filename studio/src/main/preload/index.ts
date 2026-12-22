@@ -258,8 +258,8 @@ contextBridge.exposeInMainWorld('tower', {
       ipcRenderer.invoke('terminal:preflight', force),
     getEngines: (): Promise<RunningEngine[]> =>
       ipcRenderer.invoke('terminal:get-engines'),
-    registerRunner: (tabId: string, topic: string, runId: string, label?: string, category?: 'flow' | 'loop' | 'single' | 'consult', runToken?: string): Promise<void> =>
-      ipcRenderer.invoke('terminal:register-runner', tabId, topic, runId, label, category, runToken),
+    registerRunner: (tabId: string, topic: string, runId: string, label?: string, category?: 'flow' | 'loop' | 'single' | 'consult', runToken?: string, projectRoot?: string): Promise<void> =>
+      ipcRenderer.invoke('terminal:register-runner', tabId, topic, runId, label, category, runToken, projectRoot),
     onStageResult: (cb: (tabId: string, data: Record<string, unknown>) => void): (() => void) => {
       const listener = (_e: Electron.IpcRendererEvent, tabId: string, data: Record<string, unknown>): void => cb(tabId, data)
       ipcRenderer.on('terminal:stage-result', listener)

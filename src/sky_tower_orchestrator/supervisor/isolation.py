@@ -1,10 +1,16 @@
 """Isolation seam for the DAG task scheduler.
 
 Provides a pluggable workspace abstraction so the scheduler can spawn tasks
-without knowing whether it is using a shared worktree (P2) or per-task git
-worktrees (P3).
+without knowing whether a task builds in the shared project tree or in its own
+git worktree. The DB and the FSM server are shared by every isolation: a
+workspace carries the run's DB path and port, never a private one.
 
-See: tower/plans/comms-board/DAG-SCHEDULER-ARCHITECTURE.md §2
+``WorktreeIsolation`` (``worktree_isolation.py``) and ``MixedIsolation``
+(``mixed_isolation.py``) live in their own modules and are resolved lazily by
+this module's ``__getattr__``, so ``isolation.<Name>Isolation`` names every
+strategy without a circular import.
+
+See: tower/features/parallel-lanes/spec.md (Design, Interfaces)
 """
 
 from __future__ import annotations
@@ -19,13 +25,16 @@ class TaskWorkspace:
 
     cwd: str
     env: dict[str, str] = field(default_factory=dict)
-    #   env carries SKY_TOWER_DB_PATH + SKY_TOWER_FSM_HTTP_PORT (see §5).
-    #   For LaneIsolation these are the shared run's values (single DB/port).
+    #   env carries SKY_TOWER_DB_PATH + SKY_TOWER_FSM_HTTP_PORT: the shared
+    #   run's values (one DB and port), for a worktree task too.
     lease_id: str = ""  # opaque handle returned to release()
 
 
 class Isolation(Protocol):
-    """Give me an isolated workspace + DB + port for this task, then take it back."""
+    """Give me a workspace (a folder, the shared DB and port) for this task, then take it back.
+
+    An isolation may also offer ``assign_lanes(ready, running) -> {task_id: lane}``;
+    ``scheduler_loop`` uses it when present, else each task's ``lane or id``."""
 
     def acquire(self, task: dict, state) -> TaskWorkspace:
         """Reserve resources for `task`. `task` is a comms_messages row dict
@@ -100,21 +109,29 @@ class SerialIsolation:
         return 1
 
 
-class WorktreeIsolation:
-    """Per-task git worktree + private DB + private port.
+_LAZY = {
+    "WorktreeIsolation": "worktree_isolation",
+    "MixedIsolation": "mixed_isolation",
+}
 
-    Enables SAME-lane parallelism with a fan-in merge step the scheduler runs
-    after release(). This class is a documented stub for P3 — do not implement
-    worktrees in P2.
 
-    See: tower/plans/comms-board/DAG-SCHEDULER-ARCHITECTURE.md §2.2
-    """
+def __getattr__(name: str):
+    """Resolve ``WorktreeIsolation``/``MixedIsolation`` on first use: both modules import
+    ``TaskWorkspace``/``LaneIsolation`` from this one, so importing them here eagerly would
+    make whichever module is imported first fail on a circular import."""
+    module = _LAZY.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from importlib import import_module
 
-    def acquire(self, task: dict, state) -> TaskWorkspace:
-        raise NotImplementedError("P3")
+    return getattr(import_module(f".{module}", __package__), name)
 
-    def release(self, ws: TaskWorkspace, *, success: bool) -> None:
-        raise NotImplementedError("P3")
 
-    def max_concurrency(self, ready_lanes: set[str]) -> int:
-        raise NotImplementedError("P3")
+__all__ = [
+    "TaskWorkspace",
+    "Isolation",
+    "LaneIsolation",
+    "SerialIsolation",
+    "WorktreeIsolation",
+    "MixedIsolation",
+]

@@ -11,7 +11,7 @@
 import { enrichedPath } from './shells'
 
 /** The slice of a registered runner tab this module reads. */
-export interface SpawnEnvMeta { run_token?: string }
+export interface SpawnEnvMeta { run_token?: string; project_root?: string }
 
 export function buildSpawnEnv(cwd: string, meta: SpawnEnvMeta | undefined, chiefHookSecret?: string): Record<string, string> {
   // Export SKY_TOWER_PROJECT_ROOT so the stop hook (which runs as a child of this agent PTY) can
@@ -29,7 +29,9 @@ export function buildSpawnEnv(cwd: string, meta: SpawnEnvMeta | undefined, chief
     // user's shell PATH, so without this an engine (or a tool the engine shells out to) can be
     // unresolvable even though it works in the user's terminal.
     PATH: enrichedPath(),
-    SKY_TOWER_PROJECT_ROOT: cwd,
+    // A worktree task's cwd is its worktree; the hooks still need the main project root, which
+    // the TERMINAL_SPAWN payload's project_root carries (absent from an older server → cwd).
+    SKY_TOWER_PROJECT_ROOT: meta?.project_root || cwd,
     ...(meta ? { SKY_TOWER_GATE_BILLED: '1' } : {}),
   } as Record<string, string>
   // A token inherited from Studio's own environment is never passed on to a child.
@@ -39,4 +41,10 @@ export function buildSpawnEnv(cwd: string, meta: SpawnEnvMeta | undefined, chief
   delete env.SKY_TOWER_CHIEF_HOOK_SECRET
   if (chiefHookSecret) env.SKY_TOWER_CHIEF_HOOK_SECRET = chiefHookSecret
   return env
+}
+
+/** A runner's `project_root` from the renderer, kept only when it passes the same check the
+ *  spawn `cwd` does (`isValid`, i.e. `isValidCwd`); anything else is dropped (→ cwd is used). */
+export function validProjectRoot(value: unknown, isValid: (dir: string) => boolean): string | undefined {
+  return typeof value === 'string' && value !== '' && isValid(value) ? value : undefined
 }

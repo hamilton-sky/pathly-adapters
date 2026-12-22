@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('./shells', () => ({ enrichedPath: () => '/enriched/bin' }))
 
-import { buildSpawnEnv } from './spawnEnv'
+import { buildSpawnEnv, validProjectRoot } from './spawnEnv'
 
 describe('buildSpawnEnv', () => {
   beforeEach(() => { delete process.env.SKY_TOWER_RUN_TOKEN })
@@ -34,6 +34,19 @@ describe('buildSpawnEnv', () => {
     expect(manual.PATH).toBe('/enriched/bin')
   })
 
+  it('sets SKY_TOWER_PROJECT_ROOT to the meta project_root when the spawn runs in a worktree', () => {
+    const env = buildSpawnEnv('/proj/.sky-tower/lanes/g/t', { run_token: 't', project_root: '/proj' })
+    expect(env.SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+    expect(env.SKY_TOWER_GATE_BILLED).toBe('1')
+    expect(env.SKY_TOWER_RUN_TOKEN).toBe('t')
+  })
+
+  it('falls back to cwd when the meta has no project_root (an older server)', () => {
+    expect(buildSpawnEnv('/proj', { run_token: 't' }).SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+    expect(buildSpawnEnv('/proj', { project_root: '' }).SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+    expect(buildSpawnEnv('/proj', undefined).SKY_TOWER_PROJECT_ROOT).toBe('/proj')
+  })
+
   it('does not write the token into process.env', () => {
     buildSpawnEnv('/proj', { run_token: 'secret' })
     expect(process.env.SKY_TOWER_RUN_TOKEN).toBeUndefined()
@@ -62,5 +75,20 @@ describe('buildSpawnEnv', () => {
       buildSpawnEnv('/proj', { run_token: 't' }, 'made-up-claimed-value')
       expect(process.env.SKY_TOWER_CHIEF_HOOK_SECRET).toBe('made-up-studio-own-value')
     })
+  })
+})
+
+describe('validProjectRoot', () => {
+  const inHome = (dir: string): boolean => dir.startsWith('/home/me/')
+
+  it('keeps a project root the cwd check accepts', () => {
+    expect(validProjectRoot('/home/me/proj', inHome)).toBe('/home/me/proj')
+  })
+
+  it('drops one it rejects, an empty one and a non-string', () => {
+    expect(validProjectRoot('/etc', inHome)).toBeUndefined()
+    expect(validProjectRoot('', inHome)).toBeUndefined()
+    expect(validProjectRoot(undefined, inHome)).toBeUndefined()
+    expect(validProjectRoot(42 as unknown as string, inHome)).toBeUndefined()
   })
 })

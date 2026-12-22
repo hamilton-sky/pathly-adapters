@@ -87,7 +87,10 @@ export function TerminalSpawnListener(): null {
       // The per-run identity token (best-effort mint → may be absent). Handed to the main
       // process only, which puts it in the child env; never stored in the renderer or logged.
       const runToken = typeof data.run_token === 'string' && data.run_token ? data.run_token : undefined
-      void window.tower.terminal.registerRunner(tab_id, topic, run_id, label, category, runToken)
+      // The main project root, beside a worktree task's cwd (parallel-lanes): the child's
+      // SKY_TOWER_PROJECT_ROOT. Absent from an older server's payload → cwd, as before.
+      const projectRoot = typeof data.project_root === 'string' && data.project_root ? data.project_root : undefined
+      void window.tower.terminal.registerRunner(tab_id, topic, run_id, label, category, runToken, projectRoot)
         .then(() => window.tower.terminal.spawn(tab_id, cwd, undefined, argv, initialInput))
         .then(() => {
           useTerminalStore.getState().updateTabStatus(tab_id, 'running')

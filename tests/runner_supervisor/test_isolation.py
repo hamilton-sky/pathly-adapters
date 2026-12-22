@@ -83,18 +83,25 @@ class TestLaneIsolation:
 
 
 class TestWorktreeIsolation:
-    def test_acquire_raises_not_implemented(self):
-        iso = WorktreeIsolation()
-        with pytest.raises(NotImplementedError, match="P3"):
-            iso.acquire({"id": "t1"}, _FakeState())
+    def test_acquire_raises_not_implemented(self, tmp_path):
+        """No stub any more: outside a git repo with a commit, acquire says why it cannot."""
+        from sky_tower_orchestrator.supervisor.worktree_isolation import (
+            WorktreeUnavailable,
+        )
 
-    def test_release_raises_not_implemented(self):
-        iso = WorktreeIsolation()
-        ws = TaskWorkspace(cwd="/wt/t1")
-        with pytest.raises(NotImplementedError, match="P3"):
-            iso.release(ws, success=True)
+        iso = WorktreeIsolation("goal-1", str(tmp_path))
+        with pytest.raises(WorktreeUnavailable):
+            iso.acquire({"id": "t1"}, _FakeState(project_root=str(tmp_path)))
 
-    def test_max_concurrency_raises_not_implemented(self):
-        iso = WorktreeIsolation()
-        with pytest.raises(NotImplementedError, match="P3"):
-            iso.max_concurrency({"a"})
+    def test_release_raises_not_implemented(self, tmp_path):
+        """Releasing a workspace that is not a lane worktree is a quiet no-op."""
+        iso = WorktreeIsolation("goal-1", str(tmp_path))
+        ws = TaskWorkspace(cwd=str(tmp_path / "wt" / "t1"))
+        assert iso.release(ws, success=True) is None
+        assert iso.release(ws, success=False) is None
+
+    def test_max_concurrency_raises_not_implemented(self, tmp_path):
+        """The pool size: 4 by default, else the configured max_workers."""
+        assert WorktreeIsolation("goal-1", str(tmp_path)).max_concurrency({"a"}) == 4
+        iso = WorktreeIsolation("goal-1", str(tmp_path), max_workers=3)
+        assert iso.max_concurrency({"a", "b"}) == 3
