@@ -219,7 +219,7 @@ def comms_post():
                 400,
             )
 
-        refused = decompose_refusal(caller_identity(request), msg_type, text)
+        refused = decompose_refusal(caller_identity(request), msg_type, text, files)
         if refused is not None:
             return jsonify(refused), 422
 

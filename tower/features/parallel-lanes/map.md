@@ -133,3 +133,4 @@ no:cacheprovider` passes in full.
 - 03 — round 2 review: the shared-tree choice is atomic (`lane_registry.claim_shared`); a task that must share the tree beside an overlapping one waits on its worker thread (`wait_turn`); `isolation.py` re-exports the strategies lazily (`__getattr__`); an existing integration branch is never reset.
 - 03 — round 3: scheduler_loop releases leases still in flight after an abort (no leaked lane_registry placements); a symlink at a lane path is never a worktree
 - 03 — round 5: a task waiting its turn (lane_registry.wait_turn) returns False when its placement is released or stop() is set, and _worker re-checks abort before the spawn
+- 04 — a planner run's task without `files` (absent/null/[]/blank) is a 422 `task declares no files` after the check-block refusal; `decompose_refusal`'s `files` defaults to a not-judged sentinel so `edit_refusal` is unchanged; the fragment makes `files` required and `lane` optional

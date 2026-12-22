@@ -62,29 +62,24 @@ inside a command is written `\"`):
 "text": "Phase 2: add the widget parser.\nFile: src/widget.py\nDone when: parse() returns a list.\n\n```check\n$ python -m pytest tests/test_widget.py -q\nexit 0\nprints passed\n```"
 ```
 
-### `lane` and `files` — what the scheduler may run at once
+### `files` and `lane` — what the scheduler may run at once
 
 These two fields are what let a build run tasks in parallel safely. Get them wrong and two
 agents edit the same file at the same time, so declare them honestly:
 
-- **`files`** — every path this task will CREATE or MODIFY. A directory (`src/api`) covers
-  everything beneath it, which is the right choice when you cannot name exact files yet.
-  Declare what you will WRITE, not what you will merely read.
-- **`lane`** — the group this task serialises within. **At most one task per lane runs at a
-  time**, so two tasks touching ANY of the same files MUST share a lane. Tasks whose file
-  sets are completely disjoint should get DIFFERENT lanes — that is what lets them run
-  concurrently. Name a lane after the area it owns (`backend`, `frontend`, `db-schema`,
-  `docs`); the name is just an identity, but a meaningful one makes the plan readable.
-
-The rule in one line: **same files ⇒ same lane; disjoint files ⇒ different lanes.**
+- **`files`** (required) — every path this task will CREATE or MODIFY. A directory
+  (`src/api`) covers everything beneath it, which is the right choice when you cannot name
+  exact files yet. Declare what you will WRITE, not what you will merely read. The board
+  refuses a task without `files` (absent, `null`, `[]` or only blank strings): HTTP 422,
+  nothing stored, `error` `task declares no files`. Post it again with its `files`.
+- **`lane`** (optional) — the server derives lanes from `files`: tasks whose files overlap
+  never run side by side (they wait for each other, or each gets its own worktree), and tasks
+  with disjoint files may run at once. Set the same `lane` only to keep tasks with disjoint
+  files one at a time anyway; name it after the area it owns (`backend`, `docs`).
 
 `files` also sets the task's scope for `scope_gate`, which sends the builder back when it
-changes a path no task declared, so list every path the task writes.
-
-Omitting both is allowed and safe — a task with no declared footprint is treated as
-touching everything, so the drain falls back to one task at a time. That costs wall-clock,
-never correctness. What IS unsafe is declaring a footprint you then write outside of, or
-splitting file-overlapping tasks across different lanes.
+changes a path no task declared, so list every path the task writes. What is unsafe is
+declaring a footprint you then write outside of.
 
 Note: `executor` is NOT on the task — it lives on the goal message only.
 Record the `"message_id"` from each response to use in later tasks' `depends_on` array.

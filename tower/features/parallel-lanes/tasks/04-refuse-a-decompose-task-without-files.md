@@ -1,7 +1,7 @@
 # Refuse a decompose's task that declares no files
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -69,3 +69,26 @@ exit 0
 - `tests/comms_board/test_task_lint_cannot_be_dodged.py`
 
 ## Answer
+
+**Built**
+- `src/sky_tower_orchestrator/http_server/blueprints/comms/_task_post_lint.py`: `NO_FILES`, `FILES_REASON`; `decompose_refusal(identity, msg_type, text, files=<not judged>)` refuses a planner run's task whose `files` is absent/`None`/`[]`/only blank strings, after the check-block refusal; `_declares_files`; docstring.
+- `src/sky_tower_orchestrator/http_server/blueprints/comms/messages_write.py`: passes the validated `files` (one argument; file stays at 400 lines).
+- `src/sky_tower_data/core/skills/fragments/task-dag-post.md`: `files` is required (422, nothing stored, `task declares no files`); the server derives lanes from `files`; `lane` only keeps disjoint tasks one at a time. Removed "Omitting both is allowed and safe".
+- Tests: new `tests/comms_board/test_decompose_files_lint.py` (11 tests); a `files` list added to the planner posts in `test_decompose_check_lint.py` (`_post` and the ref-warning test's own post), `test_task_lint_cannot_be_dodged.py` (`_post`) and `autopilot_round_two_support.planner_posts`; no assertion changed. `tests/INDEX.md`, `tests/comms_board/INDEX.md` regenerated.
+- Commits: `e35a3f8` test-only (fails at collection: `ImportError: cannot import name 'FILES_REASON'`), then the code commit.
+
+**Proof**
+- `python -m pytest tests/comms_board/test_decompose_files_lint.py -q -p no:cacheprovider`: `11 passed` (absent/null/[]/[" "] -> 422 with `NO_FILES` and no row; with files stored; tokenless, chief, builder stored; neither -> check-block refusal; function-level cases).
+- `python -m pytest tests/install_skills -q -p no:cacheprovider`: `419 passed, 2 skipped`. No golden snapshot contains this fragment (it is included only with `goal_id`; grep of `tests/snapshots` finds none of its text), so regeneration changes no file.
+- `python -m pytest tests/comms_board -q -p no:cacheprovider`: `1605 passed` (includes `test_task_lint_cannot_be_dodged.py` and `test_autopilot_round_two_acceptance.py`).
+- Also: story 7 acceptance `7 passed`; `tests/consistency` `95 passed`; `check_file_size.py` OK, `gen_test_index.py --check` OK, `black --check` clean, mypy clean on the lint module.
+
+**Decisions**
+- `files` defaults to a private sentinel (not judged) instead of the ticket's literal `files=None`, so `edit_refusal` stays byte-for-byte unchanged and still lints only the check block (an edit cannot change `files`); with `None` as "refuse", every planner edit of a task would be refused. The route always passes `files`, where `None` means none declared.
+- A non-list or non-string entry is already a 400 from the route's validation; the lint treats anything but a list with a non-blank string as "no files".
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` still says "same files ⇒ same lane" / "Omitting both is allowed and safe" for `lane`/`files` and its `POST /comms/post` line does not mention this 422; it is outside this ticket's `Touches:`.
+- Any new test that posts a planner run's task through `/comms/post` must give it `files`.
