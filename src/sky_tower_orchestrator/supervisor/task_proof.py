@@ -21,6 +21,8 @@ Each attempt is judged on its own diff, so a weakening that an earlier failed at
 is not seen again by the next one; the retry prompt carries the earlier finding and the floor gate
 at the goal-loop join re-checks the whole run's diff.
 
+A worktree task is proven in its own worktree: the folder is ``lane_workspace.folder``.
+
 Fails open on anything the proof itself cannot do (no git, an unreadable task, an unexpected
 error): the work is then not blocked, and the join's gates still judge it.
 """
@@ -39,6 +41,7 @@ from sky_tower_orchestrator.proof import floor, tree
 from sky_tower_orchestrator.proof.checks import run_task_checks
 from sky_tower_orchestrator.proof.command import clip_to
 
+from . import lane_registry, lane_workspace
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
 from .task_footprint import (
@@ -93,11 +96,11 @@ def _task_id(run_id: Any) -> Optional[str]:
 
 
 def _open_window(run_id: str, root: str, files: set[str]) -> None:
-    """Register the task. Every task already in flight in the same project overlaps it."""
-    window = _Window(root, set(files))
+    """Register the task. Every task already in flight in the same folder overlaps it."""
+    window, real = _Window(root, set(files)), os.path.realpath(root)
     with _LOCK:
         for other in _IN_FLIGHT.values():
-            if other.root == root:
+            if os.path.realpath(other.root) == real:
                 other.others |= window.files
                 window.others |= other.files
                 other.alone = window.alone = False
@@ -120,11 +123,13 @@ def _snapshot(root: str) -> Optional[str]:
 
 def _begin(
     state: Any, run_id: str, task_id: str
-) -> Optional[tuple[dict, Optional[str]]]:
-    """Read the task, register its window and take the before snapshot; None = no proof."""
+) -> Optional[tuple[dict, Optional[str], str]]:
+    """Read the task, register its window in the folder it runs in and take the before
+    snapshot there; ``(task, before, folder)``, or None = no proof."""
     root = str(getattr(state, "project_root", "") or "")
     if not root or not os.path.isdir(root):
         return None
+    root = lane_workspace.folder(run_id, root)
     try:
         from sky_tower_orchestrator.db.connection import get_db
         from sky_tower_orchestrator.db.queries.task_proof import get_task
@@ -135,9 +140,9 @@ def _begin(
         return None
     if task is None or task.get("type") != "task":
         return None
-    _open_window(run_id, os.path.realpath(root), _declared(task))
+    _open_window(run_id, root, _declared(task))
     opened(root, task_id, _declared(task))
-    return task, _snapshot(root)
+    return task, _snapshot(root), root
 
 
 def _terminal_spawn() -> Callable:
@@ -257,7 +262,7 @@ def _judge(
     from sky_tower_orchestrator.db.queries.task_proof import get_task
     from sky_tower_orchestrator.fsm.gates.command import _resolve_timeout
 
-    root = str(state.project_root)
+    root = window.root or str(state.project_root)
     storage = _storage_path(state)
     task = get_task(get_db(), task["id"]) or task
     allow = _allowed(task)
@@ -316,6 +321,7 @@ def _prove(
     except Exception:
         logger.warning("task_proof: could not record %s", run_id, exc_info=True)
     if not verdict.error:
+        lane_registry.prove(run_id, after)  # the tree lane_merge merges
         return outcome
     logger.info("task_proof: %s failed its proof", run_id)
     failed = dict(outcome) if isinstance(outcome, dict) else {}
@@ -375,14 +381,14 @@ def wrap(spawn_fn: Optional[Callable]) -> Callable:
         begun = _begin(state, run_id, task_id) if task_id else None
         if begun is None:
             return spawn(state, instructions, adapter, model, run_id, broadcast_fn)
-        task, before = begun
+        task, before, root = begun
         proven = False
         try:
             outcome = spawn(state, instructions, adapter, model, run_id, broadcast_fn)
             failed = _outcome_is_failure(outcome)
             proven = not failed and not _parked_on_question(task_id, run_id)
         finally:
-            after, window = _snapshot(str(state.project_root)), _close_window(run_id)
+            after, window = _snapshot(root), _close_window(run_id)
             if not proven:
                 remember(state, task, before, after, window, None)
         if not proven:

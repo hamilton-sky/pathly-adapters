@@ -145,6 +145,14 @@ def outside(
     ``None`` when git cannot diff ``before`` and ``after``."""
     if not declared:
         return []
+    return unexplained(root, before, after, set(declared) | set(others), storage)
+
+
+def unexplained(
+    root: str, before: Optional[str], after: Optional[str], covering: set, storage: str
+) -> Optional[list[str]]:
+    """The paths changed from ``before`` to ``after`` that ``covering``, the board home and
+    the builder's own writes do not explain, sorted; ``None`` when git cannot diff."""
     from sky_tower_orchestrator.fsm.gates._proof import board_home, stage_writes
     from sky_tower_orchestrator.fsm.gates.scope import _covered
 
@@ -153,7 +161,6 @@ def outside(
         return None
     home = board_home(storage)
     may_write = stage_writes(storage, "builder")
-    covering = set(declared) | set(others)
     stray = {
         path
         for _, path in changed
@@ -332,7 +339,7 @@ def remember(
     from .spawn_window import _storage_path
 
     try:
-        root = str(state.project_root)
+        root = str(getattr(window, "root", "") or state.project_root)
         storage = _storage_path(state)
         charge(
             root,

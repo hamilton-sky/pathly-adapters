@@ -58,16 +58,20 @@ def drain_frontier(
 
     ``spawn_fn`` is wrapped with the tracker here — never wrap it before calling, or each
     task's cost is counted twice. Inside the tracker it is wrapped with ``task_proof.wrap``,
-    which proves each DAG task after it reports success (build-proof 05). ``abort_check``
+    which proves each DAG task after it reports success (build-proof 05), and that with
+    ``lane_merge.wrap``, which merges a proven worktree task into its goal's integration branch
+    (parallel-lanes, Story 3). ``abort_check``
     supplies only the caller's OWN reason to stop; ``tracker.exceeded()`` is OR-ed in, so the
     cost cap applies to every drain by construction rather than by each caller remembering it.
     """
     from sky_tower_orchestrator.supervisor.cost_cap import init_cost_tracker
-    from sky_tower_orchestrator.supervisor import task_proof
+    from sky_tower_orchestrator.supervisor import lane_merge, task_proof
     from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
 
     if tracker is None:
         tracker = init_cost_tracker()
+    # Each worktree acquire is watched, so only refreshes the supervisor made are trusted.
+    isolation = lane_merge.guard(isolation)
 
     def _abort() -> bool:
         if abort_check is not None:
@@ -87,7 +91,7 @@ def drain_frontier(
         isolation=isolation,
         broadcast_fn=broadcast_fn,
         event_broadcast_fn=event_broadcast_fn,
-        spawn_fn=tracker.wrap(task_proof.wrap(spawn_fn)),
+        spawn_fn=tracker.wrap(lane_merge.wrap(task_proof.wrap(spawn_fn), isolation)),
         abort_check=_abort,
         goal_id=goal_id,
     )

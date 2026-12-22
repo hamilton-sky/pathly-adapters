@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Callable, Optional
 
-from . import run_budget
+from . import lane_registry, run_budget
 from .human_escalation import post_human_escalation
 from .registry import _lock, _set_status
 from .state import MAX_FEEDBACK_ROUNDS, RunnerState, logger
@@ -118,8 +118,11 @@ def _resolve_stage_supervised(
         with _lock:
             if state._abort_flag:
                 _set_status(state, "aborted", broadcast_fn)
+                lane_registry.take_park(state.run_id)  # the run ends: drop a lane park
                 return None
 
+        # Taken before any other way out, so a park never outlives the run.
+        lane_park = lane_registry.take_park(state.run_id)
         # A fan-out drain that parked loop tasks on their questions ends the run here: the join
         # would send INCOMPLETE_TASKS to a builder over a task that waits for a person.
         waiting = take_run_waits(state)
@@ -129,6 +132,14 @@ def _resolve_stage_supervised(
                 WAITING_FOR_ANSWER,
                 f"{len(waiting)} task(s) wait for an answer to a question: {waiting}",
             )
+            return None
+
+        # A worktree task that failed its merge twice parked the drain (lane_merge): park the run.
+        if lane_park:
+            from .lane_merge import park_text
+
+            post_human_escalation(state, park_text(state, lane_park))
+            _park("lane_merge", str(lane_park.get("reason") or "")[:500])
             return None
 
         try:

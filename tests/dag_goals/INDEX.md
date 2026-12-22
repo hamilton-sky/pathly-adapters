@@ -4,7 +4,7 @@
 
 Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals read-model, PRD import.
 
-28 test file(s).
+30 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_goal_verify.py` | Tests for supervisor/goal_verify.py — ground truth for the loop executor's DAG | 14 |
 | `test_goals_readmodel.py` | Goals read-model (GET /comms/goals): goals enriched with a task-DAG rollup | 5 |
 | `test_lane_groups.py` | supervisor/lane_groups.py — lanes derived on the server from the tasks' declared files | 14 |
+| `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 26 |
 | `test_lane_partition.py` | `lane` + `files` have a write path, and the partition is checkable (fan-out C.5) | 13 |
 | `test_loop_drains_goal_board.py` | chief-autopilot 14: a loop goal's tasks drain from the goal's own board | 2 |
 | `test_loop_is_an_fsm_flow.py` | fsm-fan-out Phase E — `executor: loop` stops being a second engine | 18 |
@@ -34,5 +35,6 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_task_footprint.py` | A loop task's attempt stays inside its declared `files` (parallel-lanes 01) | 51 |
 | `test_task_proof.py` | A goal-loop task is proven after it reports success (build-proof 05) | 10 |
 | `test_task_proof_window.py` | `supervisor/task_proof.wrap` on its own (build-proof 05) | 6 |
+| `test_task_proof_worktree.py` | A worktree task is proven in its worktree (parallel-lanes, Story 3, first criterion) | 10 |
 | `test_task_retry.py` | Tests for supervisor/task_retry.py — per-task retry/escalation + deadlock detection | 19 |
 | `test_task_waits_for_answer.py` | chief-autopilot 06: a single run's task parks on its open question and is freed by any answer | 10 |
