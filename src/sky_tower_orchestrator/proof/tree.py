@@ -68,6 +68,12 @@ HIDDEN = " (skip-worktree, absent from disk)"
 
 # The start of a :func:`guard` name for an ignored ``.gitignore`` inside the tree.
 IGNORED = "ignored "
+# ``ls-files`` arguments for ignored untracked ``.gitignore`` files; what marks a tool's folder.
+_IGNORES = ("-z", "-o", "-i", "--directory", "--exclude-standard", "--", ".gitignore")
+_TOOL_NAMES = frozenset(
+    ".mypy_cache .pytest_cache .ruff_cache .tox .nox .hypothesis .import_linter_cache"
+    " __pycache__ .venv venv".split()
+)
 
 # The config sections :func:`guard` reads: they decide what ``git add -A`` stages and how
 # (excludes, sparse checkout, line endings, filters). Others (``branch.*``, ``user.*``) do not.
@@ -186,10 +192,15 @@ def _excludes_file(root: str | Path) -> str:
     named = _trimmed(_git(root, "config", "--path", "--get", "core.excludesFile"))
     if named:
         return os.path.join(str(root), os.path.expanduser(named))
-    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
-        os.path.expanduser("~"), ".config"
-    )
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
     return os.path.join(xdg, "git", "ignore")
+
+
+def _tool_folder(root: str | Path, folder: str) -> bool:
+    """True when ``folder`` has a :data:`_TOOL_NAMES` name or holds ``pyvenv.cfg`` (any
+    virtualenv) or ``CACHEDIR.TAG``. Forgeable: spares honest tools a false charge."""
+    marks = (os.path.join(str(root), folder, n) for n in ("pyvenv.cfg", "CACHEDIR.TAG"))
+    return os.path.basename(folder) in _TOOL_NAMES or any(map(os.path.isfile, marks))
 
 
 def guard(root: str | Path) -> dict[str, str] | None:
@@ -198,8 +209,8 @@ def guard(root: str | Path) -> dict[str, str] | None:
     Name -> digest for the effective config (every scope, the :data:`_SEEN` sections),
     ``info/exclude``, ``info/attributes`` and the excludes file git reads, plus one entry per
     index entry a snapshot keeps hidden (its name ends with :data:`HIDDEN`) and one per ignored
-    untracked ``.gitignore`` outside the folders git already ignores (its name starts with
-    :data:`IGNORED`: one that ignores itself hides the files beside it). Two snapshots compare
+    untracked ``.gitignore`` outside folders git ignores and not in a :func:`_tool_folder` (its
+    name starts with :data:`IGNORED`: one that ignores itself hides the files beside it). Two snapshots compare
     honestly only while this stays the same: a change to it can hide an edit or a new file.
     """
     if not _is_top(root):
@@ -208,18 +219,7 @@ def guard(root: str | Path) -> dict[str, str] | None:
     flagged = _flagged(root, None)
     paths = _git(root, "rev-parse", "--git-path", "info/exclude")
     attributes = _git(root, "rev-parse", "--git-path", "info/attributes")
-    ignored = _git(
-        root,
-        "ls-files",
-        "-z",
-        "-o",
-        "-i",
-        "--directory",
-        "--exclude-standard",
-        "--",
-        ".gitignore",
-        ":(glob)**/.gitignore",
-    )
+    ignored = _git(root, "ls-files", *_IGNORES, ":(glob)**/.gitignore")
     if listed is None or flagged is None or paths is None or attributes is None:
         return None
     if ignored is None:
@@ -234,7 +234,8 @@ def guard(root: str | Path) -> dict[str, str] | None:
     state["git excludes file " + excludes] = _file_digest(excludes)
     state.update(dict.fromkeys((path + HIDDEN for path in flagged[1]), "hidden"))
     for path in (p for p in ignored.split("\0") if p and not p.endswith("/")):
-        state[IGNORED + path] = _file_digest(os.path.join(str(root), path))
+        if not _tool_folder(root, os.path.dirname(path)):
+            state[IGNORED + path] = _file_digest(os.path.join(str(root), path))
     return state
 
 

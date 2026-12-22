@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -243,6 +243,24 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
   - An agent can still hide new files in a folder named like a tool cache, or in any folder whose `.gitignore` holds a tool's exact marker (for example `docs/.gitignore` with pytest's two lines). The rule asked for allows this. The route is narrow and visible in the diff of the marker file's folder name. Per-task worktrees (tickets 07-09) are what would make it worth closing.
   - A tool whose folder is not in `_CACHES`, and whose marker is not in `_BODIES`, is still charged by name (for example a stdlib `venv` in a folder not named `.venv`/`venv`). Adding a name or a body is one line each, but `task_footprint.py` is now at exactly 400 lines.
 - For later tickets: ticket 17 (docs) should name `_CACHES`/`_BODIES` and `--ignore-submodules=none`. Any further change to `task_footprint.py` must move code out first.
+
+**Twelfth round, after the single review (round 8), from `b6dea9a`; test-only commit `250812c`.**
+- Built: the tool-folder exemption moved out of `supervisor/task_footprint.py` (400 -> 384 lines) into `proof/tree.py` (398 -> 399 lines). `tree.guard` no longer lists an ignored `.gitignore` whose own parent folder is a tool's (`_tool_folder`): the folder's name is in `_TOOL_NAMES` (`.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `.tox`, `.nox`, `.hypothesis`, `.import_linter_cache`, `__pycache__`, `.venv`, `venv`), or the folder holds `pyvenv.cfg` (any virtualenv: stdlib `python -m venv`, `uv venv`, virtualenv) or `CACHEDIR.TAG`. Only the `.gitignore`'s own parent counts, not any ancestor. `_BODIES` (marker bodies) and `_CACHES` are gone, and `_drift` keeps only the gone and covered exemptions. The ls-files arguments moved to `tree._IGNORES`, and `_excludes_file` takes the XDG default in one line (same path), to fit the helper in 400 lines. `tests/dag_goals/test_task_footprint.py`: the tool-folder parametrize gained a marker-file column and 2 cases (`env/` with the stdlib venv body plus `pyvenv.cfg`; `tools/env/` with uv's `*` plus `pyvenv.cfg`). Its `build/out` case now writes `CACHEDIR.TAG` beside pytest's marker, since the marker text alone no longer passes. New tests: `test_a_tool_marker_in_an_ordinary_folder_is_still_charged` (pytest's marker and the stdlib venv body in `src/helpers/`), and `test_only_the_gitignores_own_folder_decides_whether_a_tool_wrote_it`. `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh after the last edit):
+  - `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `61 passed`, exit 0. At `250812c` 4 failed for the right reasons. The stdlib-venv and uv-venv cases were charged with a `## Footprint` naming `env/.gitignore`. The forged pytest marker in `src/helpers/` passed (`'success' == 'failed'`). `.mypy_cache/sub/.gitignore` passed (`'success' == 'failed'`).
+  - `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0. `task_footprint.py` 384, `tree.py` 399, `task_proof.py` 392.
+  - `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `343 passed`.
+  - Also run: the 18 other test files that use `proof.tree`, `task_proof` or `task_footprint` (`318 passed`); Quick (`156 passed`); `black --check` on the 3 changed files (clean); `mypy` on both modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on both modules (clean).
+  - Story 1 acceptance: `2 passed, 1 failed`. The failure is still only line 89, `assert 2 == 1` (`attempts`), which the product owner ruled the tester's to replace.
+- Review fixes:
+  - Finding 1 (major, a custom-named virtualenv is charged): fixed. A `pyvenv.cfg` beside the `.gitignore` marks a virtualenv whatever its folder is called. Tests: the `stdlib-venv` and `uv-venv` cases.
+  - Finding 2 (major, a forged marker body is honoured in any folder): fixed by dropping `_BODIES`. Only the folder decides. Test: `test_a_tool_marker_in_an_ordinary_folder_is_still_charged`.
+  - Finding 3 (minor, a tool name at any depth): only the `.gitignore`'s own parent folder counts now. `src/venv/.gitignore` still passes, because its own folder is named `venv`; `.mypy_cache/sub/.gitignore` is charged. Test: `test_only_the_gitignores_own_folder_decides_whether_a_tool_wrote_it`. An honest virtualenv is not affected: `git ls-files -o -i --directory` collapses the folders below a `.venv/.gitignore` with `*` (`.venv/lib/`), so their own `.gitignore` files are never listed (checked in a scratch repo).
+  - Finding 4 (minor, `task_footprint.py` at 400): fixed; 384 lines.
+  - Finding 5 (minor, `.pyc` files in a repo that does not ignore `__pycache__`): not changed. They are untracked, not ignored, written files, and the rule charges them like any other; noted for the plan.
+- Decisions: the exemption sits in `tree.guard`, so a tool's `.gitignore` is never part of the guarded state, and `_drift` no longer needs the file's digest or the root. The marker files are checked on disk when the guard is read, at the start and the end of the window.
+- Shortcuts taken: the name and marker-file exemptions can be forged. An agent can hide new files in a folder named `venv` (or another `_TOOL_NAMES` name), or in any folder where it also writes a `pyvenv.cfg` or `CACHEDIR.TAG`. This is accepted: it spares honest tools a false charge, and the forged folder's name or marker file shows in the diff of the tree. Ticket 09's per-task worktrees are the real cure.
+- For later tickets: ticket 17 (docs) should name `tree._tool_folder` (own parent folder: a `_TOOL_NAMES` name, `pyvenv.cfg` or `CACHEDIR.TAG`) in place of `_CACHES`/`_BODIES`. `tree.py` is at 399 lines: any further change there must move code out first.
 
 ## Ask: architect
 

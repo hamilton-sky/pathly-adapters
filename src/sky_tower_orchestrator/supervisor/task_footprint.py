@@ -33,7 +33,6 @@ starts from a tree git cannot snapshot is diffed from that one.
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import re
 import threading
@@ -47,17 +46,6 @@ _MAX_NAMED = 20
 
 # Control characters in a path name, escaped before the name reaches a prompt or an event.
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-
-# Tool cache folders, and digests of the self-ignoring ``.gitignore`` tools write into theirs.
-_CACHES = frozenset(
-    ".mypy_cache .pytest_cache .ruff_cache .tox .nox .hypothesis .import_linter_cache"
-    " __pycache__ .venv venv".split()
-)
-_BODIES = {
-    hashlib.sha256(b"# %s\n*\n" % mark).hexdigest()
-    for mark in (b"Automatically created by mypy", b"Automatically created by ruff.")
-    + (b"Created by pytest automatically.", b"created by virtualenv automatically")
-}
 
 logger = logging.getLogger("tower.task_footprint")
 
@@ -306,9 +294,9 @@ def _drift(
     base: dict[str, str], now: Optional[dict[str, str]], covering: set[str]
 ) -> list[str]:
     """The ``tree.guard`` parts that differ, less those that hide nothing new: an entry no
-    longer hidden, and an ignored ``.gitignore`` that is gone, that ``covering`` covers, or that
-    a tool wrote into its cache (in a :data:`_CACHES` folder at any depth, or one of
-    :data:`_BODIES`). ``[]`` when ``now`` is unknown (fails open)."""
+    longer hidden, and an ignored ``.gitignore`` that is gone or that ``covering`` covers (a
+    tool's own folder is left out by ``tree.guard``). ``[]`` when ``now`` is unknown (fails
+    open)."""
     from sky_tower_orchestrator.fsm.gates.scope import _covered
 
     if now is None:
@@ -323,11 +311,7 @@ def _drift(
         )
         and not (
             name.startswith(tree.IGNORED)
-            and (
-                _covered(name[len(tree.IGNORED) :], covering)
-                or now.get(name) in _BODIES
-                or not _CACHES.isdisjoint(name[len(tree.IGNORED) :].split("/")[:-1])
-            )
+            and _covered(name[len(tree.IGNORED) :], covering)
         )
     )
 
