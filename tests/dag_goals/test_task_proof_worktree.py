@@ -248,3 +248,127 @@ def test_a_worktree_task_does_not_borrow_the_shared_tasks_declared_files(tmp_pat
     assert "## Footprint" in results["worktree"]["error"]
     assert "src/api.py" in results["worktree"]["error"]
     assert "footprint: clean" in _proof_of(state, shared_tid)["warnings"]
+
+
+# ── round 1 review fixes ─────────────────────────────────────────────────────
+
+
+def _proven_and_merged(state: State, tid: str, spawn, shared_files=None):
+    """One attempt of `tid` through `lane_merge.wrap(task_proof.wrap(spawn))`, as the drain
+    composes them, with its worktree placement recorded; `shared_files`, when given, is a
+    shared-tree task's placement running beside it. (result, WorktreeIsolation)."""
+    from sky_tower_orchestrator.supervisor import (
+        lane_merge,
+        lane_registry,
+        lane_workspace,
+        task_proof,
+    )
+    from sky_tower_orchestrator.supervisor.worktree_isolation import (
+        WorktreeIsolation,
+    )
+
+    wt = WorktreeIsolation(GOAL, state.project_root)
+    ws = wt.acquire({"id": tid}, state)
+    key = _run_id(tid)
+    base = {"run_id": "run-09", "project_root": state.project_root, "goal_id": GOAL}
+    lane_registry.add(
+        key,
+        {
+            **base,
+            "task_id": tid,
+            "files": ["src/made.py"],
+            "place": lane_registry.WORKTREE,
+            "path": ws.cwd,
+            "branch": wt.branch_of(tid),
+        },
+    )
+    if shared_files is not None:
+        lane_registry.add(
+            "sched-shared-09#1",
+            {
+                **base,
+                "task_id": "shared-09",
+                "files": shared_files,
+                "place": lane_registry.SHARED,
+                "path": state.project_root,
+                "branch": "",
+            },
+        )
+    lane_workspace.bind(key, ws)
+    try:
+        wrapped = lane_merge.wrap(task_proof.wrap(spawn), wt)
+        return wrapped(state, "p", "c", "m", key, None), wt
+    finally:
+        lane_workspace.unbind(key)
+        lane_registry.remove(key)
+        lane_registry.remove("sched-shared-09#1")
+        lane_registry.take_park("run-09")
+
+
+def _writes_root(*paths: str):
+    """A fake spawn that writes `src/made.py` in its worktree and `paths` in the project
+    tree, as an agent that wrote outside its worktree would."""
+    inner = _writes("src/made.py")
+
+    def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+        for path in paths:
+            (Path(state.project_root) / path).write_text("stray = 1\n")
+        return inner(state, instructions, adapter, model, run_id, broadcast_fn)
+
+    return spawn
+
+
+def _tree(repo: Path, ref: str) -> list[str]:
+    return subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", ref],
+        cwd=str(repo),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+
+
+def test_a_worktree_task_that_writes_into_the_project_tree_fails_its_footprint(
+    tmp_path,
+):
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = _claimed("Do the work.", ["src/made.py"])
+
+    result, wt = _proven_and_merged(state, tid, _writes_root("src/stray.py"))
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "src/stray.py" in result["error"]
+    assert "src/made.py" not in _tree(repo, wt.integration_branch)
+
+
+def test_a_project_tree_path_a_running_shared_task_declared_is_not_charged(tmp_path):
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = _claimed("Do the work.", ["src/made.py"])
+
+    result, _ = _proven_and_merged(
+        state, tid, _writes_root("src/api.py", "src/stray.py"), ["src/api.py"]
+    )
+
+    assert result["outcome"] == "failed"
+    assert "src/stray.py" in result["error"]
+    assert "src/api.py" not in result["error"]
+
+
+def test_the_merge_takes_the_tree_the_task_was_proven_on(tmp_path):
+    """A check block that writes a file into the worktree runs after the proof's after
+    snapshot: that file is not part of the proven work and is not merged."""
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = _claimed(
+        _check("open('src/artifact.py', 'w').write('x = 1')"), ["src/made.py"]
+    )
+
+    result, wt = _proven_and_merged(state, tid, _writes("src/made.py"))
+
+    assert result["outcome"] == "success", result
+    merged = _tree(repo, wt.integration_branch)
+    assert "src/made.py" in merged
+    assert "src/artifact.py" not in merged

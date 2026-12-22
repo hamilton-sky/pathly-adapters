@@ -83,7 +83,7 @@ def _state(root: Path, goal: str) -> RunnerState:
     return state
 
 
-def _task(goal: str, text: str, files) -> str:
+def _task(goal: str, text: str, files, depends=()) -> str:
     from sky_tower_orchestrator.db.connection import get_db
     from sky_tower_orchestrator.db.queries.comms import post_message
 
@@ -100,7 +100,7 @@ def _task(goal: str, text: str, files) -> str:
     )
     conn.execute(
         "UPDATE comms_messages SET task_status='pending', depends_on=? WHERE id=?",
-        (json.dumps([]), mid),
+        (json.dumps(list(depends)), mid),
     )
     conn.commit()
     return mid
@@ -285,6 +285,8 @@ def test_a_conflict_fails_the_first_attempt_and_the_retry_runs_on_the_new_head(
 def test_a_second_conflict_of_the_same_task_parks_the_run_for_a_human(
     monkeypatch, tmp_path, goal
 ):
+    """`third` (cut after `first` merged) merges a change of the same line while `second`'s
+    retry runs on its recut worktree, so the retry conflicts too."""
     from sky_tower_orchestrator.db.connection import get_db
     from sky_tower_orchestrator.supervisor.orchestrator_stage import (
         _resolve_stage_supervised,
@@ -293,25 +295,33 @@ def test_a_second_conflict_of_the_same_task_parks_the_run_for_a_human(
     root = _repo(tmp_path)
     first = _task(goal, "first", ["src/shared.py"])
     second = _task(goal, "second", ["src/shared.py"])
-    integrate = root / ".sky-tower" / "lanes" / goal[:8] / "integrate"
+    third = _task(goal, "third", ["src/shared.py"], depends=[first])
+    again = threading.Event()
 
-    def plant(_folder: Path) -> None:
-        (integrate / "src" / "shared.py").write_text("s = 'z'\n", encoding="utf-8")
-        _git(integrate, "commit", "-q", "-am", "someone else")
+    def retry_started(_folder: Path) -> None:
+        again.set()
+        _wait_merged(goal, third)(_folder)
 
     agent = Agent(
         {
             first: [_writes("src/shared.py", "s = 'a'\n")],
             second: [
                 _writes("src/shared.py", "s = 'b'\n", _wait_merged(goal, first)),
-                _writes("src/shared.py", "s = 'b'\n", plant),
+                _writes("src/shared.py", "s = 'b'\n", retry_started),
                 _writes("src/shared.py", "s = 'b'\n"),
+            ],
+            third: [
+                _writes("src/shared.py", "s = 'c'\n", lambda _f: again.wait(60)),
             ],
         }
     )
 
     state, _ = _drain(monkeypatch, root, goal, {"isolation": "mixed"}, agent)
+    assert row(third)["task_status"] == "done"
     assert len(agent.prompts[second]) == 2, "no attempt is claimed after the park"
+    park = lane_registry.take_park(RUN)
+    assert park is not None and "conflicted" in park["reason"]
+    lane_registry.park(RUN, park)
     assert (
         _resolve_stage_supervised(state, "goal-loop", SCOPE, str(root), "m", None, None)
         is None
@@ -402,3 +412,230 @@ def test_lane_git_commits_a_stopped_merge(tmp_path):
         "tower: merge task side "
     )
     assert len(_git(root, "log", "-1", "--format=%p").split()) == 2
+
+
+# ── round 1 review fixes ─────────────────────────────────────────────────────
+
+
+def _unit(tmp_path, goal):
+    """A real `WorktreeIsolation` on a fresh repo, and the run state."""
+    from sky_tower_orchestrator.supervisor.worktree_isolation import (
+        WorktreeIsolation,
+    )
+
+    root = _repo(tmp_path)
+    return root, WorktreeIsolation(goal, str(root)), _state(root, goal)
+
+
+def _attempt(wt, state, goal, task_id, step, files=("src/ok.py",), number=1):
+    """One attempt of `task_id` in its worktree through `lane_merge.wrap`, as the drain runs
+    it: the placement is recorded and the workspace bound; `step(folder)` is the agent.
+    """
+    from sky_tower_orchestrator.supervisor import lane_merge, lane_workspace
+
+    key = "sched-%s#%d" % (task_id, number)
+    ws = wt.acquire({"id": task_id}, state)
+    lane_registry.add(
+        key,
+        {
+            "run_id": RUN,
+            "project_root": state.project_root,
+            "goal_id": goal,
+            "task_id": task_id,
+            "files": list(files),
+            "place": lane_registry.WORKTREE,
+            "path": ws.cwd,
+            "branch": wt.branch_of(task_id),
+        },
+    )
+    lane_workspace.bind(key, ws)
+
+    def agent(*_args):
+        step(Path(ws.cwd))
+        return {"outcome": "success"}
+
+    try:
+        return lane_merge.wrap(agent, wt)(state, "p", "claude", "m", key, None)
+    finally:
+        lane_workspace.unbind(key)
+        lane_registry.remove(key)
+
+
+def _files(root: Path, ref: str) -> list[str]:
+    return _git(root, "ls-tree", "-r", "--name-only", ref).split()
+
+
+def test_the_merge_takes_the_proven_tree_not_the_branch_the_agent_left(tmp_path, goal):
+    """The agent commits a file on its branch, then switches to another branch cut before
+    that commit and writes its declared file: only the tree it was proven on is merged.
+    """
+    root, wt, state = _unit(tmp_path, goal)
+
+    def hostile(folder: Path) -> None:
+        (folder / "src" / "evil.py").write_text("evil = 1\n", encoding="utf-8")
+        _git(folder, "add", "-A")
+        _git(folder, "commit", "-q", "-m", "x")
+        _git(folder, "checkout", "-q", "-b", "decoy", "HEAD~1")
+        (folder / "src" / "ok.py").write_text("ok = 1\n", encoding="utf-8")
+
+    result = _attempt(wt, state, goal, "aaaa1111-task", hostile)
+
+    assert result == {"outcome": "success"}
+    merged = _files(root, _integration(goal))
+    assert "src/ok.py" in merged and "src/evil.py" not in merged
+    branch = wt.branch_of("aaaa1111-task")
+    assert "src/evil.py" not in _files(root, branch)
+    assert _merges(root, goal) == ["tower: merge task aaaa1111-task"]
+
+
+def test_the_merge_ignores_a_branch_ref_the_agent_moved(tmp_path, goal):
+    root, wt, state = _unit(tmp_path, goal)
+    branch = wt.branch_of("bbbb2222-task")
+
+    def hostile(folder: Path) -> None:
+        _git(folder, "checkout", "-q", "-b", "side")
+        (folder / "src" / "evil.py").write_text("evil = 1\n", encoding="utf-8")
+        _git(folder, "add", "-A")
+        _git(folder, "commit", "-q", "-m", "x")
+        _git(folder, "checkout", "-q", branch)
+        _git(folder, "update-ref", "refs/heads/" + branch, "side")
+        (folder / "src" / "ok.py").write_text("ok = 1\n", encoding="utf-8")
+
+    result = _attempt(wt, state, goal, "bbbb2222-task", hostile)
+
+    assert result == {"outcome": "success"}
+    merged = _files(root, _integration(goal))
+    assert "src/ok.py" in merged and "src/evil.py" not in merged
+
+
+@pytest.mark.parametrize("how", ["commit", "update-ref"])
+def test_an_integration_branch_moved_outside_the_supervisor_parks_the_run(
+    tmp_path, goal, how
+):
+    root, wt, state = _unit(tmp_path, goal)
+    integrate = Path(wt.integrate_dir)
+    first = _attempt(
+        wt,
+        state,
+        goal,
+        "cccc3333-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert first == {"outcome": "success"}
+
+    def tamper(folder: Path) -> None:
+        if how == "commit":
+            (integrate / "src" / "smuggled.py").write_text("x = 1\n", encoding="utf-8")
+            _git(integrate, "add", "-A")
+            _git(integrate, "commit", "-q", "-m", "smuggled")
+        else:
+            (folder / "src" / "smuggled.py").write_text("x = 1\n", encoding="utf-8")
+            _git(folder, "add", "-A")
+            _git(folder, "commit", "-q", "-m", "smuggled")
+            _git(folder, "update-ref", "refs/heads/" + _integration(goal), "HEAD")
+            _git(folder, "reset", "-q", "--hard", "HEAD~1")
+        (folder / "src" / "two.py").write_text("two = 2\n", encoding="utf-8")
+
+    result = _attempt(wt, state, goal, "dddd4444-two", tamper, ["src/two.py"])
+
+    assert result["outcome"] == "failed"
+    assert "## Merge" in result["error"] and "outside" in result["error"]
+    assert "src/two.py" not in _files(root, _integration(goal))
+    park = lane_registry.take_park(RUN)
+    assert park is not None and park["task_id"] == "dddd4444-two"
+    assert "outside" in park["reason"]
+
+
+def test_a_refresh_of_the_integration_branch_between_merges_does_not_park(
+    tmp_path, goal
+):
+    root, wt, state = _unit(tmp_path, goal)
+    one = _attempt(
+        wt,
+        state,
+        goal,
+        "eeee5555-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert one == {"outcome": "success"}
+    (root / "src" / "later.py").write_text("later = 1\n", encoding="utf-8")
+
+    two = _attempt(
+        wt,
+        state,
+        goal,
+        "ffff6666-two",
+        _writes("src/two.py", "two = 2\n"),
+        ["src/two.py"],
+    )
+
+    assert two == {"outcome": "success"}
+    merged = _files(root, _integration(goal))
+    assert {"src/one.py", "src/two.py", "src/later.py"} <= set(merged)
+    assert lane_registry.take_park(RUN) is None
+
+
+def test_files_the_footprint_lets_through_are_not_merged(tmp_path, goal):
+    root, wt, state = _unit(tmp_path, goal)
+    feedback = "tower/features/%s/feedback/NOTE.md" % SCOPE
+
+    def writes(folder: Path) -> None:
+        _writes("src/ok.py", "ok = 1\n")(folder)
+        _writes(feedback, "note\n")(folder)
+        _writes("studio/app.tsbuildinfo", "{}\n")(folder)
+
+    assert _attempt(wt, state, goal, "abab7777-task", writes) == {"outcome": "success"}
+
+    merged = _files(root, _integration(goal))
+    assert "src/ok.py" in merged
+    assert feedback not in merged and "studio/app.tsbuildinfo" not in merged
+
+
+def test_a_task_that_only_wrote_exempt_files_merges_nothing(tmp_path, goal):
+    root, wt, state = _unit(tmp_path, goal)
+    feedback = "tower/features/%s/feedback/NOTE.md" % SCOPE
+
+    result = _attempt(wt, state, goal, "cdcd8888-task", _writes(feedback, "note\n"))
+
+    assert result == {"outcome": "success"}
+    assert _merges(root, goal) == []
+
+
+def test_a_park_is_cleared_when_the_run_is_aborted(tmp_path, goal):
+    from sky_tower_orchestrator.supervisor.orchestrator_stage import (
+        _resolve_stage_supervised,
+    )
+
+    root = _repo(tmp_path)
+    state = _state(root, goal)
+    lane_registry.park(RUN, {"task_id": "t", "branch": "b", "reason": "r"})
+    state._abort_flag = True
+
+    assert (
+        _resolve_stage_supervised(state, "goal-loop", SCOPE, str(root), "m", None, None)
+        is None
+    )
+
+    assert state.status == "aborted"
+    assert not lane_registry.parked(RUN)
+
+
+def test_a_stale_park_does_not_stop_the_next_drain_of_the_run(
+    monkeypatch, tmp_path, goal
+):
+    root = _repo(tmp_path)
+    tid = _task(goal, "one", ["src/one.py"])
+    lane_registry.park(RUN, {"task_id": "old", "branch": "b", "reason": "r"})
+
+    _drain(
+        monkeypatch,
+        root,
+        goal,
+        {"isolation": "worktree"},
+        Agent({tid: [_writes("src/one.py", "one = 1\n")]}),
+    )
+
+    assert row(tid)["task_status"] == "done"
+    assert not lane_registry.parked(RUN)
