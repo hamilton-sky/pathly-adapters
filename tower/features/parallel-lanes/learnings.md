@@ -16,3 +16,5 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (03) A drain test without network spends ~10 s in the first `build_task_prompt` of the process retrying the embedding model download (3 attempts, under a lock), which serialises the first spawns; stub `runner.embeddings.embed` (and `embed_async`) in a timing test.
 - (03) `fsm.state.validate_flow_dict` warns "Missing agent contract" in the lane worktree, so assert on the warnings you mean, not `== []`.
 - (03) Under the lane worktree, a plain `python -c 'import sky_tower_orchestrator...'` loads the editable install from the integrate folder; use `PYTHONPATH=src` (pytest already has `pythonpath = src`).
+- (04) Any test posting a task with a planner run token through `/comms/post` must now send `files`, or it gets a 422; `task-dag-post` is in no golden snapshot (composed only with `goal_id`), so editing it needs no snapshot regeneration.
+- (04) `file_claims._norm` turns absent/empty/blank file lists into the `*` WILDCARD, so `WILDCARD in _norm(files)` is the one test for "claims everything".

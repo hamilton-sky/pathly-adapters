@@ -66,6 +66,7 @@ def _post(client, text, token=None, root="/proj", msg_type="task", **extra):
         "text": text,
         "project_root": root,
         "context_refs": [{"artifact": "tower/features/feat-a/DAG_PLAN.md"}],
+        "files": ["src/widget.py"],
     }
     body.update(extra)
     return client.post("/comms/post", json=body, headers=headers)

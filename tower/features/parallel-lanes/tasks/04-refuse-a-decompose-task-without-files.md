@@ -1,7 +1,7 @@
 # Refuse a decompose's task that declares no files
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -69,3 +69,50 @@ exit 0
 - `tests/comms_board/test_task_lint_cannot_be_dodged.py`
 
 ## Answer
+
+**Built**
+- `src/sky_tower_orchestrator/http_server/blueprints/comms/_task_post_lint.py`: `NO_FILES`, `FILES_REASON`; `decompose_refusal(identity, msg_type, text, files=<not judged>)` refuses a planner run's task whose `files` is absent/`None`/`[]`/only blank strings, after the check-block refusal; `_declares_files`; docstring.
+- `src/sky_tower_orchestrator/http_server/blueprints/comms/messages_write.py`: passes the validated `files` (one argument; file stays at 400 lines).
+- `src/sky_tower_data/core/skills/fragments/task-dag-post.md`: `files` is required (422, nothing stored, `task declares no files`); the server derives lanes from `files`; `lane` only keeps disjoint tasks one at a time. Removed "Omitting both is allowed and safe".
+- Tests: new `tests/comms_board/test_decompose_files_lint.py` (11 tests); a `files` list added to the planner posts in `test_decompose_check_lint.py` (`_post` and the ref-warning test's own post), `test_task_lint_cannot_be_dodged.py` (`_post`) and `autopilot_round_two_support.planner_posts`; no assertion changed. `tests/INDEX.md`, `tests/comms_board/INDEX.md` regenerated.
+- Commits: `e35a3f8` test-only (fails at collection: `ImportError: cannot import name 'FILES_REASON'`), then the code commit.
+
+**Proof**
+- `python -m pytest tests/comms_board/test_decompose_files_lint.py -q -p no:cacheprovider`: `11 passed` (absent/null/[]/[" "] -> 422 with `NO_FILES` and no row; with files stored; tokenless, chief, builder stored; neither -> check-block refusal; function-level cases).
+- `python -m pytest tests/install_skills -q -p no:cacheprovider`: `419 passed, 2 skipped`. No golden snapshot contains this fragment (it is included only with `goal_id`; grep of `tests/snapshots` finds none of its text), so regeneration changes no file.
+- `python -m pytest tests/comms_board -q -p no:cacheprovider`: `1605 passed` (includes `test_task_lint_cannot_be_dodged.py` and `test_autopilot_round_two_acceptance.py`).
+- Also: story 7 acceptance `7 passed`; `tests/consistency` `95 passed`; `check_file_size.py` OK, `gen_test_index.py --check` OK, `black --check` clean, mypy clean on the lint module.
+
+**Decisions**
+- `files` defaults to a private sentinel (not judged) instead of the ticket's literal `files=None`, so `edit_refusal` stays byte-for-byte unchanged and still lints only the check block (an edit cannot change `files`); with `None` as "refuse", every planner edit of a task would be refused. The route always passes `files`, where `None` means none declared.
+- A non-list or non-string entry is already a 400 from the route's validation; the lint treats anything but a list with a non-blank string as "no files".
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` still says "same files ⇒ same lane" / "Omitting both is allowed and safe" for `lane`/`files` and its `POST /comms/post` line does not mention this 422; it is outside this ticket's `Touches:`.
+- Any new test that posts a planner run's task through `/comms/post` must give it `files`.
+
+**Review fixes (round 1)**
+- Major 1 (wildcard): `_declares_files` now normalises the list with `file_claims._norm` (lazy import of `supervisor.file_claims`, http_server -> supervisor is allowed) and refuses when the result holds `file_claims.WILDCARD`; that one test covers absent/empty/blank (which `_norm` turns into the wildcard) and any `*` entry (`["*"]`, `[" * "]`, `["*/"]`, `["*", "src/a.py"]`). Same 422 body (`NO_FILES`). `src/*.py` is not the wildcard token and is stored. Fragment `task-dag-post.md` now names the `*` entry. Tests: `wildcard`, `padded`, `with-wildcard` cases in the parametrised 422 test, plus `["*/"]` and `["src/*.py"]` at function level.
+- Minor 2 (blank entries): `messages_write.py` stores `[f for f in files if f.strip()]` (one-line change; the file stays at 400 lines). It applies to every caller, not only planners. Test `test_a_planner_task_is_stored_without_its_blank_files`.
+- Commits: `94533b5` test-only (5 failures: 200 != 422 for the three wildcard cases, `None` subscript at function level, `[' ', 'src/a.py', ''] != ['src/a.py']`), then the code commit.
+- Proof after the fix: `test_decompose_files_lint.py` 15 passed; `tests/install_skills` 419 passed, 2 skipped; `tests/comms_board` 1609 passed; story 7 acceptance 7 passed; `tests/consistency` 95 passed; `check_file_size.py` OK; `gen_test_index.py --check` up to date; `black --check` clean.
+
+## Review findings (round 1, single review)
+
+Review of ticket 04, range 2b933815..a975757 (HEAD). Read ticket at base, not the Answer. No files changed.
+
+SPEC
+- `python -m pytest tests/comms_board/test_decompose_files_lint.py -q -p no:cacheprovider` covers absent/null/[]/[" "] 422 nothing stored, files stored, tokenless/chief/builder stored, both-missing gets check-block refusal: MET - 11 passed.
+- `python -m pytest tests/install_skills -q -p no:cacheprovider` passes with regenerated snapshots: MET - 419 passed, 2 skipped; fragment is in no golden snapshot.
+- All existing tests under tests/comms_board pass: MET - 1605 passed.
+- scope: OK (learnings.md/map.md flow bookkeeping, ticket Status).
+- test first: OK (e35a3f8).
+
+QUALITY
+1. major src/sky_tower_orchestrator/http_server/blueprints/comms/_task_post_lint.py: a planner can still turn parallelism off (Story 7). _declares_files accepts any non-blank string, so files ["*"], [" * "], ["*", "src/a.py"] are stored; "*" is file_claims.WILDCARD (normalised by file_claims._norm, overlaps everything in _pair_overlap; used by lane_groups, lane_partition, mixed_isolation). Probe: decompose_refusal(planner, "task", t, ["*"]) -> None; file_claims.overlaps(["*"], ["docs/x.md"]) -> True. Fix: refuse when any entry normalised like file_claims._norm equals file_claims.WILDCARD (lazy import keeps the layer rule); add ["*"] and ["*", "src/a.py"] to the parametrised 422 test.
+2. minor messages_write.py: a planner list mixing blank and real entries ([" ", "src/a.py"]) is stored with the blank kept; scheduling unaffected but scope_gate sees a junk path. Consider storing files without blank entries.
+
+LEVEL: 3
+REVIEW: FAIL
