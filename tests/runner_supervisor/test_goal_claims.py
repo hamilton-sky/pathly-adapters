@@ -260,3 +260,28 @@ def test_a_loop_goal_beside_a_board_run_that_is_no_goal_is_refused_board_busy():
         assert ended.wait(30), "the board run never ended"
         if started.get("on_done"):
             started["on_done"]("loop-run", {"status": "done"})
+
+
+def test_a_goal_running_as_single_is_refused_a_second_start_as_loop(held):
+    """Review round 2: the loop bypass of the board lock is for OTHER goals' runs only.
+
+    Started again as ``loop`` while it runs as ``single``, a goal would drain its DAG twice and
+    lose its claim when the single run ends; it is refused ``board_busy`` and keeps its claim.
+    """
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
+
+    goal = _goal(["src/x.py"])
+    one = HeldSingle(goal)
+    held.append(one)
+    assert one.out.get("ok"), one.out
+
+    started: dict = {}
+
+    def start(**kw):
+        started.update(kw)
+        return types.SimpleNamespace(run_id="L", status="running")
+
+    dup = start_goal_run(goal, executor_override="loop", start_fn=start)
+    assert dup.get("ok") is False and dup.get("reason") == "board_busy", dup
+    assert not started
+    assert file_claims.active() == {goal: ["src/x.py"]}
