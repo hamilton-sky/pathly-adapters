@@ -9,7 +9,9 @@ never touched.
 
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -326,3 +328,53 @@ def test_ensure_excluded_adds_the_line_once(tmp_path: Path):
     assert lane_git.ensure_excluded(str(root))
     text = (root / ".git" / "info" / "exclude").read_text(encoding="utf-8")
     assert text.splitlines().count(".sky-tower/lanes/") == 1
+
+
+@pytest.mark.parametrize("module", ["worktree_isolation", "mixed_isolation"])
+def test_each_module_imports_first_in_a_fresh_interpreter(module: str):
+    from _paths import SRC
+
+    code = f"import sky_tower_orchestrator.supervisor.{module}"
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        env={**os.environ, "PYTHONPATH": str(SRC)},
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+
+
+def test_a_lost_integration_folder_keeps_the_branchs_unlanded_commits(tmp_path: Path):
+    root = _repo(tmp_path)
+    state = _State(root)
+    WorktreeIsolation(GOAL, str(root)).acquire(_task("task0005-xyz"), state)
+    integrate = root / ".sky-tower" / "lanes" / G / "integrate"
+    (integrate / "merged.txt").write_text("unlanded\n", encoding="utf-8")
+    _git(integrate, "add", "-A")
+    _git(integrate, "commit", "-q", "-m", "an unlanded merge")
+    unlanded = _git(integrate, "rev-parse", "HEAD").strip()
+    _git(root, "worktree", "remove", "--force", str(integrate))
+
+    ws = WorktreeIsolation(GOAL, str(root)).acquire(_task("task0006-xyz"), state)
+
+    branch = f"tower/{G}/integration"
+    _git(root, "merge-base", "--is-ancestor", unlanded, branch)  # raises when dropped
+    assert (Path(ws.cwd) / "merged.txt").is_file()
+
+
+def test_a_leftover_plain_folder_is_not_handed_back_as_a_worktree(tmp_path: Path):
+    root = _repo(tmp_path)
+    iso = WorktreeIsolation(GOAL, str(root))
+    leftover = Path(iso.path_of("task0007-xyz"))
+    leftover.mkdir(parents=True)
+    (leftover / "left.txt").write_text("old\n", encoding="utf-8")
+
+    ws = iso.acquire(_task("task0007-xyz"), _State(root))
+
+    assert _git(Path(ws.cwd), "rev-parse", "--abbrev-ref", "HEAD").strip() == (
+        f"tower/{G}/task0007"
+    )
+    listing = _git(root, "worktree", "list", "--porcelain")
+    assert f"worktree {ws.cwd}\n" in listing
+    kept = [p for p in leftover.parent.rglob("left.txt") if p.parent != leftover]
+    assert kept, "the leftover folder's files are kept aside, not deleted"

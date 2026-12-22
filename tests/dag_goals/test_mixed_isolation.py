@@ -223,3 +223,66 @@ def test_on_a_folder_without_git_the_pair_runs_one_after_the_other(tmp_path: Pat
     assert not _overlap(seen[one], seen[two])
     assert _overlap(seen[backend], seen[one]) or _overlap(seen[backend], seen[two])
     assert not (root / ".sky-tower").exists()
+
+
+def test_when_worktrees_fail_at_runtime_an_overlapping_pair_still_waits(
+    tmp_path: Path, monkeypatch
+):
+    from sky_tower_orchestrator.supervisor import worktree_isolation as wt
+
+    def unavailable(self, task, state):
+        raise wt.WorktreeUnavailable("git worktree add failed")
+
+    monkeypatch.setattr(wt.WorktreeIsolation, "acquire", unavailable)
+    root = _repo(tmp_path)  # a usable repo: the failure shows up only in acquire
+    one = _task("pair one", ["src/shared.py"])
+    two = _task("pair two", ["src/shared.py"])
+
+    seen = _drain(root, {"isolation": "mixed"}, hold=0.4)
+
+    assert set(seen) == {one, two}, "every task completes"
+    assert all(r["cwd"] == str(root) for r in seen.values())
+    assert not _overlap(seen[one], seen[two])
+
+
+def test_two_goals_never_both_place_overlapping_tasks_in_the_shared_tree(
+    tmp_path: Path, monkeypatch
+):
+    from sky_tower_orchestrator.supervisor import mixed_isolation as mixed
+
+    root = _repo(tmp_path)
+    state = _state(root)
+    decide = mixed.MixedIsolation._worktree_reason
+
+    def slow_decision(self, task, root):
+        reason = decide(self, task, root)
+        time.sleep(0.3)  # both goals decide before either records its placement
+        return reason
+
+    monkeypatch.setattr(mixed.MixedIsolation, "_worktree_reason", slow_decision)
+    gate = threading.Barrier(2)
+    places: list = []
+
+    def run(goal: str, task_id: str) -> None:
+        iso = mixed.MixedIsolation("feature", SCOPE, goal)
+        task = {"id": task_id, "text": "t", "files": ["src/shared.py"]}
+        iso.assign_lanes([task], [])
+        gate.wait()
+        places.append((iso, iso.acquire(task, state)))
+
+    threads = [
+        threading.Thread(target=run, args=(g, t))
+        for g, t in (("goalaaaa-1", "taskaaaa-1"), ("goalbbbb-2", "taskbbbb-2"))
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    cwds = [ws.cwd for _, ws in places]
+    shared = len(lane_registry.shared_running(str(root)))
+    for iso, ws in places:
+        iso.release(ws, success=True)
+    assert len(cwds) == 2
+    assert cwds.count(str(root)) == 1, cwds
+    assert shared == 1

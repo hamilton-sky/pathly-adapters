@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('./shells', () => ({ enrichedPath: () => '/enriched/bin' }))
 
-import { buildSpawnEnv } from './spawnEnv'
+import { buildSpawnEnv, validProjectRoot } from './spawnEnv'
 
 describe('buildSpawnEnv', () => {
   beforeEach(() => { delete process.env.SKY_TOWER_RUN_TOKEN })
@@ -75,5 +75,20 @@ describe('buildSpawnEnv', () => {
       buildSpawnEnv('/proj', { run_token: 't' }, 'made-up-claimed-value')
       expect(process.env.SKY_TOWER_CHIEF_HOOK_SECRET).toBe('made-up-studio-own-value')
     })
+  })
+})
+
+describe('validProjectRoot', () => {
+  const inHome = (dir: string): boolean => dir.startsWith('/home/me/')
+
+  it('keeps a project root the cwd check accepts', () => {
+    expect(validProjectRoot('/home/me/proj', inHome)).toBe('/home/me/proj')
+  })
+
+  it('drops one it rejects, an empty one and a non-string', () => {
+    expect(validProjectRoot('/etc', inHome)).toBeUndefined()
+    expect(validProjectRoot('', inHome)).toBeUndefined()
+    expect(validProjectRoot(undefined, inHome)).toBeUndefined()
+    expect(validProjectRoot(42 as unknown as string, inHome)).toBeUndefined()
   })
 })
