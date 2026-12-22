@@ -414,3 +414,29 @@ def test_sweep_removes_dead_goals_lanes_and_leaves_a_live_runs_alone(tmp_path):
     assert not _goal_dir(dead, "dddddddd-goal").exists()
     assert len(_worktrees(live)) == 3
     assert len(_branches(live)) == 2
+
+
+def test_sweep_keeps_every_lane_of_a_run_parked_in_the_db(tmp_path):
+    """A parked run (e.g. on a merge conflict) keeps its task branches through a restart: the
+    escalation sends the person to them, and a resume continues from them."""
+    from sky_tower_orchestrator import eventlog
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.runner_state import write_runner_state
+    from sky_tower_orchestrator.supervisor import lane_cleanup
+
+    root = _project(tmp_path / "one")
+    _cut(root, "ffffffff-goal")
+    feature = root / "tower" / "features" / TOPIC
+    eventlog._write_state_db(feature, TOPIC, {"current": "DRAINING"})
+    before = (_worktrees(root), _branches(root))
+    parked = {
+        "status": "parked",
+        "goal_id": "ffffffff-goal",
+        "error_kind": "lane_merge",
+    }
+    write_runner_state(get_db(), str(root), TOPIC, parked)
+
+    lane_cleanup.sweep_lanes()
+
+    assert (_worktrees(root), _branches(root)) == before
+    assert _goal_dir(root, "ffffffff-goal").exists()
