@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -362,5 +362,26 @@ QUALITY
 3. minor task_footprint.py (`remember`): runs only on a self-reported failure; if the spawn raises, nothing is recorded. Low risk.
 
 Level 3 probes: files entries (., /, dir, none); others/overlap (as ruled); storage/board-home/builder-writable; index bits (caught); own outcome (closed); asking a question to get parked (finding 1); writes between attempts (2); control chars (escaped, capped); carry record size (bounded 1000).
+
+REVIEW: FAIL
+
+## Review findings (round 4, single review)
+
+Range reviewed 65c11fd..66ef7df ($END = HEAD). Read the ticket at base and the sections after the Answer heading; not the Answer. Worktree unchanged; scratch /tmp/ffrev01r4 removed.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Each case has its own test through wrap on a real repo; round-3 routes (park-then-retry, spawn raises, non-declaring takeover) tested.
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py at 400 lines (the limit).
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Story 1 acceptance: only failure is test 2's attempts == 1 (po ruling). gen_test_index --check up to date.
+- scope: OK. test first: OK (ceabe96; ade8ca4 then 66ef7df).
+
+QUALITY
+1. major src/sky_tower_orchestrator/proof/tree.py (`snapshot`, `_unhide`), relied on by task_footprint.outside: the builder can still hide changes by changing git state outside the tree: (a) set core.sparseCheckout=true in .git/config, `git update-index --skip-worktree` an undeclared tracked file, then delete it (_unhide treats the absent entry as sparse); (b) add a new undeclared file to .git/info/exclude (or set core.excludesFile) so `git add -A` never sees it. Reproduced both: deleting victim.py and creating hidden_new.py gave changes_or_none -> []. Fix: decide sparseness from state recorded at the before snapshot (or only keep the bit on entries that had it before); for ignored files, snapshot with exclude sources the agent cannot change, or compare `git ls-files -o -i --exclude-standard` before and after; or fail the proof when .git/config or info/exclude differ between the two snapshots. Add a test for each route.
+2. minor src/sky_tower_orchestrator/supervisor/task_proof.py: exactly 400 lines; ticket 09 touches it and starts with no room. Move a few lines out now (e.g. window bookkeeping into task_footprint.py).
+3. minor task_footprint.py (`carry`): the record is popped under the lock and written back only at the end; an exception in between (git or _covered) loses the carried strays and fails open. Write the old record back on error, or catch per group.
+4. minor (as ruled, noted only): overlap strays not carried, carry record in memory only, docs are ticket 17's.
+
+Level 3 probes: files entries; others/overlap (as ruled); storage/board home/builder-writable; index bits (edits and non-sparse deletions caught; repo config can switch sparse on: 1a); agent-controlled ignore rules (1b); failed outcome / park / raise (all recorded via remember in finally); writes between attempts and non-declaring takeover (charged as intended); control chars (escaped, capped 20); carry record (bounded 1000).
 
 REVIEW: FAIL
