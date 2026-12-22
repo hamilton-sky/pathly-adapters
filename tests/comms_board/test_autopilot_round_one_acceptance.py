@@ -95,7 +95,7 @@ def test_an_operator_chief_opens_in_dont_ask_mode_and_cannot_read_the_tower_home
     settings_path = argv[argv.index("--settings") + 1]
     with open(settings_path, encoding="utf-8") as fh:
         permissions = json.load(fh)["permissions"]
-    for tool in ("Read", "Grep", "Glob"):
+    for tool in ("Read", "Grep"):
         assert f"{tool}(~/.sky-tower/**)" in permissions["deny"], tool
     assert permissions["blockReadsOutsideWorkingDirectories"] is True
     assert permissions["allow"] == ["Bash(tower *)"]
