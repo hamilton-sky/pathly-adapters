@@ -68,6 +68,10 @@ HIDDEN = " (skip-worktree, absent from disk)"
 # The start of a :func:`guard` name for an ignored ``.gitignore`` inside the tree.
 IGNORED = "ignored "
 
+# The config sections :func:`guard` reads: they decide what ``git add -A`` stages and how
+# (excludes, sparse checkout, line endings, filters). Others (``branch.*``, ``user.*``) do not.
+_SEEN = (b"core.", b"filter.", b"index.", b"extensions.")
+
 
 def _git_run(
     root: str | Path, *args: str, index: str | None = None, stdin: bytes | None = None
@@ -190,12 +194,12 @@ def _excludes_file(root: str | Path) -> str:
 def guard(root: str | Path) -> dict[str, str] | None:
     """The git state outside the tree that decides what :func:`snapshot` sees, or None.
 
-    Name -> digest for the whole effective config (every scope), ``info/exclude``,
-    ``info/attributes`` and the excludes file git reads, plus one entry per index entry a
-    snapshot keeps hidden (its name ends with :data:`HIDDEN`) and one per ignored untracked
-    ``.gitignore`` in the tree (its name starts with :data:`IGNORED`: one that ignores itself
-    hides the files beside it). Two snapshots compare honestly only while this stays the same:
-    a change to it can hide an edit or a new file from both.
+    Name -> digest for the effective config (every scope, the :data:`_SEEN` sections),
+    ``info/exclude``, ``info/attributes`` and the excludes file git reads, plus one entry per
+    index entry a snapshot keeps hidden (its name ends with :data:`HIDDEN`) and one per ignored
+    untracked ``.gitignore`` outside the folders git already ignores (its name starts with
+    :data:`IGNORED`: one that ignores itself hides the files beside it). Two snapshots compare
+    honestly only while this stays the same: a change to it can hide an edit or a new file.
     """
     if not _is_top(root):
         return None
@@ -209,6 +213,7 @@ def guard(root: str | Path) -> dict[str, str] | None:
         "-z",
         "-o",
         "-i",
+        "--directory",
         "--exclude-standard",
         "--",
         ".gitignore",
@@ -218,7 +223,8 @@ def guard(root: str | Path) -> dict[str, str] | None:
         return None
     if ignored is None:
         return None
-    state = {"git config": hashlib.sha256(listed.stdout).hexdigest()}
+    seen = [e for e in listed.stdout.split(b"\0") if e.lower().startswith(_SEEN)]
+    state = {"git config": hashlib.sha256(b"\0".join(seen)).hexdigest()}
     for name, found in (("info/exclude", paths), ("info/attributes", attributes)):
         state["git " + name] = _file_digest(
             os.path.join(str(root), found.rstrip("\r\n"))
@@ -226,7 +232,7 @@ def guard(root: str | Path) -> dict[str, str] | None:
     excludes = _excludes_file(root)
     state["git excludes file " + excludes] = _file_digest(excludes)
     state.update(dict.fromkeys((path + HIDDEN for path in flagged[1]), "hidden"))
-    for path in filter(None, ignored.split("\0")):
+    for path in (p for p in ignored.split("\0") if p and not p.endswith("/")):
         state[IGNORED + path] = _file_digest(os.path.join(str(root), path))
     return state
 

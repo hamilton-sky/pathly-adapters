@@ -274,7 +274,8 @@ def charge(
     if not declared:
         return charged
     lost = before is not None and stray is None
-    drift = [] if base is None else _drift(base, tree.guard(root))
+    covering = declared | others
+    drift = [] if base is None else _drift(base, tree.guard(root), covering)
     if alone and (lost or drift):
         with _LOCK:
             if lost and before is not None:
@@ -289,10 +290,15 @@ def charge(
     return sorted(found)
 
 
-def _drift(base: dict[str, str], now: Optional[dict[str, str]]) -> list[str]:
+def _drift(
+    base: dict[str, str], now: Optional[dict[str, str]], covering: set[str]
+) -> list[str]:
     """The names of the ``tree.guard`` parts that differ; an entry that is no longer hidden,
-    or an ignored ``.gitignore`` that is gone, is not a change that hides anything. ``[]``
-    when ``now`` is unknown (fails open)."""
+    or an ignored ``.gitignore`` that is gone, is not a change that hides anything, and nor is
+    an ignored ``.gitignore`` that ``covering`` covers (it hides only paths a task may write).
+    ``[]`` when ``now`` is unknown (fails open)."""
+    from sky_tower_orchestrator.fsm.gates.scope import _covered
+
     if now is None:
         return []
     names = set(base) | set(now)
@@ -303,6 +309,10 @@ def _drift(base: dict[str, str], now: Optional[dict[str, str]]) -> list[str]:
         and not (
             (name.endswith(tree.HIDDEN) or name.startswith(tree.IGNORED))
             and name not in now
+        )
+        and not (
+            name.startswith(tree.IGNORED)
+            and _covered(name[len(tree.IGNORED) :], covering)
         )
     )
 

@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -204,6 +204,26 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
   - A kept before snapshot that git has since pruned keeps failing a retry that cannot take its own snapshot, until the repository is repaired. This fails closed.
   - A tracked `.gitignore` that the task declares can still be edited to hide new undeclared files. The edit is inside the task's own files.
 - For later tickets: ticket 17 (docs) should name the `ignored <path>` guard entries and the `UNREADABLE` charge.
+
+**Tenth round, after the single review (round 6), from `0ddeac1`; test-only commit `145640c`.**
+- Built: `proof/tree.py` (397 lines) `guard`: the ignored-`.gitignore` listing runs `ls-files` with `--directory` and drops entries ending in `/`, so a `.gitignore` inside a folder git already ignores (a cache folder, a virtualenv) is no longer listed. The `git config` digest now covers only the sections in the new `_SEEN` (`core.`, `filter.`, `index.`, `extensions.`): what `git add -A` stages and how (excludes file, attributes file, sparse checkout, line endings, filters). Branch, remote and user config are not in it. `supervisor/task_footprint.py` (385 lines): `_drift` takes the covering paths (`declared | others`, as `outside` uses) and does not count an `ignored <path>` entry they cover. `tests/dag_goals/test_task_footprint.py`: 5 new tests, 6 with the parametrize. `_attempts` takes `files` (default `src/app.py`). `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh after the last edit):
+  - `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `50 passed`. At `145640c`, 4 failed for the right reasons, each `'failed' != 'success'` with a `## Footprint`: the cache folder (`.cache/.gitignore`, `.cache/sub/.gitignore` in a repo that ignores `.cache/`), the ignored `.gitignore` in a declared `docs` folder, and `branch.main.remote` / `user.email` (`git config`). The new-folder test (`lib/.gitignore` with `*`) and the clean-filter test passed there and still pass. They guard against the fix going too far.
+  - `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0.
+  - `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `332 passed`, exit 0.
+  - Also run: Quick (`145 passed`); the 20 other test files that use `proof.tree`, `task_proof`, `task_footprint` or `consult_window` (`346 passed`); `black --check src/ tests/` (clean); `mypy` on both modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on both modules (clean). `tree.guard('.')` on this repo takes 0.16 s.
+  - Story 1 acceptance: `2 passed, 1 failed`. The only failure is still `assert 2 == 1` (`attempts`), which the product owner ruled the tester's to replace.
+- Review fixes:
+  - Finding 1 (blocker, a `.gitignore` inside an already-ignored folder is charged forever): fixed the reviewer's way (`--directory`, drop `/` entries). Test: `test_a_cache_folder_writing_its_own_gitignore_inside_an_ignored_dir_passes`. The round-5 route still holds for a new folder: `test_a_self_ignoring_gitignore_in_a_new_folder_is_still_charged`, plus the existing `docs/.gitignore` test.
+  - Finding 2 (minor, any config change is charged): fixed for config. Only `core.`, `filter.`, `index.` and `extensions.` keys count. Tests: `test_a_git_setting_that_does_not_change_what_git_sees_is_not_charged` (`branch.main.remote`, `user.email`); `test_a_clean_filter_set_during_the_attempt_is_charged`. The `core.excludesFile` and `core.sparseCheckout` tests still pass. A change to the global excludes file is still charged, because it does change what git sees.
+  - Finding 3 (minor, an ignored `.gitignore` in a declared folder is charged): fixed. Test: `test_an_ignored_gitignore_inside_a_declared_folder_is_not_charged`. A `.gitignore` can only ignore paths below its own folder, so a covered one hides only covered paths.
+  - Finding 4 (minor, new files under already-ignored paths are never seen): unchanged by design. Noted for ticket 09 below.
+  - Finding 5 (noted only): unchanged, as ruled.
+- Shortcuts taken:
+  - A tool that writes a self-ignoring `.gitignore` into a folder the repo does not already ignore is still charged by name, because it looks the same as the round-5 hiding route. For example, mypy writes `.mypy_cache/.gitignore`, and this repo's own `.gitignore` does not list `.mypy_cache/`. The agent can delete the file, or the project can ignore the folder.
+  - `core.` is taken whole: a harmless `core.editor` change is still charged.
+  - The content of a `core.attributesFile` is not digested. Only the setting is.
+- For later tickets: ticket 09 (proof in a worktree) should know that new files under a folder git already ignores are never seen by a snapshot, and that a fresh worktree gets the charge above on the first run of mypy or pytest unless the project ignores their folders. Ticket 17 (docs) should name the `_SEEN` config sections and the `--directory` rule.
 
 ## Ask: architect
 
