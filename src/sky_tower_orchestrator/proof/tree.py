@@ -53,9 +53,10 @@ _REPO_ENV = (
     "GIT_ICASE_PATHSPECS",
 )
 
-# Explicit diff settings, so a user's git config (external diff tools, textconv filters,
-# no-prefix) cannot change the text callers parse.
-_DIFF_FLAGS = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames")
+# Explicit diff settings, so repo config (external diff tools, textconv, no-prefix, ignored
+# submodules) cannot change or hide what a diff lists.
+_LISTED = ("--no-renames", "--ignore-submodules=none")
+_DIFF_FLAGS = ("--no-color", "--no-ext-diff", "--no-textconv", *_LISTED)
 _PREFIXES = ("--src-prefix=a/", "--dst-prefix=b/")
 
 # One escape in a name git C-quotes: an octal byte or a single character.
@@ -308,7 +309,7 @@ def changes_or_none(
     if not (a and b) or not _is_top(root):
         return None
     out = _git(
-        root, "diff", "--name-status", "--no-renames", "-z", a, b, "--", *(paths or [])
+        root, "diff", "--name-status", *_LISTED, "-z", a, b, "--", *(paths or [])
     )
     if out is None:
         return None

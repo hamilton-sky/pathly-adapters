@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -224,6 +224,25 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
   - `core.` is taken whole: a harmless `core.editor` change is still charged.
   - The content of a `core.attributesFile` is not digested. Only the setting is.
 - For later tickets: ticket 09 (proof in a worktree) should know that new files under a folder git already ignores are never seen by a snapshot, and that a fresh worktree gets the charge above on the first run of mypy or pytest unless the project ignores their folders. Ticket 17 (docs) should name the `_SEEN` config sections and the `--directory` rule.
+
+
+**Eleventh round, after the single review (round 7), from `3940268`; test-only commit `b224e69`.**
+- Built: `supervisor/task_footprint.py` (400 lines): `_drift` no longer counts an ignored `.gitignore` in a tool-cache folder at any depth (`_CACHES`: `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `.tox`, `.nox`, `.hypothesis`, `.import_linter_cache`, `__pycache__`, `.venv`, `venv`), or one whose bytes are exactly a body a tool writes (`_BODIES`, sha256 of the mypy, ruff, pytest and virtualenv markers, each `# <marker>\n*\n`, compared with the digest `tree.guard` already keeps). `proof/tree.py` (398 lines): `changes_or_none` and `diff_text_or_none` both pass `--ignore-submodules=none` (new `_LISTED`, shared with `_DIFF_FLAGS`), so `diff.ignoreSubmodules` or `submodule.<name>.ignore` cannot hide a gitlink change. `tests/dag_goals/test_task_footprint.py`: 3 new tests, 6 cases with the parametrize. `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh after the last edit):
+  - `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `56 passed`. At `b224e69` the 6 new cases failed for the right reasons. The 4 tool-cache cases (`.mypy_cache/.gitignore` with mypy's body, `pkg/.pytest_cache/.gitignore` with `*`, `.venv/.gitignore` with uv's `*`, `build/out/.gitignore` with pytest's marker) each failed with a `## Footprint`. The embedded repo under `diff.ignoreSubmodules all` passed (`'success' == 'failed'`), and `diff_text_or_none` returned `''`.
+  - `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0.
+  - `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `338 passed`, exit 0.
+  - Also run: the 17 other test files that use `proof.tree`, `task_proof` or `task_footprint` (`288 passed`); Quick (`151 passed`); `black --check` on the 3 changed files (clean); `mypy` on both modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on both modules (clean).
+  - Story 1 acceptance: `2 passed, 1 failed`. The failure is still only line 89, `assert 2 == 1` (`attempts`), which the product owner ruled the tester's to replace.
+- Review fixes:
+  - Finding 1 (blocker, a tool cache the repo does not ignore is charged): fixed in `_drift` by folder name or marker, as asked. Test: `test_a_tool_cache_the_repo_does_not_ignore_writing_its_own_gitignore_passes` (4 cases, in a repo that does not ignore any of them). `test_a_self_ignoring_gitignore_in_a_new_folder_is_still_charged` (`lib/`) and `test_a_new_file_hidden_by_a_self_ignoring_gitignore_in_the_tree_is_charged` (`docs/`) still pass.
+  - Finding 2 (major, `diff.ignoreSubmodules` hides an embedded repo): fixed by making the plumbing ignore that config, not by widening `_SEEN`. Tests: `test_an_embedded_repo_hidden_by_diff_ignore_submodules_is_charged` (through `wrap`) and `test_diff_text_shows_an_embedded_repo_despite_diff_ignore_submodules`. I checked the other repo settings that could change what these two calls list. `diff.noprefix` is overridden by `_PREFIXES`, `diff.renames` by `--no-renames`, `diff.external` and textconv by `_DIFF_FLAGS`, and `diff.relative` has no effect because git runs at the repo top. `status.*` does not apply to `diff` or `ls-files`.
+  - Findings 3 and 4 (minor): not changed, left for a later ticket. Finding 5: unchanged, as ruled.
+- Decisions: the tool check sits in `task_footprint._drift`, not in `tree.guard`. `tree.py` has 2 free lines, and `guard` already keeps each `.gitignore`'s digest, so `_drift` can test the marker without reading the file again. The marker test needs the exact bytes, so an edited copy is still charged. uv writes a bare `*`, which is too common to treat as a marker, so a uv `.venv` is passed over by its folder name.
+- Shortcuts taken:
+  - An agent can still hide new files in a folder named like a tool cache, or in any folder whose `.gitignore` holds a tool's exact marker (for example `docs/.gitignore` with pytest's two lines). The rule asked for allows this. The route is narrow and visible in the diff of the marker file's folder name. Per-task worktrees (tickets 07-09) are what would make it worth closing.
+  - A tool whose folder is not in `_CACHES`, and whose marker is not in `_BODIES`, is still charged by name (for example a stdlib `venv` in a folder not named `.venv`/`venv`). Adding a name or a body is one line each, but `task_footprint.py` is now at exactly 400 lines.
+- For later tickets: ticket 17 (docs) should name `_CACHES`/`_BODIES` and `--ignore-submodules=none`. Any further change to `task_footprint.py` must move code out first.
 
 ## Ask: architect
 

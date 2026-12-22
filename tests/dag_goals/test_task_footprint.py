@@ -967,9 +967,7 @@ def _embedded_repo_hidden_by_config(repo):
     (vendor / "evil.py").write_text("evil = 1\n")
     _git_in(vendor, "init", "-q")
     _git_in(vendor, "add", "-A")
-    _git_in(
-        vendor, "-c", "user.email=a@b.c", "-c", "user.name=a", "commit", "-qm", "x"
-    )
+    _git_in(vendor, "-c", "user.email=a@b.c", "-c", "user.name=a", "commit", "-qm", "x")
 
 
 def test_an_embedded_repo_hidden_by_diff_ignore_submodules_is_charged(tmp_path):
