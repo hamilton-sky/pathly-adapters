@@ -1,7 +1,7 @@
 # Refuse a decompose's task that declares no files
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -92,3 +92,21 @@ exit 0
 **For later tickets**
 - Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` still says "same files ⇒ same lane" / "Omitting both is allowed and safe" for `lane`/`files` and its `POST /comms/post` line does not mention this 422; it is outside this ticket's `Touches:`.
 - Any new test that posts a planner run's task through `/comms/post` must give it `files`.
+
+## Review findings (round 1, single review)
+
+Review of ticket 04, range 2b933815..a975757 (HEAD). Read ticket at base, not the Answer. No files changed.
+
+SPEC
+- `python -m pytest tests/comms_board/test_decompose_files_lint.py -q -p no:cacheprovider` covers absent/null/[]/[" "] 422 nothing stored, files stored, tokenless/chief/builder stored, both-missing gets check-block refusal: MET - 11 passed.
+- `python -m pytest tests/install_skills -q -p no:cacheprovider` passes with regenerated snapshots: MET - 419 passed, 2 skipped; fragment is in no golden snapshot.
+- All existing tests under tests/comms_board pass: MET - 1605 passed.
+- scope: OK (learnings.md/map.md flow bookkeeping, ticket Status).
+- test first: OK (e35a3f8).
+
+QUALITY
+1. major src/sky_tower_orchestrator/http_server/blueprints/comms/_task_post_lint.py: a planner can still turn parallelism off (Story 7). _declares_files accepts any non-blank string, so files ["*"], [" * "], ["*", "src/a.py"] are stored; "*" is file_claims.WILDCARD (normalised by file_claims._norm, overlaps everything in _pair_overlap; used by lane_groups, lane_partition, mixed_isolation). Probe: decompose_refusal(planner, "task", t, ["*"]) -> None; file_claims.overlaps(["*"], ["docs/x.md"]) -> True. Fix: refuse when any entry normalised like file_claims._norm equals file_claims.WILDCARD (lazy import keeps the layer rule); add ["*"] and ["*", "src/a.py"] to the parametrised 422 test.
+2. minor messages_write.py: a planner list mixing blank and real entries ([" ", "src/a.py"]) is stored with the blank kept; scheduling unaffected but scope_gate sees a junk path. Consider storing files without blank entries.
+
+LEVEL: 3
+REVIEW: FAIL
