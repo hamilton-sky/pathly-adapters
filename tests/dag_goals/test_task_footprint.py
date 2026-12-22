@@ -950,6 +950,7 @@ _VENV_BODY = "# Created by venv; see https://docs.python.org/3/library/venv.html
         ),
         ("env/.gitignore", _VENV_BODY, "pyvenv.cfg"),
         ("tools/env/.gitignore", "*", "pyvenv.cfg"),
+        ("htmlcov/.gitignore", "# Created by coverage.py\n*\n", None),
     ],
     ids=[
         "mypy",
@@ -958,6 +959,7 @@ _VENV_BODY = "# Created by venv; see https://docs.python.org/3/library/venv.html
         "cachedir-tag",
         "stdlib-venv",
         "uv-venv",
+        "coverage-html",
     ],
 )
 def test_a_tool_cache_the_repo_does_not_ignore_writing_its_own_gitignore_passes(
