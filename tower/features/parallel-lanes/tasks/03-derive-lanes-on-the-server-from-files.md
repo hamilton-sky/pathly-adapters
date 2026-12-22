@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -623,3 +623,17 @@ QUALITY
 
 LEVEL: 3
 REVIEW: FAIL
+
+## Review findings (round 4, gate (quick))
+
+gate: output in /home/user/pl3/.feature-flow/lanes/parallel-lanes/lane-1/.feature-flow/state/gate-parallel-lanes.log
+gate: attempt output in /home/user/pl3/.feature-flow/state/gate-attempts/gate-parallel-lanes.log.d/tmpgtt41rdd.log
+gate: Build: python -m build --wheel && npm --prefix studio run typecheck
+gate: Quick: python -m pytest tests/consistency $(git diff --name-only --diff-filter=d d1e41bf -- "tests/*test_*.py") -q -x -p no:cacheprovider
+gate: Lint: black --check src/ tests/ && mypy src/ --ignore-missing-imports --no-strict-optional && python scripts/check_file_size.py && python scripts/check_no_mirror_reads.py && python scripts/gen_test_index.py --check && lint-imports && bandit -q -r src/ -ll -x src/sky_tower_data/ && python scripts/check_adapters.py && python scripts/check_entry_points.py
+gate: Lint failed after 1s. the last lines of its output:
+would reformat /home/user/pl3/.feature-flow/lanes/parallel-lanes/lane-1/src/sky_tower_orchestrator/supervisor/scheduler.py
+would reformat /home/user/pl3/.feature-flow/lanes/parallel-lanes/lane-1/tests/dag_goals/test_mixed_isolation.py
+
+Oh no! 💥 💔 💥
+2 files would be reformatted, 787 files would be left unchanged.
