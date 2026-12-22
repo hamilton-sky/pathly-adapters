@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -539,6 +539,35 @@ Shortcuts: a waiting fallback task holds a worker slot while it waits (it was al
 `wait_turn` polls every 0.5 s besides the condition notify, so an abort is seen within that.
 For later tickets: `lane_registry` placements now carry a `seq` key; ticket 09 Part B's refused
 lease is still recorded as a shared placement (it waits its turn like any other before failing).
+
+**Review fixes (round 3)** (work started at `22615b9`; test-only commit `fa20cf0`)
+
+1. major (an aborted drain leaks `lane_registry` placements): `scheduler_loop` now releases,
+   after its loop, every lease still in `workspaces` with `success=False` (only non-empty after an
+   abort break: abort_check or `_ABORT_SENTINEL`); a failed release is logged, not swallowed. So
+   `MixedIsolation.release` removes the placement and a later overlapping task neither waits
+   forever in `wait_turn` nor gets pushed to a worktree. The released task's worker thread may
+   still be running its spawn: an aborted run's spawns are being stopped anyway, and its later
+   completion is never read. Test:
+   `test_an_aborted_drain_leaves_no_placement_behind` (two disjoint shared tasks, the quick one
+   sets the abort while the other is held; failed with `[['src/shared.py']] == []`, now
+   `shared_running(root)` is empty and a new overlapping task's `wait_turn(stop=lambda: True)` is
+   True).
+2. minor (symlink at a lane path): `WorktreeIsolation._is_worktree` is False for a symlink, so
+   `acquire` moves the link aside (`os.replace` moves the link, not its target) and adds a real
+   worktree. Test: `test_a_symlink_at_a_lane_path_is_not_handed_back_as_a_worktree` (failed: the
+   link was handed back as `cwd`; now the cwd is a real worktree on `tower/<goal>/task0009` and the
+   linked worktree is untouched).
+3. minor (lazy `__getattr__`): no change, as the review says.
+
+Proof (fresh, after the last edit, each exit 0): `test_mixed_isolation.py` +
+`test_worktree_isolation.py` 27 passed; `test_lane_groups.py` 14 passed; `test_spawn_workspace.py`
++ `test_run_history_identity.py` + `test_pty_host_project_root.py` 19 passed; `test_isolation.py`
+11 passed; `test_parallel_states_schema.py` + `test_fan_out.py` 48 passed;
+`tests/runner_supervisor tests/dag_goals` 870 passed; `tests/consistency` 95 passed;
+`check_file_size.py` "none new, none grown" (`scheduler.py` 380); `gen_test_index.py --check` clean
+after regenerating the two indexes. Studio files untouched this round, so the vitest/typecheck
+checks were not re-run.
 
 ## Review findings (round 1, floor guard)
 

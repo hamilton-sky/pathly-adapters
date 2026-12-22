@@ -344,6 +344,14 @@ def scheduler_loop(
             except Exception:
                 pass
 
+    # An abort leaves tasks in flight: release their leases (as failed) so an isolation's
+    # process-wide records (mixed lanes' placements) do not outlive the drain.
+    for ws in workspaces.values():
+        try:
+            isolation.release(ws, success=False)
+        except Exception:
+            logger.warning("scheduler: releasing a lease after abort failed", exc_info=True)
+
     # ── Deadlock guard ──────────────────────────────────────────────────────────
     # After a NORMAL drain (not an abort), any task still 'pending' has an unsatisfiable
     # dependency (cycle, or a depends_on that will never complete) — get_ready_tasks

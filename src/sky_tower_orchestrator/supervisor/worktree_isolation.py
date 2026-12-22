@@ -93,7 +93,10 @@ class WorktreeIsolation:
         return (done.stdout or b"").decode("utf-8", "surrogateescape").strip()
 
     def _is_worktree(self, path: str) -> bool:
-        """True when ``path`` is a folder git lists as one of the repo's worktrees."""
+        """True when ``path`` is a folder git lists as one of the repo's worktrees (a symlink
+        never is: it could point at another worktree)."""
+        if os.path.islink(path):
+            return False
         real = os.path.realpath(path)
         return os.path.isdir(path) and real in lane_git.worktree_paths(self._root)
 

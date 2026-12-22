@@ -25,7 +25,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_loop_park_gaps.py` | chief-autopilot-round-two 05: round one's gaps around a parked task are closed | 12 |
 | `test_loop_role_questions.py` | chief-autopilot-round-two 06: a loop task parks on its role question and runs again with the answer | 10 |
 | `test_loop_task_waits.py` | chief-autopilot 12: a loop task parks on its question in the scheduler and gets the answer | 7 |
-| `test_mixed_isolation.py` | `isolation: mixed` — the shared tree or an own worktree per task (parallel-lanes, Story 2) | 7 |
+| `test_mixed_isolation.py` | `isolation: mixed` — the shared tree or an own worktree per task (parallel-lanes, Story 2) | 8 |
 | `test_prd_import_new.py` | Board-native PRD import contract (planner-hierarchy G3) | 8 |
 | `test_project_decompose.py` | Project-decompose ladder (planner-hierarchy G2): route dispatch, feature-count gate, flow, skill | 11 |
 | `test_project_goal_decompose.py` | Tests for T6: goal-slug routing at goal call sites | 6 |
