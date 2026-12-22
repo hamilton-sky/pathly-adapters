@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -380,3 +380,112 @@ exit 0
 ```
 
 ## Answer
+
+Work started at `b071a6c30f3345977e97489780f277d2ce92cc99`; test-only commit `0748f6c`.
+
+**Built**
+
+- Part A: `supervisor/scheduler_status.py` (new: `_post_task_status`, `_broadcast`, imported back
+  into `scheduler.py`), `supervisor/lane_groups.py` (new: `files_of`, `derive`, `assign`,
+  `schedulable`), `supervisor/scheduler.py` (lanes from `isolation.assign_lanes` when present,
+  `in_flight_tasks`, one task per lane per round, derived lane passed to `_worker`/`task_retry`),
+  `supervisor/lane_partition.py` (`AuditedLaneIsolation.assign_lanes` = `derive`,
+  `max_concurrency` = inner `LaneIsolation` over the derived ready lanes, 1 after a failed
+  derivation; docstring rewritten), `tests/dag_goals/test_lane_groups.py`.
+- Part B: `supervisor/lane_workspace.py` (new: `bind`/`unbind`/`folder`/`place`),
+  `scheduler._worker` binds around the spawn, `supervisor/terminal.py` (`place` after the
+  `<run_id>` substitution, payload `cwd` + `project_root`), `tests/runner_supervisor/test_spawn_workspace.py`.
+- Part C: `pty_host/host.py` (`_child_env(cwd, run_token=None, project_root=None)`, `_start`
+  passes `event.get("project_root")`); Studio `spawnEnv.ts` (+test), `ptyRegistry.ts`,
+  `terminal.ts`, `preload/index.ts`, `global.d.ts`, `TerminalSpawnListener.tsx`;
+  `tests/runner_supervisor/test_pty_host_project_root.py`.
+- Part D: `supervisor/lane_git.py` (new), `supervisor/worktree_isolation.py` (new:
+  `WorktreeIsolation`, `WorktreeUnavailable`, `LaneMergeConflict`, `usable`, `short`),
+  `supervisor/isolation.py` (stub removed, docstrings, `WorktreeIsolation`/`MixedIsolation`
+  imported at the bottom), `.gitignore`, `tests/runner_supervisor/test_worktree_isolation.py`, the
+  three `TestWorktreeIsolation` tests in `test_isolation.py` rewritten in place (names kept).
+- Part E: `supervisor/lane_registry.py`, `supervisor/mixed_isolation.py`,
+  `supervisor/fan_out_isolation.py` (new; `fan_out._resolve_isolation` re-exported),
+  `supervisor/fan_out.py`, `fsm/state.py` (`mixed` in the vocab, no `worktree` warning),
+  `tests/dag_goals/test_mixed_isolation.py`; rewritten in place
+  `test_parallel_states_schema.py::test_worktree_validates_but_warns_that_it_is_a_stub` and
+  `test_fan_out.py::test_isolation_worktree_degrades_to_serial_rather_than_crashing`.
+- `tests/INDEX.md`, `tests/dag_goals/INDEX.md`, `tests/runner_supervisor/INDEX.md` regenerated.
+
+**Proof** (all run fresh after the last edit, each exit 0)
+
+- Part A: `test_lane_groups.py` 14 passed (derive on disjoint, overlapping, directory, undeclared,
+  `[]`, JSON text, same client lane, client lane not splitting, running lane naming, `run_lane`,
+  two running lanes; the `fan_out.run_stage` lane drain: peak 3, the pair never together; run 3
+  more times, all passed). `check_file_size.py`: "1093 source files checked; 16 known over 400
+  lines, none new, none grown". `tests/runner_supervisor tests/dag_goals`: 862 passed (Phase D
+  overlapping-pair and undeclared tests still serial).
+- Part B: `test_spawn_workspace.py` 6 passed; `tests/db/test_run_history_identity.py` 6 passed.
+- Part C: `test_pty_host_project_root.py` 7 passed; `npm --prefix studio run test -- spawnEnv`
+  10 passed (2 new cases); `npm --prefix studio run typecheck` and the `tsconfig.node.json` tsc
+  exit 0.
+- Part D: `test_worktree_isolation.py` 14 passed; `test_isolation.py` 11 passed.
+- Part E: `test_mixed_isolation.py` 5 passed (peak 4 with the pair in
+  `.sky-tower/lanes/<goal>/<task>` and the two disjoint tasks in the root, as seen in the real
+  `TERMINAL_SPAWN` payloads; `max_workers: 2` peak 2; no files / `Isolation: worktree` /
+  depends on a worktree task get worktrees; non-git folder: the pair runs one after the other in
+  the root, every task completes; run 3 more times, all passed);
+  `test_parallel_states_schema.py test_fan_out.py` 48 passed.
+- Also: `tests/consistency` 95 passed; black --check, mypy, lint-imports, bandit,
+  `gen_test_index.py --check`, `check_no_mirror_reads.py` clean.
+
+**Decisions**
+
+- `derive` takes running rows with an optional `run_lane` (the lane the scheduler runs them
+  under); the scheduler stores `{**task, "run_lane": lane}` in `in_flight_tasks`, so client-lane
+  joining still uses the client `lane` and naming uses the running lane.
+- The scheduler now picks at most one ready task per lane per round (`lane_groups.schedulable`):
+  before, two same-lane ready tasks could both start in one round when capacity allowed; the
+  old audit gate hid this by forcing concurrency 1.
+- `AuditedLaneIsolation.max_concurrency` counts the ready tasks' derived lanes only, as the
+  ticket says (not running ones), so a newly ready task can wait while others run, as
+  `LaneIsolation` always did.
+- `MixedIsolation` takes an extra optional `project_root=None` keyword (last, additive):
+  `assign_lanes` has no state, and without the root it cannot know before scheduling that the
+  project has no git; `acquire` cannot make a task wait (blocking it would block the scheduler
+  thread that processes completions). `fan_out_isolation._resolve_isolation` gained the same
+  optional last argument and `fan_out._drain` passes `state.project_root`. When the root is
+  unknown and `WorktreeUnavailable` shows up only in `acquire`, that task falls back to the
+  shared tree (logged as a warning if something overlapping runs there) and later rounds use the
+  overlap groups.
+- The registry key is the task's run id `sched_run_id(task_id, attempts)`, the same id the
+  scheduler mints, since `acquire` is not handed the run id. `lane_registry` also keeps the
+  goal's unlanded worktree task ids (`unlanded`/`landed`) for the dependency rule; ticket 11
+  should call `lane_registry.landed(goal_id)` after landing.
+- `WorktreeIsolation` raises `WorktreeUnavailable` for any failed git step too (with git's stderr),
+  so `mixed` falls back rather than crashing a drain. The refresh is skipped when the project
+  tree's snapshot equals the base's tree. `lane_git.commit_all` uses `--no-verify` (the person's
+  commit hooks do not run on supervisor lane commits).
+- `scheduler_status._broadcast` logs at debug instead of a bare `pass` on a failed broadcast.
+- `terminal.py`: to stay at 400 lines, the 4-line run_id comment was rewrapped into 3 lines.
+
+**Shortcuts taken**
+
+- `lane_registry` and the unlanded set are in memory (cleared on restart, like `file_claims`).
+- The non-git fallback in `mixed` uses overlap groups for the rest of the drain only after it
+  knows (from `project_root`, or after a first `WorktreeUnavailable`); a task that met the
+  failure first in `acquire` runs in the shared tree even beside an overlapping one (logged).
+- `MixedIsolation` checks the integration branch's changed paths with a `git diff --name-only`
+  per acquire once the integration worktree exists; fine for a handful of tasks.
+
+**For later tickets**
+
+- Ticket 09 Part B: `lane_registry.refused(sched_run_id(...))` holds the reason of a lease
+  refused by a refresh conflict; `lane_registry.remove` (called by `MixedIsolation.release`)
+  clears it. `WorktreeIsolation.recut(task_id)` exists; the `WorktreeIsolation` of a drain is
+  `MixedIsolation._worktree`.
+- Ticket 11: `lane_git.diff_binary`/`apply_check`/`apply`, `WorktreeIsolation.base_ref` and
+  `integration_branch`; call `lane_registry.landed(goal_id)` after landing.
+- Ticket 13: `lane_git.goal_branches`, `worktree_unlock`/`worktree_remove` (remove uses one
+  `--force`, so unlock first), `delete_ref`, `worktree_prune`.
+- Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` still describes
+  `AuditedLaneIsolation`'s whole-drain audit gate and the `WorktreeIsolation` stub; not in this
+  ticket's `Touches:`, so left for the docs ticket.
+- Tests that run a drain should stub `runner.embeddings.embed` (see learnings): without network
+  the first prompt build in a process spends ~10 s retrying the model download.
+

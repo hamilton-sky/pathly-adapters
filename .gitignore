@@ -104,3 +104,6 @@ studio/electron.vite.config.*.mjs
 
 # Local data left behind after upgrading from Pathly
 /pathly/
+
+# parallel-lanes: lane worktrees (the supervisor also lists this in info/exclude)
+.sky-tower/lanes/

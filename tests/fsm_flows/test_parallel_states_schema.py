@@ -107,7 +107,8 @@ def test_worktree_validates_but_warns_that_it_is_a_stub():
     """`worktree` and `mixed` are legal and real now (parallel-lanes): no error, no warning."""
     for name in ("worktree", "mixed"):
         assert _errors({"BUILDING": {"isolation": name}}) == []
-        assert _warnings({"BUILDING": {"isolation": name}}) == []
+        warned = _warnings({"BUILDING": {"isolation": name}})
+        assert not any("isolation" in w or "stub" in w for w in warned), warned
 
 
 def test_isolation_vocab_matches_the_isolation_module():

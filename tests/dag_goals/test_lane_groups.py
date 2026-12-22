@@ -22,6 +22,8 @@ def _no_async_embed(monkeypatch):
     import sky_tower_orchestrator.runner.embeddings as _emb_mod
 
     monkeypatch.setattr(_emb_mod, "embed_async", lambda *a, **k: None)
+    # No model download in a test: a prompt's semantic context degrades as with no model.
+    monkeypatch.setattr(_emb_mod, "embed", lambda *a, **k: None)
 
 
 def _t(task_id: str, files=None, lane=None, as_json: bool = False) -> dict:

@@ -4,7 +4,7 @@
 
 Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-claim registry, services facade.
 
-34 test file(s).
+37 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_park_resume.py` | Tests for the human-checkpoint "parked" status and its resume path | 8 |
 | `test_pty_host.py` | Tests for the headless spawn host (``tower-pty-host``) | 19 |
 | `test_pty_host_e2e.py` | End-to-end: a supervisor spawn wait satisfied WITHOUT Studio | 5 |
+| `test_pty_host_project_root.py` | `tower-pty-host` keeps the main project root in a worktree child's environment (parallel-lanes) | 5 |
 | `test_pty_host_strips_chief_secret.py` | chief-autopilot round two 18: the headless spawn host never hands on the chief's hook secret | 4 |
 | `test_reviewer_fresh_session.py` | A reviewer stage opens a fresh CLI session instead of resuming the builder's | 7 |
 | `test_run_budget.py` | supervisor/run_budget.py — a goal run's iteration cap follows its DAG (build-proof 12) | 15 |
@@ -40,5 +41,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_spawn_channel.py` | The topic-independent terminal spawn channel | 4 |
 | `test_spawn_run_token.py` | A spawn mints a run token, sends it in TERMINAL_SPAWN, and revokes it when the spawn ends | 5 |
 | `test_spawn_window.py` | supervisor/spawn_window.py — a ``SPAWN_WINDOW`` event per single-path stage spawn (build-proof 04) | 11 |
+| `test_spawn_workspace.py` | A task spawns in its workspace's folder, with the main project root beside it (parallel-lanes) | 5 |
 | `test_supervisor.py` | Tests for sky_tower_orchestrator.supervisor (Conv 2 — Phases 5-7) | 28 |
 | `test_unfinished_task_outcome.py` | chief-autopilot 05: a single run that leaves its task unfinished is failed, and the task is freed | 7 |
+| `test_worktree_isolation.py` | `WorktreeIsolation` and `lane_git` on a real temporary git repo (parallel-lanes, Story 2) | 14 |

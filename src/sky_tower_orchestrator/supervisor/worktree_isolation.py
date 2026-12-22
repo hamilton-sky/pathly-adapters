@@ -1,0 +1,224 @@
+"""``WorktreeIsolation``: a git worktree per task, cut from the goal's integration head.
+
+parallel-lanes Story 2 (spec Design, Decisions "Integration head"). The DB and the FSM server stay
+shared: a worktree task gets the run's DB path and port, as ``LaneIsolation`` gives them.
+
+Names (``<goal>``/``<task>`` = the first 8 characters of the ids):
+
+* the integration worktree ``<root>/.sky-tower/lanes/<goal>/integrate`` on branch
+  ``tower/<goal>/integration``, whose latest base commit is kept in ``refs/tower/<goal>/base``;
+* a task's worktree ``<root>/.sky-tower/lanes/<goal>/<task>`` on branch ``tower/<goal>/<task>``.
+
+The integration base is a commit of the project's working tree (``proof.tree.snapshot`` +
+``commit-tree -p HEAD``), so a worktree sees uncommitted and untracked work. Before each later new
+worktree the base is refreshed: a new snapshot commit whose parent is the previous base is merged
+(``--no-ff``) into the integration worktree, so a worktree task sees the project tree's work done
+since. A refresh that conflicts is aborted and raises :class:`LaneMergeConflict`. The project's
+``HEAD``, index and branch are never touched. Every git command goes through ``lane_git``.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import threading
+
+from sky_tower_orchestrator.proof import tree
+
+from . import lane_git
+from .isolation import TaskWorkspace
+
+logger = logging.getLogger("tower.worktree_isolation")
+
+
+class WorktreeUnavailable(RuntimeError):
+    """The project cannot have worktrees (not the top of a git work tree with a commit), or git
+    failed to make one."""
+
+
+class LaneMergeConflict(RuntimeError):
+    """Refreshing the integration worktree with the project tree conflicted (merge aborted)."""
+
+    def __init__(self, message: str, paths: list[str] | None = None) -> None:
+        super().__init__(message)
+        self.paths = list(paths or [])
+
+
+def usable(root: str) -> bool:
+    """True when ``root`` is the top of a git work tree whose ``HEAD`` is a commit."""
+    return tree.head(root) is not None
+
+
+def short(any_id: str) -> str:
+    """The 8-character name of a goal or task id in lane paths and branches."""
+    return (str(any_id or "") or "nogoal")[:8]
+
+
+def _stderr(done) -> str:
+    if done is None:
+        return "git could not run"
+    return (done.stderr or b"").decode("utf-8", "surrogateescape").strip()[-500:]
+
+
+class WorktreeIsolation:
+    """The ``Isolation`` protocol with a git worktree per task (see the module docstring)."""
+
+    def __init__(self, goal_id: str, project_root: str, max_workers: int = 4) -> None:
+        self._goal = short(goal_id)
+        self._root = str(project_root)
+        self._max_workers = max_workers if (max_workers or 0) > 0 else 4
+        self._lock = threading.RLock()
+        self._recut: set[str] = set()
+        self.lanes_dir = os.path.join(self._root, ".sky-tower", "lanes", self._goal)
+        self.integrate_dir = os.path.join(self.lanes_dir, "integrate")
+        self.integration_branch = f"tower/{self._goal}/integration"
+        self.base_ref = f"refs/tower/{self._goal}/base"
+
+    # ── names ────────────────────────────────────────────────────────────────
+
+    def path_of(self, task_id: str) -> str:
+        return os.path.join(self.lanes_dir, short(task_id))
+
+    def branch_of(self, task_id: str) -> str:
+        return f"tower/{self._goal}/{short(task_id)}"
+
+    # ── the integration worktree ─────────────────────────────────────────────
+
+    def _git_ok(self, done, what: str) -> str:
+        if done is None or done.returncode != 0:
+            raise WorktreeUnavailable(f"{what} failed: {_stderr(done)}")
+        return (done.stdout or b"").decode("utf-8", "surrogateescape").strip()
+
+    def _snapshot_commit(self, parent: str, message: str) -> str:
+        snap = tree.snapshot(self._root)
+        if snap is None:
+            raise WorktreeUnavailable("could not snapshot the project tree")
+        made = lane_git.commit_tree(self._root, snap, [parent], message)
+        return self._git_ok(made, "git commit-tree")
+
+    def _create_integration(self) -> None:
+        if os.path.isdir(self.integrate_dir):
+            lane_git.worktree_unlock(self._root, self.integrate_dir)
+            lane_git.worktree_remove(self._root, self.integrate_dir)
+        head = tree.head(self._root)
+        if head is None:
+            raise WorktreeUnavailable(f"{self._root} has no commit")
+        base = self._snapshot_commit(head, f"tower: base of {self._goal}")
+        self._git_ok(
+            lane_git.worktree_add(
+                self._root, self.integrate_dir, self.integration_branch, base
+            ),
+            "git worktree add (integration)",
+        )
+        self._git_ok(
+            lane_git.update_ref(self._root, self.base_ref, base), "git update-ref"
+        )
+
+    def _refresh_integration(self, previous: str) -> None:
+        snap = tree.snapshot(self._root)
+        if snap is None:
+            raise WorktreeUnavailable("could not snapshot the project tree")
+        old_tree = lane_git.out(
+            lane_git.run(self._root, "rev-parse", f"{previous}^{{tree}}")
+        )
+        if old_tree == snap:
+            return  # the project tree did not move since the base
+        made = lane_git.commit_tree(
+            self._root, snap, [previous], f"tower: refresh of {self._goal}"
+        )
+        new = self._git_ok(made, "git commit-tree")
+        merged = lane_git.merge(
+            self.integrate_dir,
+            new,
+            f"tower: refresh {self._goal} from the project tree",
+        )
+        if merged is None or merged.returncode != 0:
+            paths = lane_git.lines(lane_git.conflicts(self.integrate_dir))
+            lane_git.merge_abort(self.integrate_dir)
+            raise LaneMergeConflict(
+                f"refreshing {self.integration_branch} from the project tree conflicted"
+                f" on {', '.join(paths) or 'an unknown path'}",
+                paths,
+            )
+        self._git_ok(
+            lane_git.update_ref(self._root, self.base_ref, new), "git update-ref"
+        )
+
+    def _integration_head(self) -> str:
+        """Create or refresh the integration worktree; return its ``HEAD``."""
+        if not usable(self._root):
+            raise WorktreeUnavailable(
+                f"{self._root} is not the top of a git work tree with a commit"
+            )
+        lane_git.ensure_excluded(self._root)
+        previous = lane_git.out(lane_git.rev_parse(self._root, self.base_ref))
+        if previous and os.path.isdir(self.integrate_dir):
+            self._refresh_integration(previous)
+        else:
+            self._create_integration()
+        return self._git_ok(
+            lane_git.rev_parse(self.integrate_dir, "HEAD"), "git rev-parse"
+        )
+
+    def integration_changes(self) -> list[str]:
+        """The paths the integration branch changed since its base (not landed yet)."""
+        base = lane_git.out(lane_git.rev_parse(self._root, self.base_ref))
+        if not base or not os.path.isdir(self.integrate_dir):
+            return []
+        return lane_git.lines(
+            lane_git.diff_names(self._root, base, self.integration_branch)
+        )
+
+    # ── the Isolation protocol ───────────────────────────────────────────────
+
+    def acquire(self, task: dict, state) -> TaskWorkspace:
+        task_id = str(task["id"])
+        path = self.path_of(task_id)
+        with self._lock:
+            recut = task_id in self._recut
+            if not os.path.isdir(path) or recut:
+                head = self._integration_head()
+                if recut and os.path.isdir(path):
+                    lane_git.worktree_unlock(self._root, path)
+                    self._git_ok(
+                        lane_git.worktree_remove(self._root, path),
+                        "git worktree remove",
+                    )
+                self._git_ok(
+                    lane_git.worktree_add(
+                        self._root, path, self.branch_of(task_id), head
+                    ),
+                    "git worktree add",
+                )
+                lane_git.worktree_lock(self._root, path)
+                self._recut.discard(task_id)
+        return TaskWorkspace(
+            cwd=path,
+            env={
+                "SKY_TOWER_DB_PATH": getattr(state, "db_path", "") or "",
+                "SKY_TOWER_FSM_HTTP_PORT": str(getattr(state, "fsm_port", "") or ""),
+            },
+            lease_id=task_id,
+        )
+
+    def recut(self, task_id: str) -> None:
+        """Mark ``task_id`` so its next ``acquire`` cuts its worktree again from the current
+        integration head. A task with no worktree is a no-op."""
+        with self._lock:
+            if os.path.isdir(self.path_of(task_id)):
+                self._recut.add(str(task_id))
+
+    def release(self, ws: TaskWorkspace, *, success: bool) -> None:
+        """Unlock the task's worktree; it stays on disk (merged or removed by later steps, kept
+        for inspection on failure)."""
+        cwd = os.path.realpath(ws.cwd or "")
+        lanes = os.path.realpath(self.lanes_dir)
+        if os.path.dirname(cwd) != lanes or not os.path.isdir(cwd):
+            return None
+        done = lane_git.worktree_unlock(self._root, cwd)
+        if done is None or done.returncode != 0:
+            logger.debug("worktree_isolation: unlock of %s: %s", cwd, _stderr(done))
+        return None
+
+    def max_concurrency(self, ready_lanes: set[str]) -> int:
+        return self._max_workers
