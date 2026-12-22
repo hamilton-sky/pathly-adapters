@@ -329,3 +329,49 @@ def test_an_aborted_drain_leaves_no_placement_behind(tmp_path: Path):
         assert later.wait_turn(ws, stop=lambda: True), "nothing left to wait for"
     finally:
         later.release(ws, success=True)
+
+
+def test_a_task_waiting_its_turn_never_spawns_after_an_abort(tmp_path: Path):
+    from sky_tower_orchestrator.supervisor import mixed_isolation as mixed
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
+
+    root = _repo(tmp_path, git=False)
+    # Another goal's task already runs in the shared tree on src/shared.py.
+    lane_registry.claim_shared(
+        "other#0",
+        {
+            "project_root": str(root),
+            "goal_id": "goal3333",
+            "task_id": "other",
+            "files": ["src/shared.py"],
+            "place": "shared",
+        },
+    )
+    waiter = _task("waiter", ["src/shared.py"])
+    _task("quick", ["src/api.py"])
+    aborted, spawned = threading.Event(), []
+
+    def spawn(_state, _instr, _adapter, _model, run_id, _bcast):
+        spawned.append(run_id)
+        if waiter not in run_id:
+            time.sleep(0.3)
+            aborted.set()  # the run is stopped while ``waiter`` waits its turn
+        return {}
+
+    iso = mixed.MixedIsolation("feature", SCOPE, GOAL, project_root=str(root))
+    try:
+        scheduler_loop(
+            _state(root),
+            "feature",
+            SCOPE,
+            isolation=iso,
+            spawn_fn=spawn,
+            abort_check=aborted.is_set,
+            goal_id=GOAL,
+        )
+        time.sleep(1.0)  # the waiter's thread wakes after the abort release
+    finally:
+        lane_registry.remove("other#0")
+    time.sleep(1.0)  # and again once the other goal's task is gone
+
+    assert [r for r in spawned if waiter in r] == [], spawned
