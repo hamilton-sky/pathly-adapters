@@ -307,8 +307,13 @@ def test_an_aborted_drain_leaves_no_placement_behind(tmp_path: Path):
 
     iso = mixed.MixedIsolation("feature", SCOPE, GOAL, project_root=str(root))
     scheduler_loop(
-        _state(root), "feature", SCOPE, isolation=iso, spawn_fn=spawn,
-        abort_check=aborted.is_set, goal_id=GOAL,
+        _state(root),
+        "feature",
+        SCOPE,
+        isolation=iso,
+        spawn_fn=spawn,
+        abort_check=aborted.is_set,
+        goal_id=GOAL,
     )
     leaked = lane_registry.shared_running(str(root))
     hold.set()

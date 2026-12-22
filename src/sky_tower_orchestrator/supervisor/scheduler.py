@@ -350,7 +350,9 @@ def scheduler_loop(
         try:
             isolation.release(ws, success=False)
         except Exception:
-            logger.warning("scheduler: releasing a lease after abort failed", exc_info=True)
+            logger.warning(
+                "scheduler: releasing a lease after abort failed", exc_info=True
+            )
 
     # ── Deadlock guard ──────────────────────────────────────────────────────────
     # After a NORMAL drain (not an abort), any task still 'pending' has an unsatisfiable

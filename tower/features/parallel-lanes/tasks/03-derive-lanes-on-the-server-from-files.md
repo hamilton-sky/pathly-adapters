@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
