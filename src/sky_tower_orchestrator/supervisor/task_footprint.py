@@ -24,6 +24,11 @@ that hides a new file, a sparse checkout that hides a deletion): ``tree.guard`` 
 state when a declaring task's window opens, and :func:`charge` charges each part that differs
 at the end, by name. A lone attempt keeps that base for the task's next attempt, so a retry is
 compared with the state before the attempt that changed it, until it is put back.
+
+An attempt that leaves git unable to compare the tree with the before snapshot (a broken index,
+a pruned snapshot) after its window opened on a tree it could snapshot is charged with
+:data:`UNREADABLE`, not let through: a lone attempt keeps its before snapshot, so a retry that
+starts from a tree git cannot snapshot is diffed from that one.
 """
 
 from __future__ import annotations
@@ -60,6 +65,16 @@ _MARKS: dict[tuple[str, str], int] = {}
 _HISTORY: dict[str, deque[tuple[int, str, frozenset[str]]]] = {}
 # (project root, task id) -> ``tree.guard`` before the task's attempt (see :func:`charge`).
 _BASES: dict[tuple[str, str], dict[str, str]] = {}
+# (project root, task id) -> the before snapshot of a lone attempt that left the tree
+# unreadable to git (see :func:`charge`).
+_BROKEN: dict[tuple[str, str], str] = {}
+
+# What an attempt is charged with when git could snapshot the tree before it and cannot
+# compare the tree after it with that snapshot.
+UNREADABLE = (
+    "the working tree (git could not snapshot it after this attempt or compare it with the "
+    "one before; put the repository back, for example its index or its objects)"
+)
 
 
 def _declared(task: dict) -> set[str]:
@@ -243,24 +258,41 @@ def charge(
 ) -> Optional[list[str]]:
     """What this attempt is charged with: :func:`outside`, then :func:`carry`, then each part
     of ``tree.guard`` that differs from the base taken when the window opened (a lone attempt
-    keeps that base for the next attempt while a part differs)."""
+    keeps that base for the next attempt while a part differs), even when git cannot diff.
+    A declaring attempt that has a before snapshot but cannot be diffed from it (the after
+    snapshot failed, or the diff did) is charged with :data:`UNREADABLE`; a lone one keeps that
+    before snapshot as the next attempt's when the next one cannot take its own. ``None`` only
+    when there was no before snapshot either."""
+    key = (root, task_id)
     with _LOCK:
-        base = _BASES.pop((root, task_id), None)
+        base = _BASES.pop(key, None)
+        broken = _BROKEN.pop(key, None)
+    if declared and before is None:
+        before = broken
     stray = outside(root, before, after, declared, others, storage)
     charged = carry(root, task_id, before, after, stray, declared | others, alone)
-    if charged is None or not declared or base is None:
+    if not declared:
         return charged
-    drift = _drift(base, tree.guard(root))
-    if drift and alone:
+    lost = before is not None and stray is None
+    drift = [] if base is None else _drift(base, tree.guard(root))
+    if alone and (lost or drift):
         with _LOCK:
-            _BASES.setdefault((root, task_id), base)
-            _bound(_BASES)
-    return sorted(set(charged) | set(drift))
+            if lost and before is not None:
+                _BROKEN[key] = before
+                _bound(_BROKEN)
+            if drift and base is not None:
+                _BASES.setdefault(key, base)
+                _bound(_BASES)
+    found = set(charged or []) | set(drift) | ({UNREADABLE} if lost else set())
+    if charged is None and not found:
+        return None
+    return sorted(found)
 
 
 def _drift(base: dict[str, str], now: Optional[dict[str, str]]) -> list[str]:
-    """The names of the ``tree.guard`` parts that differ; an entry that is no longer hidden
-    is not a change that hides anything. ``[]`` when ``now`` is unknown (fails open)."""
+    """The names of the ``tree.guard`` parts that differ; an entry that is no longer hidden,
+    or an ignored ``.gitignore`` that is gone, is not a change that hides anything. ``[]``
+    when ``now`` is unknown (fails open)."""
     if now is None:
         return []
     names = set(base) | set(now)
@@ -268,7 +300,10 @@ def _drift(base: dict[str, str], now: Optional[dict[str, str]]) -> list[str]:
         name
         for name in names
         if base.get(name) != now.get(name)
-        and not (name.endswith(tree.HIDDEN) and name not in now)
+        and not (
+            (name.endswith(tree.HIDDEN) or name.startswith(tree.IGNORED))
+            and name not in now
+        )
     )
 
 

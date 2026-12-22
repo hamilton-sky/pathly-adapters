@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -183,6 +183,27 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
   - A new untracked `.gitignore` that ignores itself (and the files beside it) is inside the tree and is not part of the guard, so it is still not seen. Charging ignored `.gitignore` files would also charge every one a package install writes. Per-task worktrees (tickets 07-09) narrow this.
   - The base is kept in process memory, like the carry record, and is bounded at `_MAX_TASKS`.
 - For later tickets: ticket 17 (docs) should name `tree.guard` and the git-state part of the footprint (the names that can appear in `## Footprint`). Ticket 09 gets 8 free lines in `task_proof.py`.
+
+**Ninth round, after the single review (round 5), from `4262f37`; test-only commits `6eb22b2` and `c0c6eaa`.**
+- Built: `proof/tree.py` (391 lines): `guard` also lists the ignored untracked `.gitignore` files (`git ls-files -z -o -i --exclude-standard -- .gitignore ':(glob)**/.gitignore'`) and adds one entry per file, named `ignored <path>`, holding a digest of its bytes (`tree.IGNORED`). `supervisor/task_footprint.py` (377 lines): `charge` charges a declaring attempt with `UNREADABLE` ("the working tree (git could not snapshot it after this attempt or compare it with the one before; ...)") when it has a before snapshot but `outside` cannot diff from it. That covers a failed after snapshot (broken index) and a failed diff (pruned snapshot). A lone attempt charged with it keeps its before snapshot (`_BROKEN`, bounded at `_MAX_TASKS`), so a retry whose own before snapshot fails is diffed from that one. `charge` now compares guard state even when the diff is None. `_drift` does not count an ignored `.gitignore` that is gone, because removing one can only reveal files. `task_proof.py` is unchanged (392 lines). 5 new tests in `tests/dag_goals/test_task_footprint.py`; `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh after the last edit):
+  - `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `44 passed`, exit 0. At `6eb22b2` the 4 tests in it failed for the right reason: each attempt passed (`'success' == 'failed'`). At `c0c6eaa` the prune test failed the same way with the code stashed.
+  - `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0.
+  - `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `326 passed`, exit 0.
+  - Also run: the 20 other test files that use `proof.tree`, `task_proof`, `task_footprint` or `consult_window` (`346 passed`); Quick (`139 passed`); `black --check src/ tests/` (clean); `mypy` on the 3 modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on `tree.py` and `task_footprint.py` (clean).
+  - Story 1 acceptance, 1 run: `2 passed, 1 failed`. The only failure is still `assert task_row(second)["attempts"] == 1` (`2 == 1`), which the product owner ruled the tester's to replace.
+- Review fixes:
+  - Finding 1 (major, a self-ignoring `.gitignore` in the tree hides new files): fixed the reviewer's way, in `tree.guard`. A new or edited ignored `.gitignore` shows as drift and is charged by name. Test: `test_a_new_file_hidden_by_a_self_ignoring_gitignore_in_the_tree_is_charged` (`docs/.gitignore` with `*` plus `docs/evil.py`).
+  - Finding 2 (major, breaking the after snapshot makes the check fail open): fixed. An attempt with a before snapshot that cannot be diffed is charged with `UNREADABLE`. Test: `test_an_attempt_that_breaks_the_after_snapshot_fails_its_footprint` (stray plus garbage over `.git/index`). The retry then starts from a broken tree, so its own before snapshot fails. It is diffed from the kept snapshot: `test_a_retry_that_repairs_the_index_but_keeps_the_stray_is_charged`.
+  - Finding 3 (minor, guard drift not charged when the diff is None): fixed. Test: `test_git_state_drift_is_charged_when_the_diff_itself_fails`.
+  - Finding 4 (noted only): unchanged, as ruled.
+  - Similar route closed: `git gc --prune=now` removes the unreachable before snapshot, so the diff fails even though both snapshots were taken. It is now charged with `UNREADABLE`. Test: `test_an_attempt_that_prunes_the_before_snapshot_fails_its_footprint`.
+- Decisions: `outside` keeps its documented `None` (fail open). The stricter rule sits in `charge`, which knows whether a before snapshot was taken. A project git cannot snapshot from the start (no before snapshot) still fails open, as the ticket says.
+- Shortcuts taken:
+  - A package install that writes an ignored `.gitignore` (for example inside `.venv/` or a cache folder) during a declaring task's attempt is charged by name, though it is harmless. The agent can remove it, or the task can be widened. If this turns out to be common, guard only `.gitignore` files outside directories that were already ignored.
+  - A kept before snapshot that git has since pruned keeps failing a retry that cannot take its own snapshot, until the repository is repaired. This fails closed.
+  - A tracked `.gitignore` that the task declares can still be edited to hide new undeclared files. The edit is inside the task's own files.
+- For later tickets: ticket 17 (docs) should name the `ignored <path>` guard entries and the `UNREADABLE` charge.
 
 ## Ask: architect
 
