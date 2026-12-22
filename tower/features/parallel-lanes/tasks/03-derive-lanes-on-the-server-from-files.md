@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -495,3 +495,30 @@ Work started at `b071a6c30f3345977e97489780f277d2ce92cc99`; test-only commit `07
 floor guard: the diff weakens the bar instead of meeting it
 suppress: src/sky_tower_orchestrator/supervisor/lane_git.py: return run(folder, *IDENTITY, "commit", "--no-verify", "-q", "-m", message)
 if a finding is intended, the ticket needs a line like: Floor: allow <category>
+
+## Review findings (round 2, single review)
+
+Reviewed ticket 03 over b071a6c..5b64220 ($END = 5b64220 = HEAD). Worktree clean before and after; probes in /tmp/probe03 against throwaway repos. Read the ticket at base plus Review findings (round 1); not the Answer.
+
+SPEC
+- Part A test_lane_groups / check_file_size / tests/runner_supervisor + tests/dag_goals: MET (conductor)
+- Part B test_spawn_workspace / tests/db/test_run_history_identity: MET (conductor)
+- Part C test_pty_host_project_root / vitest spawnEnv / studio typecheck / tsc node config: MET (conductor)
+- Part D test_worktree_isolation / test_isolation: MET (conductor)
+- Part E test_mixed_isolation / test_parallel_states_schema + test_fan_out: MET (conductor)
+- acceptance: Story 2's five tests fail because they assume goal-loop defaults to isolation: mixed, which is ticket 11's switch; not charged here. Story 1 test_a_path_the_other_running_task_declared_is_not_charged also fails, not this ticket's.
+- round 1 floor finding (commit --no-verify): fixed.
+- scope: OK (learnings.md/map.md are flow bookkeeping).
+- test first: OK (0748f6c).
+
+QUALITY
+1. blocker src/sky_tower_orchestrator/supervisor/mixed_isolation.py (acquire, WorktreeUnavailable branch): when worktree creation fails at runtime, overlapping tasks run together in the shared tree. Spec: fall back to the shared tree "only when nothing overlapping runs in it; otherwise make the task wait". Code logs a warning and runs it anyway; later acquires in the round see _unavailable and skip the overlap check. Probe (WorktreeIsolation.acquire raising WorktreeUnavailable, tasks A and B both files ["x.py"]): lanes {'aaaa':'aaaa','bbbb':'bbbb'} maxconc 2; sched both; both cwd = project root; shared running [['x.py'], ['x.py']]. Also lets another goal's task run beside an overlapping shared task. Fix: on WorktreeUnavailable, if the task overlaps a running shared placement or one acquired this round, refuse/wait; after _unavailable is set still check overlap on acquire.
+2. major supervisor/isolation.py + worktree_isolation.py / mixed_isolation.py: circular import. Fresh interpreter `import ...worktree_isolation` or `...mixed_isolation` fails ("cannot import name ... from partially initialized module") because isolation.py imports them back at the bottom. Fix: move TaskWorkspace/LaneIsolation to a module that imports nothing back, or lazy module __getattr__ re-export; add a subprocess test importing each module first.
+3. major mixed_isolation.py + lane_registry.py: shared-tree decision is check-then-act (_worktree_reason reads shared_running; add runs later, no common lock). Two goals' scheduler threads can both place overlapping tasks in the shared tree. Fix: atomic registry claim_shared(key, placement) under _lock; fall back to a worktree when refused.
+4. minor worktree_isolation.py (_create_integration): `worktree add -B` resets an existing integration branch to a new base, dropping unlanded commits. Reuse the existing branch when it exists.
+5. minor worktree_isolation.py (acquire): os.path.isdir(path) treated as "worktree exists"; a leftover plain folder would be handed back. Check `worktree list --porcelain`, else recreate.
+6. minor studio/src/main/ipc/terminal.ts (terminal:register-runner): projectRoot goes into SKY_TOWER_PROJECT_ROOT without the isValidCwd check cwd gets. Validate or drop.
+7. minor lane_partition.py (max_concurrency): pre-existing LaneIsolation counting (ready lanes minus running) can make a new disjoint task wait; noted only.
+
+LEVEL: 3
+REVIEW: FAIL
