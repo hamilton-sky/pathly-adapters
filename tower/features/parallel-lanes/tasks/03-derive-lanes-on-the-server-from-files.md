@@ -459,8 +459,8 @@ Work started at `b071a6c30f3345977e97489780f277d2ce92cc99`; test-only commit `07
   should call `lane_registry.landed(goal_id)` after landing.
 - `WorktreeIsolation` raises `WorktreeUnavailable` for any failed git step too (with git's stderr),
   so `mixed` falls back rather than crashing a drain. The refresh is skipped when the project
-  tree's snapshot equals the base's tree. `lane_git.commit_all` uses `--no-verify` (the person's
-  commit hooks do not run on supervisor lane commits).
+  tree's snapshot equals the base's tree. `lane_git.commit_all` runs the person's commit hooks
+  like any commit (round 1: `--no-verify` dropped; the floor guard read it as a suppression).
 - `scheduler_status._broadcast` logs at debug instead of a bare `pass` on a failed broadcast.
 - `terminal.py`: to stay at 400 lines, the 4-line run_id comment was rewrapped into 3 lines.
 

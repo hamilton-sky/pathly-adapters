@@ -108,7 +108,7 @@ def commit_all(folder: str, message: str) -> Done:
     added = run(folder, "add", "-A")
     if added is None or added.returncode != 0:
         return added
-    return run(folder, *IDENTITY, "commit", "--no-verify", "-q", "-m", message)
+    return run(folder, *IDENTITY, "commit", "-q", "-m", message)
 
 
 def nothing_to_commit(done: Done) -> bool:
