@@ -1,7 +1,7 @@
 # Refuse a decompose's task that declares no files
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -92,6 +92,12 @@ exit 0
 **For later tickets**
 - Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` still says "same files ⇒ same lane" / "Omitting both is allowed and safe" for `lane`/`files` and its `POST /comms/post` line does not mention this 422; it is outside this ticket's `Touches:`.
 - Any new test that posts a planner run's task through `/comms/post` must give it `files`.
+
+**Review fixes (round 1)**
+- Major 1 (wildcard): `_declares_files` now normalises the list with `file_claims._norm` (lazy import of `supervisor.file_claims`, http_server -> supervisor is allowed) and refuses when the result holds `file_claims.WILDCARD`; that one test covers absent/empty/blank (which `_norm` turns into the wildcard) and any `*` entry (`["*"]`, `[" * "]`, `["*/"]`, `["*", "src/a.py"]`). Same 422 body (`NO_FILES`). `src/*.py` is not the wildcard token and is stored. Fragment `task-dag-post.md` now names the `*` entry. Tests: `wildcard`, `padded`, `with-wildcard` cases in the parametrised 422 test, plus `["*/"]` and `["src/*.py"]` at function level.
+- Minor 2 (blank entries): `messages_write.py` stores `[f for f in files if f.strip()]` (one-line change; the file stays at 400 lines). It applies to every caller, not only planners. Test `test_a_planner_task_is_stored_without_its_blank_files`.
+- Commits: `94533b5` test-only (5 failures: 200 != 422 for the three wildcard cases, `None` subscript at function level, `[' ', 'src/a.py', ''] != ['src/a.py']`), then the code commit.
+- Proof after the fix: `test_decompose_files_lint.py` 15 passed; `tests/install_skills` 419 passed, 2 skipped; `tests/comms_board` 1609 passed; story 7 acceptance 7 passed; `tests/consistency` 95 passed; `check_file_size.py` OK; `gen_test_index.py --check` up to date; `black --check` clean.
 
 ## Review findings (round 1, single review)
 

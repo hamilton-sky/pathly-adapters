@@ -10,8 +10,8 @@ row, so a check block cannot be edited away after the post.
 
 **Files lint.** A planner run's task must also declare the ``files`` it will write: a task with
 none overlaps every other task, so it would serialise a ``lane`` drain and go to a worktree
-under ``mixed``. ``decompose_refusal`` refuses ``files`` absent, ``null``, ``[]`` or only blank
-strings (``NO_FILES``), after the check-block refusal. ``POST /comms/edit`` cannot change
+under ``mixed``. ``decompose_refusal`` refuses ``files`` absent, ``null``, ``[]``, only blank
+strings or holding the ``*`` wildcard (``NO_FILES``), after the check-block refusal. ``POST /comms/edit`` cannot change
 ``files``, so ``edit_refusal`` asks only about the check block.
 
 **ref_warning (T3a).** A task posted with no ``context_refs`` (and no explicit ``no_refs``
@@ -61,7 +61,7 @@ def decompose_refusal(
     identity, msg_type: str, text: str, files=_NOT_JUDGED
 ) -> dict | None:
     """The 422 body for a planner run's task that ``task_check_refusal`` refuses, or that
-    declares no ``files`` (absent, ``None``, empty or only blank strings); else None.
+    declares no ``files`` (absent, ``None``, empty, only blank strings or a ``*``); else None.
 
     The check-block refusal comes first. ``files`` left out is not judged (an edit cannot
     change it). The role comes from the caller's live run token (``caller_identity``), never
@@ -78,10 +78,12 @@ def decompose_refusal(
 
 
 def _declares_files(files) -> bool:
-    """True when ``files`` is a list holding at least one non-blank string."""
-    return isinstance(files, list) and any(
-        isinstance(f, str) and f.strip() for f in files
-    )
+    """True when ``files`` is a list that, normalised like the scheduler's claims
+    (``file_claims._norm``), is not the WILDCARD: no non-blank string, or any ``*``
+    entry, claims every file and so overlaps every other task."""
+    from sky_tower_orchestrator.supervisor.file_claims import WILDCARD, _norm
+
+    return isinstance(files, list) and WILDCARD not in _norm(files)
 
 
 def edit_refusal(conn, identity, message_id: str, text: str) -> dict | None:

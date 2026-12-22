@@ -305,7 +305,7 @@ def comms_post():
             executor=executor,
             run_id=run_id,
             lane=lane.strip() if isinstance(lane, str) else None,
-            files=files,
+            files=[f for f in files if f.strip()] if files else files,
             context_refs=context_refs,
             slug=slug if isinstance(slug, str) and slug.strip() else None,
             **stamp(caller_identity(request)),

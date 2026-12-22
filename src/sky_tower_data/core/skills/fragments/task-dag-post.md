@@ -70,7 +70,8 @@ agents edit the same file at the same time, so declare them honestly:
 - **`files`** (required) — every path this task will CREATE or MODIFY. A directory
   (`src/api`) covers everything beneath it, which is the right choice when you cannot name
   exact files yet. Declare what you will WRITE, not what you will merely read. The board
-  refuses a task without `files` (absent, `null`, `[]` or only blank strings): HTTP 422,
+  refuses a task without `files` (absent, `null`, `[]`, only blank strings, or a `*` entry,
+  which claims every file): HTTP 422,
   nothing stored, `error` `task declares no files`. Post it again with its `files`.
 - **`lane`** (optional) — the server derives lanes from `files`: tasks whose files overlap
   never run side by side (they wait for each other, or each gets its own worktree), and tasks
