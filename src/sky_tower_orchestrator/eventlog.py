@@ -353,9 +353,9 @@ def _print_events(storage_path: str) -> None:
 
 
 def _cli() -> None:
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 3 or sys.argv[1] in ("-h", "--help"):
         print("Usage: tower-events <summary|events> <storage-path>")
-        sys.exit(1)
+        sys.exit(0 if sys.argv[1:2] in (["-h"], ["--help"]) else 1)
     cmd, path = sys.argv[1], sys.argv[2]
     if cmd == "summary":
         _print_summary(path)
@@ -367,9 +367,9 @@ def _cli() -> None:
 
 
 def _state_cli() -> None:
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print("Usage: tower-state <storage-path>")
-        sys.exit(1)
+        sys.exit(0 if len(sys.argv) >= 2 else 1)
     path = sys.argv[1]
     state = read_state(path)
     if state is None:

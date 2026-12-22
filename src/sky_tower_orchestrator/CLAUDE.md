@@ -644,11 +644,11 @@ POST /chief/notices/read    ← {project_root, run_ids} → 200 {marked}
   `[]`, which a chief would read as "no runs".
 - **`tower api METHOD /path [json | -]`** (`chief_cli.py`, the `tower` console script) is the
   chief's only door to the server, because its settings allow `Bash(tower *)` and deny `curl`
-  and `wget` (`runner/chief_argv.py`). They also deny `Read`, `Grep` and `Glob` on `~/.sky-tower/**`
+  and `wget` (`runner/chief_argv.py`). They also deny `Read` and `Grep` on `~/.sky-tower/**`
   and set `permissions.blockReadsOutsideWorkingDirectories` (chief-autopilot 02; no redirect rule,
   since `Bash(tower *<*)` would deny ordinary bodies holding `<`), and, since the hook secret is
   in the chief claude's environment (round two, ticket 15; "Human messages"), deny `Bash(env*)`,
-  `Bash(printenv*)` and `Read`, `Grep` and `Glob` on `//proc/**` (two slashes is the filesystem
+  `Bash(printenv*)` and `Read` and `Grep` on `//proc/**` (two slashes is the filesystem
   root; a single leading slash anchors a rule at the settings source, so `Read(/proc/**)` is kept
   but does not reach `/proc`). These rules do not stop the shell expanding
   `$SKY_TOWER_CHIEF_HOOK_SECRET` (or a slice of it) inside an allowed `tower api` body, so they do
@@ -1672,7 +1672,7 @@ sky_tower_orchestrator/
       run_tokens.py        # mint_run_token / resolve_run_token / revoke_run_tokens — the per-spawn identity (role-read-policy): the raw token is returned once and only its sha256 is stored, next to run_id/role/feature/project_root/board/scope; resolve returns None for an empty, unknown or revoked token; lookup_run_token returns the row whether or not it is revoked (None only for an empty or unknown one), so the chief gate can tell a revoked token from an unknown one; revoked when the spawn settles
   runner/                  # CLI runner, agent invocation, argv, output parsing
     argv.py                # resolve_argv, resolve_interactive_argv, _storage_path
-    chief_argv.py          # the chief's argv and claude settings (chief-agent), pure: chief_argv(engine, model, settings_path, mcp_path, session_id) — claude `--restricted --tools Bash,Read,Glob,Grep --permission-mode dontAsk --settings … --mcp-config … --strict-mcp-config --session-id …` (+ `--model` only when given), codex `--sandbox read-only --ask-for-approval on-request`, any other engine ValueError, never a permission-bypass flag, the prompt or the token; claude_settings(hook_command) — allow `Bash(tower *)`, the deny list (incl. Read/Grep/Glob on `~/.sky-tower/**`), `blockReadsOutsideWorkingDirectories`, one UserPromptSubmit command hook
+    chief_argv.py          # the chief's argv and claude settings (chief-agent), pure: chief_argv(engine, model, settings_path, mcp_path, session_id) — claude `--restricted --tools Bash,Read,Glob,Grep --permission-mode dontAsk --settings … --mcp-config … --strict-mcp-config --session-id …` (+ `--model` only when given), codex `CODEX_PERMISSION_ARGS --ask-for-approval on-request` (a `-c` permission profile `sky-tower-chief` that extends `:read-only` with the network on, behind codex's proxy, loopback only: `--sandbox read-only` cut the network, so `tower api` could not reach the server), any other engine ValueError, never a permission-bypass flag, the prompt or the token; claude_settings(hook_command) — allow `Bash(tower *)`, the deny list (incl. Read/Grep on `~/.sky-tower/**`; no `Glob(path)` rule, which claude 2.1.355 ignores and warns about at startup, and a `Read` rule covers Glob), `blockReadsOutsideWorkingDirectories`, one UserPromptSubmit command hook
     output.py              # parse_result, _extract_json_payload; extract_tokens + the per-adapter
                            # _TOKEN_STRATEGIES registry (Strategy A — token counting; cost is
                            # Strategy B in db/pricing.py); extract_cache_tokens() → the cached
