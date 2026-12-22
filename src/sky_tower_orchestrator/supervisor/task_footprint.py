@@ -18,6 +18,12 @@ carried: a shared tree cannot tell which agent wrote it, so it costs each overla
 retry. An attempt that is not proven (it reports its own failure, is parked on a question, or
 its spawn raises) still has what it was charged with recorded, by :func:`remember`. The record
 lives in this process only and keeps at most ``_MAX_TASKS`` tasks.
+
+An agent can also hide a change by changing git's own state outside the tree (an exclude rule
+that hides a new file, a sparse checkout that hides a deletion): ``tree.guard`` reads that
+state when a declaring task's window opens, and :func:`charge` charges each part that differs
+at the end, by name. A lone attempt keeps that base for the task's next attempt, so a retry is
+compared with the state before the attempt that changed it, until it is put back.
 """
 
 from __future__ import annotations
@@ -52,6 +58,23 @@ _OPENS: dict[str, int] = {}
 _MARKS: dict[tuple[str, str], int] = {}
 # project root -> (open mark, task id, its declared files) of the last ``_MAX_TASKS`` opens.
 _HISTORY: dict[str, deque[tuple[int, str, frozenset[str]]]] = {}
+# (project root, task id) -> ``tree.guard`` before the task's attempt (see :func:`charge`).
+_BASES: dict[tuple[str, str], dict[str, str]] = {}
+
+
+def _declared(task: dict) -> set[str]:
+    """The task's ``files`` as repo-relative POSIX entries; a directory covers its subtree."""
+    from sky_tower_orchestrator.fsm.gates._scope_tasks import _task_files
+
+    entries = set()
+    for entry in _task_files(task):
+        path = entry.replace("\\", "/")
+        while path.startswith("./"):
+            path = path[2:]
+        path = path.rstrip("/")
+        if path:
+            entries.add(path)
+    return entries
 
 
 def _bound(record: dict) -> None:
@@ -71,6 +94,13 @@ def opened(root: str, task_id: str, files: set[str]) -> None:
         _bound(_MARKS)
         history = _HISTORY.setdefault(root, deque(maxlen=_MAX_TASKS))
         history.append((mark, task_id, frozenset(files)))
+        if not files or (root, task_id) in _BASES:
+            return
+    base = tree.guard(root)
+    if base is not None:
+        with _LOCK:
+            _BASES.setdefault((root, task_id), base)
+            _bound(_BASES)
 
 
 def _taken(
@@ -142,12 +172,39 @@ def carry(
     """
     if stray is None:
         return None
-    from sky_tower_orchestrator.fsm.gates.scope import _covered
-
     key = (root, task_id)
     with _LOCK:
         earlier = _CARRIED.pop(key, {})
         mark = _MARKS.pop(key, None)
+    try:
+        return _carry(
+            root, task_id, before, after, stray, covering, alone, earlier, mark
+        )
+    except Exception:
+        # Put the record back, so an error here fails open for this attempt only.
+        with _LOCK:
+            if earlier:
+                _CARRIED.setdefault(key, earlier)
+            if mark is not None:
+                _MARKS.setdefault(key, mark)
+        raise
+
+
+def _carry(
+    root: str,
+    task_id: str,
+    before: Optional[str],
+    after: Optional[str],
+    stray: list[str],
+    covering: set[str],
+    alone: bool,
+    earlier: dict[str, tuple[str, str, Optional[int]]],
+    mark: Optional[int],
+) -> list[str]:
+    """:func:`carry` once the record is taken out."""
+    from sky_tower_orchestrator.fsm.gates.scope import _covered
+
+    key = (root, task_id)
     kept: dict[str, tuple[str, str, Optional[int]]] = {}
     charged = set(stray)
     for base, left, then in set(earlier.values()):
@@ -184,9 +241,35 @@ def charge(
     storage: str,
     alone: bool,
 ) -> Optional[list[str]]:
-    """What this attempt is charged with: :func:`outside`, then :func:`carry`."""
+    """What this attempt is charged with: :func:`outside`, then :func:`carry`, then each part
+    of ``tree.guard`` that differs from the base taken when the window opened (a lone attempt
+    keeps that base for the next attempt while a part differs)."""
+    with _LOCK:
+        base = _BASES.pop((root, task_id), None)
     stray = outside(root, before, after, declared, others, storage)
-    return carry(root, task_id, before, after, stray, declared | others, alone)
+    charged = carry(root, task_id, before, after, stray, declared | others, alone)
+    if charged is None or not declared or base is None:
+        return charged
+    drift = _drift(base, tree.guard(root))
+    if drift and alone:
+        with _LOCK:
+            _BASES.setdefault((root, task_id), base)
+            _bound(_BASES)
+    return sorted(set(charged) | set(drift))
+
+
+def _drift(base: dict[str, str], now: Optional[dict[str, str]]) -> list[str]:
+    """The names of the ``tree.guard`` parts that differ; an entry that is no longer hidden
+    is not a change that hides anything. ``[]`` when ``now`` is unknown (fails open)."""
+    if now is None:
+        return []
+    names = set(base) | set(now)
+    return sorted(
+        name
+        for name in names
+        if base.get(name) != now.get(name)
+        and not (name.endswith(tree.HIDDEN) and name not in now)
+    )
 
 
 def remember(

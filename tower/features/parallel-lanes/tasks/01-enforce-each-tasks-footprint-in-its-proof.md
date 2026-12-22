@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -163,6 +163,26 @@ Extra file: src/sky_tower_orchestrator/proof/tree.py - review finding 2: the hid
 - Decisions: I chose recording on every unproven exit over a per-task base snapshot. It reuses `carry`, which keeps the takeover, overlap and undo rules, while a base snapshot would need its own copy of each. The parking check now runs before the after snapshot, so the snapshot and `remember` can share the `finally`. Parking only touches the DB, so the snapshot does not change.
 - Shortcuts taken: a spawn that raises now costs one more snapshot (git add of the tree) before the exception propagates. The open history is kept in process memory, like the carry record. Past `_MAX_TASKS` opens in one root, the gap is unknown and any change drops a carried path, which fails open. `task_proof.py` is at exactly 400 lines: any further change there must move code out first.
 - For later tickets: ticket 17 (docs) should name the recording on every unproven exit and the takeover rule (only a task that declares the path).
+
+**Eighth round, after the single review (round 4), from `c1cf4ed`; test-only commit `80d3b0e`.**
+- Built: `proof/tree.py` (369 lines) gains `guard(root)`. It reads the git state outside the tree that decides what a snapshot sees, as name -> digest: the whole effective config (`git config --list -z`, every scope), `info/exclude`, `info/attributes`, the excludes file git reads (`core.excludesFile`, else the XDG default), and one entry per index entry a snapshot keeps hidden (skip-worktree, absent, in a sparse checkout; name ends with `tree.HIDDEN`). `_unhide` now uses a shared `_flagged`, which says which entries are unhidden and which are kept. `supervisor/task_footprint.py` (337 lines): `opened` takes `tree.guard` as the task's base when a task that declares files opens its window, unless a base is already kept. `charge` adds each guard part that differs at the end (`_drift`; an entry that is no longer hidden is not counted) to the charged paths by name, for example `git info/exclude`, `git config`, `git excludes file <path>` or `tests/test_sample.py (skip-worktree, absent from disk)`. A lone attempt with drift keeps the base for the task's next attempt, so a retry is compared with the state before the attempt that changed it, until the state is put back. Because `remember` goes through `charge`, this also holds on every unproven exit. `carry` now runs its body in `_carry` and puts the record and the mark back if it raises (minor 3). `_declared` moved from `task_proof.py` to `task_footprint.py`, and `task_proof` imports it, so `consult_window`'s `from .task_proof import _declared` still works. `task_proof.py` goes from 400 to 392 lines (minor 2). 9 new tests in `tests/dag_goals/test_task_footprint.py`; `tests/dag_goals/INDEX.md` regenerated.
+- Proof (all run fresh after the last edit):
+  - `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider`: `39 passed`. At `80d3b0e` the 9 new tests failed for the right reasons. In the eight wrap tests, the hiding attempt passed (`'success' == 'failed'`). In the carry test, the record was lost after the raise (`[] == ['src/stray.py']`).
+  - `python scripts/check_file_size.py`: `OK: 1085 source files checked; 16 known over 400 lines, none new, none grown.`, exit 0.
+  - `python -m pytest tests/dag_goals -q -p no:cacheprovider`: `321 passed`, exit 0.
+  - Also run: the 21 other test files that use `proof.tree`, `task_proof`, `task_footprint` or `consult_window` (`376 passed`); Quick (`134 passed`); `black --check src/ tests/` (clean); `mypy` on the 3 modules (no issues); `gen_test_index.py --check` (up to date); `lint-imports` (1 kept, 0 broken); `bandit -ll` on the 3 modules (clean).
+  - Story 1 acceptance, 2 runs: `2 passed, 1 failed` each time. The failure is still only `assert task_row(second)["attempts"] == 1` (`2 == 1`), which the product owner ruled the tester's to replace.
+- Review fixes:
+  - Finding 1 (major, git state outside the tree hides changes): fixed by the "fail the footprint when the git state changed" route. Sparseness is decided by the state recorded when the window opened: a skip-worktree entry hidden at the end that was not hidden then is charged by path, and turning on `core.sparseCheckout` changes `git config`. A new exclude rule (`info/exclude`, `core.excludesFile` set or its file edited) is charged by the part's name. One test per route: `test_turning_on_a_sparse_checkout_cannot_hide_an_undeclared_deletion`, `test_in_a_sparse_checkout_a_new_skip_worktree_bit_cannot_hide_a_deletion`, `test_a_new_file_hidden_by_info_exclude_is_charged`, `test_a_new_file_hidden_by_setting_core_excludes_file_is_charged`, `test_a_new_file_hidden_by_editing_the_effective_excludes_file_is_charged`. The record-on-every-exit behaviour still holds: `test_a_git_setting_changed_by_an_attempt_that_reports_its_own_failure_is_charged`. Undoing passes: `test_a_retry_that_puts_the_exclude_back_and_removes_the_hidden_file_passes`. Putting the exclude back makes the file visible, and it is charged as an ordinary stray: `test_a_retry_that_puts_the_exclude_back_but_keeps_the_file_is_charged_for_it`.
+  - Finding 2 (minor, `task_proof.py` at 400): `_declared` moved out; 392 lines.
+  - Finding 3 (minor, carry loses its record on error): fixed; `test_carry_keeps_its_record_when_it_raises`.
+  - Finding 4 (noted only): unchanged, as ruled.
+- Decisions: I chose to charge a change to git's state by name over building snapshots under pinned exclude rules. A snapshot under pinned rules would have to force-add files the developer ignores on purpose (`.venv`, editor files), which is slow and gives false charges. The whole effective config is guarded, not only the ignore and sparse keys, because a clean filter or another config key can change what `git add -A` stages just as well. A guard part changed while another window overlapped is charged to each overlapping task, and its base is not kept, the same as the architect's ruling for overlapping strays.
+- Shortcuts taken:
+  - Any change to the effective git config during a declaring task's attempt fails its footprint, including a harmless one such as `user.email`. It names `git config` and the agent can put it back. If agents need to change config legitimately, guard only the keys that change what is staged.
+  - A new untracked `.gitignore` that ignores itself (and the files beside it) is inside the tree and is not part of the guard, so it is still not seen. Charging ignored `.gitignore` files would also charge every one a package install writes. Per-task worktrees (tickets 07-09) narrow this.
+  - The base is kept in process memory, like the carry record, and is bounded at `_MAX_TASKS`.
+- For later tickets: ticket 17 (docs) should name `tree.guard` and the git-state part of the footprint (the names that can appear in `## Footprint`). Ticket 09 gets 8 free lines in `task_proof.py`.
 
 ## Ask: architect
 

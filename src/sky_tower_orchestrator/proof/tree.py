@@ -11,10 +11,15 @@ installed. A project inside a larger repo counts as "not a repo", because git wo
 from the outer folder and every ``tower/...`` prefix a caller uses would miss.
 
 Snapshot objects are unreachable, so ``git gc`` prunes them after its grace period.
+
+:func:`guard` reads the git state outside the tree that decides what a snapshot sees (config,
+exclude files, the entries a sparse checkout keeps hidden), so a caller can tell when two
+snapshots were taken under different rules.
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -56,6 +61,9 @@ _PREFIXES = ("--src-prefix=a/", "--dst-prefix=b/")
 # One escape in a name git C-quotes: an octal byte or a single character.
 _ESCAPE = re.compile(rb"\\([0-3][0-7]{2}|.)", re.DOTALL)
 _C_ESCAPES = {b"a": 7, b"b": 8, b"t": 9, b"n": 10, b"v": 11, b"f": 12, b"r": 13}
+
+# The end of a :func:`guard` name for an index entry a snapshot keeps hidden.
+HIDDEN = " (skip-worktree, absent from disk)"
 
 
 def _git_run(
@@ -114,27 +122,35 @@ def _add_all(root: str | Path, index: str) -> bool:
     return False
 
 
-def _unhide(root: str | Path, index: str) -> bool:
-    """Clear skip-worktree and assume-unchanged in ``index``, so ``git add -A`` reads each
-    entry; with those bits set it trusts the index and an edit or deletion made after setting
-    one would be invisible. In a sparse checkout (``core.sparseCheckout``) a skip-worktree
-    entry whose file is absent keeps its bit, so it is not read as deleted. False when git
-    fails."""
+def _flagged(root: str | Path, index: str | None) -> tuple[list[str], list[str]] | None:
+    """``(entries to unhide, entries kept hidden)`` of ``index`` (the real one when None).
+
+    An entry with skip-worktree or assume-unchanged is unhidden: with either bit set ``git add
+    -A`` trusts the index, and an edit or deletion made after setting one would be invisible.
+    In a sparse checkout (``core.sparseCheckout``) a skip-worktree entry whose file is absent
+    is kept hidden, so it is not read as deleted. None when git fails."""
     listed = _git(root, "ls-files", "-v", "-z", index=index)
     if listed is None:
-        return False
+        return None
     sparse = _trimmed(_git(root, "config", "--bool", "core.sparseCheckout")) == "true"
-    hidden = [
-        entry[2:]
-        for entry in listed.split("\0")
-        if len(entry) > 2
-        and (entry[0] in "Ss" or entry[0].islower())
-        and not (
-            sparse
-            and entry[0] in "Ss"
-            and not os.path.lexists(os.path.join(str(root), entry[2:]))
-        )
-    ]
+    unhide: list[str] = []
+    kept: list[str] = []
+    for entry in listed.split("\0"):
+        if len(entry) <= 2 or not (entry[0] in "Ss" or entry[0].islower()):
+            continue
+        path = entry[2:]
+        absent = not os.path.lexists(os.path.join(str(root), path))
+        (kept if sparse and entry[0] in "Ss" and absent else unhide).append(path)
+    return unhide, kept
+
+
+def _unhide(root: str | Path, index: str) -> bool:
+    """Clear skip-worktree and assume-unchanged in ``index`` on each entry :func:`_flagged`
+    unhides. False when git fails."""
+    flagged = _flagged(root, index)
+    if flagged is None:
+        return False
+    hidden = flagged[0]
     if not hidden:
         return True
     paths = "\0".join(hidden).encode("utf-8", "surrogateescape") + b"\0"
@@ -146,6 +162,53 @@ def _unhide(root: str | Path, index: str) -> bool:
         if done is None or done.returncode != 0:
             return False
     return True
+
+
+def _file_digest(path: str) -> str:
+    """The sha256 of a file's bytes, or ``absent``."""
+    try:
+        with open(path, "rb") as handle:
+            return hashlib.sha256(handle.read()).hexdigest()
+    except OSError:
+        return "absent"
+
+
+def _excludes_file(root: str | Path) -> str:
+    """The excludes file git reads: ``core.excludesFile``, else the XDG default."""
+    named = _trimmed(_git(root, "config", "--path", "--get", "core.excludesFile"))
+    if named:
+        return os.path.join(str(root), os.path.expanduser(named))
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+        os.path.expanduser("~"), ".config"
+    )
+    return os.path.join(xdg, "git", "ignore")
+
+
+def guard(root: str | Path) -> dict[str, str] | None:
+    """The git state outside the tree that decides what :func:`snapshot` sees, or None.
+
+    Name -> digest for the whole effective config (every scope), ``info/exclude``,
+    ``info/attributes`` and the excludes file git reads, plus one entry per index entry a
+    snapshot keeps hidden (its name ends with :data:`HIDDEN`). Two snapshots compare honestly
+    only while this stays the same: a change to it can hide an edit or a new file from both.
+    """
+    if not _is_top(root):
+        return None
+    listed = _git_run(root, "config", "--list", "-z")
+    flagged = _flagged(root, None)
+    paths = _git(root, "rev-parse", "--git-path", "info/exclude")
+    attributes = _git(root, "rev-parse", "--git-path", "info/attributes")
+    if listed is None or flagged is None or paths is None or attributes is None:
+        return None
+    state = {"git config": hashlib.sha256(listed.stdout).hexdigest()}
+    for name, found in (("info/exclude", paths), ("info/attributes", attributes)):
+        state["git " + name] = _file_digest(
+            os.path.join(str(root), found.rstrip("\r\n"))
+        )
+    excludes = _excludes_file(root)
+    state["git excludes file " + excludes] = _file_digest(excludes)
+    state.update(dict.fromkeys((path + HIDDEN for path in flagged[1]), "hidden"))
+    return state
 
 
 def _is_top(root: str | Path | None) -> bool:

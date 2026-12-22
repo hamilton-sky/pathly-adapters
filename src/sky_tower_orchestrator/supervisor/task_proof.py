@@ -41,7 +41,14 @@ from sky_tower_orchestrator.proof.command import clip_to
 
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
-from .task_footprint import charge, footprint_body, footprint_note, opened, remember
+from .task_footprint import (
+    _declared,
+    charge,
+    footprint_body,
+    footprint_note,
+    opened,
+    remember,
+)
 
 logger = logging.getLogger("tower.task_proof")
 
@@ -83,21 +90,6 @@ class _Verdict:
 def _task_id(run_id: Any) -> Optional[str]:
     found = _RUN_ID.fullmatch(run_id) if isinstance(run_id, str) else None
     return found.group("task") if found else None
-
-
-def _declared(task: dict) -> set[str]:
-    """The task's ``files`` as repo-relative POSIX entries; a directory covers its subtree."""
-    from sky_tower_orchestrator.fsm.gates._scope_tasks import _task_files
-
-    entries = set()
-    for entry in _task_files(task):
-        path = entry.replace("\\", "/")
-        while path.startswith("./"):
-            path = path[2:]
-        path = path.rstrip("/")
-        if path:
-            entries.add(path)
-    return entries
 
 
 def _open_window(run_id: str, root: str, files: set[str]) -> None:
