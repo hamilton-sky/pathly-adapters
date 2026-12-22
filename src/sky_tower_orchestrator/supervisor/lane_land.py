@@ -159,7 +159,8 @@ def park_text(state: Any, record: dict) -> str:
         f"The goal's work could not be applied to the project tree, so nothing was applied "
         f"and the run is parked.\n\nBranch: `{record.get('branch')}` (kept, with every merged "
         f"task)\n\nPaths that did not apply (the project tree changed them meanwhile):\n"
-        f"{paths}\n\nGit said:\n{record.get('reason') or ''}\n\nPut those paths back, or apply "
-        f"the work by hand (`git diff --binary {base} {head} | git apply --3way`), then resume "
-        f"this run: `{resume}`."
+        f"{paths}\n\nGit said:\n{record.get('reason') or ''}\n\nEither put those paths back "
+        f"and resume this run (`{resume}`), which lands it again; or apply the work by hand "
+        f"(`git diff --binary {base} {head} | git apply --3way`) and then abort this run instead "
+        f"of resuming it (a resume would try to land the same work again and park again)."
     )

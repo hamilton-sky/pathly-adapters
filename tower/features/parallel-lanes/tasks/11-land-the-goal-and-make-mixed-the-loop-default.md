@@ -158,3 +158,8 @@ Follow-ups: ticket 13 removes the lanes after a landing (`lane_land.land` keeps 
 worktrees); ticket 16 can reuse `lane_land.land`/`park` for team-build; ticket 17 documents
 `lane_landing` and the `mixed` default (root and orchestrator CLAUDE.md still say goal-loop uses
 `lane`).
+
+### Review round 1 fix (applied directly)
+- The landing escalation no longer tells the person to resume after applying the work by hand (a resume lands the same work again and parks again): put the paths back and resume, or apply by hand and abort. Test: `test_the_landing_escalation_never_offers_a_resume_after_a_hand_apply`.
+- Follow-ups (minors): `_landed`/`_vouched` are in memory only (a restart loses an unlanded vouch, and `_landed` never shrinks); `_start` can diff from a stale landed head if the person reverts landed work back to the base tree; `_refused_paths` fallback text may over-blame paths.
+- The domain-suite failure the build saw (`test_a_second_conflict_of_the_same_task_parks_the_run_for_a_human`) was story 09's refresh vouching; fixed in 1b26781.
