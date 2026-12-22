@@ -638,3 +638,7 @@ QUALITY
 
 LEVEL: 3
 REVIEW: FAIL
+
+### Review round 4 fix (applied directly, standing rule)
+- A refresh forged during another task's worktree cut is no longer vouched: `lane_registry.look` also requires the new base's tree to equal a fresh snapshot of the project tree (checked only when the head moved on a cutting acquire). A forged base holds what the tree never had, so the next merge parks. Test: `test_a_refresh_forged_while_another_worktree_is_cut_is_not_vouched`.
+- Follow-ups (minors, not fixed): symlinks in a merged tree pointing outside it; untracked files planted in the integrate folder cause a park; sealed checkout ignores LFS/eol config; a shared task writing during a cutting acquire can cause a false park.

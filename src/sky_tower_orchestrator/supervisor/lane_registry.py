@@ -28,6 +28,8 @@ import threading
 from collections import deque
 from typing import Callable, Optional
 
+from sky_tower_orchestrator.proof import tree
+
 from . import file_claims, lane_git
 
 _lock = threading.Lock()
@@ -275,16 +277,16 @@ def look(integrate: str, base_ref: str, before: tuple[str, ...], cut: bool) -> N
     integration head and base it left only when the supervisor made them: ``before`` (the
     branch tip and base read before the acquire) has no tip (the acquire made the branch);
     nothing is vouched yet (the first look); or the acquire ``cut`` a worktree (so it
-    refreshed), ``before`` is the vouched pair and the head is a refresh of it. Anything else
-    keeps the vouch, so the next merge parks."""
+    refreshed), ``before[:2]`` is the vouched pair and the head is a refresh of it whose new
+    base is the project tree (``before[2]``) now: a base forged during the cut holds what the
+    tree never had. Anything else keeps the vouch, so the next merge parks."""
     head = lane_git.out(lane_git.rev_parse(integrate, "HEAD"))
     base = lane_git.out(lane_git.rev_parse(integrate, base_ref)) or ""
     known = vouched(integrate)
-    if head and (
-        not before[0]
-        or known is None
-        or (cut and before == known and _refreshes(integrate, known, head, base))
-    ):
+    fresh = cut and before[:2] == known and _refreshes(integrate, known, head, base)
+    if fresh and (head, base) != known and len(before) > 2:
+        fresh = lane_git.tree_of(integrate, base) == tree.snapshot(before[2])
+    if head and (not before[0] or known is None or fresh):
         vouch(integrate, head, base)
 
 
