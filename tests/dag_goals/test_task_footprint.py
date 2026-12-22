@@ -932,3 +932,61 @@ def test_a_clean_filter_set_during_the_attempt_is_charged(tmp_path):
 
     assert result["outcome"] == "failed"
     assert "git config" in result["error"]
+
+
+@pytest.mark.parametrize(
+    "ignore_file, body",
+    [
+        (".mypy_cache/.gitignore", "# Automatically created by mypy\n*\n"),
+        ("pkg/.pytest_cache/.gitignore", "*\n"),
+        (".venv/.gitignore", "*"),
+        ("build/out/.gitignore", "# Created by pytest automatically.\n*\n"),
+    ],
+)
+def test_a_tool_cache_the_repo_does_not_ignore_writing_its_own_gitignore_passes(
+    tmp_path, ignore_file, body
+):
+    """mypy, pytest, ruff, uv or a virtualenv write a self-ignoring `.gitignore` into their
+    cache folder on their first run, also where the repo does not ignore that folder (this
+    repo does not ignore `.mypy_cache/`). A known tool-cache folder at any depth, or the
+    marker a tool writes, is not charged."""
+
+    def run_a_tool(repo):
+        write(ignore_file, body)(repo)
+        write(ignore_file.rsplit("/", 1)[0] + "/data.json", "{}\n")(repo)
+
+    [result] = _attempts(tmp_path, run_a_tool)
+
+    assert result == {"outcome": "success"}
+
+
+def _embedded_repo_hidden_by_config(repo):
+    _git_in(repo, "config", "diff.ignoreSubmodules", "all")
+    vendor = repo / "vendor" / "x"
+    vendor.mkdir(parents=True)
+    (vendor / "evil.py").write_text("evil = 1\n")
+    _git_in(vendor, "init", "-q")
+    _git_in(vendor, "add", "-A")
+    _git_in(
+        vendor, "-c", "user.email=a@b.c", "-c", "user.name=a", "commit", "-qm", "x"
+    )
+
+
+def test_an_embedded_repo_hidden_by_diff_ignore_submodules_is_charged(tmp_path):
+    """`git diff` honours `diff.ignoreSubmodules`, a setting outside what the guard reads, so
+    the diff plumbing must not let repo config hide a change."""
+    [result] = _attempts(tmp_path, _embedded_repo_hidden_by_config)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"] and "vendor/x" in result["error"]
+
+
+def test_diff_text_shows_an_embedded_repo_despite_diff_ignore_submodules(tmp_path):
+    from sky_tower_orchestrator.proof import tree
+
+    repo = make_repo(tmp_path)
+    before = tree.snapshot(repo)
+    _embedded_repo_hidden_by_config(repo)
+    after = tree.snapshot(repo)
+
+    assert "vendor/x" in (tree.diff_text_or_none(repo, before, after) or "")
