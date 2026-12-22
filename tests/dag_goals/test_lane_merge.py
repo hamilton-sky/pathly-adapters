@@ -877,3 +877,167 @@ def test_the_supervisor_runs_no_merge_driver_an_agent_configured(tmp_path, goal)
     shown = _git(root, "show", "%s:src/shared.py" % _integration(goal))
     assert shown.splitlines()[0] == "a = 10" and shown.splitlines()[6] == "a = 70"
     assert not (marks / "driver").exists()
+
+
+# ── round 3 review fixes ─────────────────────────────────────────────────────
+
+
+def test_a_forged_refresh_is_not_vouched_by_an_acquire_that_cut_nothing(tmp_path, goal):
+    """The agent forges a refresh between acquires; the supervisor then acquires a task
+    whose worktree already exists (a retry), which refreshes nothing: that acquire must not
+    vouch for the forged head, so the next merge parks and merges nothing."""
+    from sky_tower_orchestrator.supervisor import lane_merge
+
+    root, wt, state = _unit(tmp_path, goal)
+    integrate = Path(wt.integrate_dir)
+    one = _attempt(
+        wt,
+        state,
+        goal,
+        "cccc3333-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert one == {"outcome": "success"}
+    branch = wt.branch_of("dddd4444-two")
+
+    def tamper(folder: Path) -> None:
+        _git(folder, "checkout", "-q", "-b", "forged", wt.base_ref)
+        (folder / "src" / "evil.py").write_text("evil = 1\n", encoding="utf-8")
+        _git(folder, "add", "-A")
+        _git(folder, "commit", "-q", "-m", "e")
+        forged = _git(folder, "rev-parse", "HEAD").strip()
+        _git(folder, "update-ref", wt.base_ref, forged)
+        _git(integrate, "merge", "--no-ff", "-q", "-m", "refresh", forged)
+        lane_merge.guard(wt).acquire({"id": "cccc3333-one"}, state)
+        _git(folder, "checkout", "-q", branch)
+        (folder / "src" / "two.py").write_text("two = 2\n", encoding="utf-8")
+
+    result = _attempt(wt, state, goal, "dddd4444-two", tamper, ["src/two.py"])
+
+    assert result["outcome"] == "failed" and "outside" in result["error"]
+    assert "src/two.py" not in _files(root, _integration(goal))
+    park = lane_registry.take_park(RUN)
+    assert park is not None and park["task_id"] == "dddd4444-two"
+
+
+def test_verify_build_runs_on_the_merged_tree_not_the_integration_folder(
+    tmp_path, goal
+):
+    """A file the agent left untracked in the integration worktree is not part of the
+    merge, so it cannot make `verify.build` green."""
+    root, wt, state = _unit(tmp_path, goal)
+    set_app_setting(
+        "verify.build",
+        "%s -c \"import sys; sys.path.insert(0, 'src'); import one\"" % PYTHON,
+    )
+    zero = _attempt(
+        wt,
+        state,
+        goal,
+        "aaaa1111-zero",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert zero == {"outcome": "success"}
+    integrate = Path(wt.integrate_dir)
+
+    def step(folder: Path) -> None:
+        (folder / "src" / "one.py").write_text("import helper\n", encoding="utf-8")
+        (integrate / "src" / "helper.py").write_text("x = 1\n", encoding="utf-8")
+
+    result = _attempt(wt, state, goal, "bbbb2222-one", step, ["src/one.py"])
+
+    assert result["outcome"] == "failed" and "## Merge" in result["error"]
+    assert "helper" in result["error"]
+    shown = _git(root, "show", "%s:src/one.py" % _integration(goal))
+    assert shown == "one = 1\n"
+
+
+def test_build_outputs_never_land_in_the_integration_worktree(tmp_path, goal):
+    """`verify.build` writes an untracked file; the next task adds that path. The build's
+    output must not stay in the integration worktree, where it would block that merge.
+    """
+    root, wt, state = _unit(tmp_path, goal)
+    script = tmp_path / "build.py"
+    script.write_text(
+        "from pathlib import Path\nPath('src/two.py').write_text('built = 1\\n')\n",
+        encoding="utf-8",
+    )
+    set_app_setting("verify.build", "%s %s" % (PYTHON, script))
+    one = _attempt(
+        wt,
+        state,
+        goal,
+        "eeee5555-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert one == {"outcome": "success"}
+    assert not (Path(wt.integrate_dir) / "src" / "two.py").exists()
+
+    two = _attempt(
+        wt,
+        state,
+        goal,
+        "eeee6666-two",
+        _writes("src/two.py", "two = 2\n"),
+        ["src/two.py"],
+    )
+
+    assert two == {"outcome": "success"}
+    assert _git(root, "show", "%s:src/two.py" % _integration(goal)) == "two = 2\n"
+    assert lane_registry.take_park(RUN) is None
+
+
+def test_an_acquire_is_not_blocked_by_a_running_verify_build(tmp_path, goal):
+    """While one task's `verify.build` runs, another task's worktree can be cut (its acquire
+    refreshes the integration branch); the merge then lands on the refreshed head."""
+    from sky_tower_orchestrator.supervisor import lane_merge
+
+    root, wt, state = _unit(tmp_path, goal)
+    started, go = tmp_path / "started", tmp_path / "go"
+    script = tmp_path / "build.py"
+    script.write_text(
+        "import time\nfrom pathlib import Path\n"
+        "Path(%r).touch()\n"
+        "deadline = time.monotonic() + 60\n"
+        "while not Path(%r).exists() and time.monotonic() < deadline:\n"
+        "    time.sleep(0.05)\n" % (str(started), str(go)),
+        encoding="utf-8",
+    )
+    set_app_setting("verify.build", "%s %s" % (PYTHON, script))
+    results: list = []
+    merger = threading.Thread(
+        target=lambda: results.append(
+            _attempt(
+                wt,
+                state,
+                goal,
+                "ffff7777-one",
+                _writes("src/one.py", "one = 1\n"),
+                ["src/one.py"],
+            )
+        )
+    )
+    merger.start()
+    deadline = time.monotonic() + 60
+    while not started.exists():
+        assert time.monotonic() < deadline, "verify.build never started"
+        time.sleep(0.05)
+    (root / "src" / "later.py").write_text("later = 1\n", encoding="utf-8")
+    acquirer = threading.Thread(
+        target=lambda: lane_merge.guard(wt).acquire({"id": "ffff8888-two"}, state)
+    )
+    acquirer.start()
+    acquirer.join(20)
+    blocked = acquirer.is_alive()
+    go.touch()
+    acquirer.join(60)
+    merger.join(120)
+
+    assert not blocked, "the acquire waited for verify.build"
+    assert results == [{"outcome": "success"}]
+    merged = _files(root, _integration(goal))
+    assert {"src/one.py", "src/later.py"} <= set(merged)
+    assert lane_registry.take_park(RUN) is None
