@@ -13,3 +13,7 @@ What the run left for later: minor findings of passing reviews, the findings a l
 
 - 1. minor supervisor/scheduler.py (_worker): a worker can pass abort_check() just before the abort release and then spawn after its placement is gone. Acceptable if abort kills terminals started after it; to close fully, have spawn_fn refuse once the run is aborted. (single review)
 - 2. minor (noted, pre-existing) lane_partition.py (max_concurrency): LaneIsolation ready-minus-running count can make a new disjoint task wait. (single review)
+
+## 04-refuse-a-decompose-task-without-files (left for later)
+
+- 1. minor _task_post_lint.py imports private file_claims._norm; expose a public name (e.g. file_claims.claims_everything(files)). (single review)
