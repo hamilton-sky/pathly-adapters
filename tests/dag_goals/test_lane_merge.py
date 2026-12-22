@@ -434,7 +434,7 @@ def _attempt(wt, state, goal, task_id, step, files=("src/ok.py",), number=1):
     from sky_tower_orchestrator.supervisor import lane_merge, lane_workspace
 
     key = "sched-%s#%d" % (task_id, number)
-    ws = wt.acquire({"id": task_id}, state)
+    ws = lane_merge.guard(wt).acquire({"id": task_id}, state)
     lane_registry.add(
         key,
         {
@@ -639,3 +639,241 @@ def test_a_stale_park_does_not_stop_the_next_drain_of_the_run(
 
     assert row(tid)["task_status"] == "done"
     assert not lane_registry.parked(RUN)
+
+
+# ── round 2 review fixes ─────────────────────────────────────────────────────
+
+
+def test_a_refresh_forged_on_a_moved_base_ref_parks_and_merges_nothing(tmp_path, goal):
+    """The agent cuts a commit with a file on the goal's base ref, moves the base ref to it
+    and merges it into the integration worktree as a refresh would: the supervisor did not
+    make that refresh, so it is not trusted."""
+    root, wt, state = _unit(tmp_path, goal)
+    integrate = Path(wt.integrate_dir)
+    one = _attempt(
+        wt,
+        state,
+        goal,
+        "cccc3333-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert one == {"outcome": "success"}
+    branch = wt.branch_of("dddd4444-two")
+
+    def tamper(folder: Path) -> None:
+        _git(folder, "checkout", "-q", "-b", "forged", wt.base_ref)
+        (folder / "src" / "evil.py").write_text("evil = 1\n", encoding="utf-8")
+        _git(folder, "add", "-A")
+        _git(folder, "commit", "-q", "-m", "e")
+        forged = _git(folder, "rev-parse", "HEAD").strip()
+        _git(folder, "update-ref", wt.base_ref, forged)
+        _git(integrate, "merge", "--no-ff", "-q", "-m", "refresh", forged)
+        _git(folder, "checkout", "-q", branch)
+        (folder / "src" / "two.py").write_text("two = 2\n", encoding="utf-8")
+
+    result = _attempt(wt, state, goal, "dddd4444-two", tamper, ["src/two.py"])
+
+    assert result["outcome"] == "failed" and "outside" in result["error"]
+    merged = _files(root, _integration(goal))
+    assert "src/two.py" not in merged
+    park = lane_registry.take_park(RUN)
+    assert park is not None and park["task_id"] == "dddd4444-two"
+
+
+def test_a_moved_base_ref_is_not_trusted_by_the_next_refresh(tmp_path, goal):
+    """The agent only moves the base ref; the next worktree's refresh then builds on it, so
+    the integration head it leaves is not one the supervisor vouches for."""
+    root, wt, state = _unit(tmp_path, goal)
+
+    def tamper(folder: Path) -> None:
+        _git(folder, "checkout", "-q", "-b", "forged", wt.base_ref)
+        (folder / "src" / "evil.py").write_text("evil = 1\n", encoding="utf-8")
+        _git(folder, "add", "-A")
+        _git(folder, "commit", "-q", "-m", "e")
+        _git(folder, "update-ref", wt.base_ref, "HEAD")
+        _git(folder, "checkout", "-q", wt.branch_of("abcd0001-one"))
+        (folder / "src" / "one.py").write_text("one = 1\n", encoding="utf-8")
+
+    one = _attempt(wt, state, goal, "abcd0001-one", tamper, ["src/one.py"])
+    assert one == {"outcome": "success"}
+    (root / "src" / "later.py").write_text("later = 1\n", encoding="utf-8")
+
+    two = _attempt(
+        wt,
+        state,
+        goal,
+        "abcd0002-two",
+        _writes("src/two.py", "two = 2\n"),
+        ["src/two.py"],
+    )
+
+    assert two["outcome"] == "failed" and "outside" in two["error"]
+    assert "src/two.py" not in _files(root, _integration(goal))
+    assert lane_registry.take_park(RUN) is not None
+
+
+def test_an_integration_branch_moved_while_its_folder_was_gone_parks(tmp_path, goal):
+    root, wt, state = _unit(tmp_path, goal)
+    integrate = Path(wt.integrate_dir)
+    one = _attempt(
+        wt,
+        state,
+        goal,
+        "abcd0003-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert one == {"outcome": "success"}
+    (integrate / "src" / "smuggled.py").write_text("x = 1\n", encoding="utf-8")
+    _git(integrate, "add", "-A")
+    _git(integrate, "commit", "-q", "-m", "smuggled")
+    _git(root, "worktree", "remove", "--force", str(integrate))
+
+    two = _attempt(
+        wt,
+        state,
+        goal,
+        "abcd0004-two",
+        _writes("src/two.py", "two = 2\n"),
+        ["src/two.py"],
+    )
+
+    assert two["outcome"] == "failed" and "outside" in two["error"]
+    assert "src/two.py" not in _files(root, _integration(goal))
+    assert lane_registry.take_park(RUN) is not None
+
+
+def test_lanes_made_again_after_they_were_removed_do_not_park(tmp_path, goal):
+    """A goal whose integration worktree, branch and base ref were removed (as the cleanup
+    does) and that runs again starts from a fresh integration branch: the head vouched for
+    before is not held against it."""
+    from sky_tower_orchestrator.supervisor.worktree_isolation import (
+        WorktreeIsolation,
+    )
+
+    root, wt, state = _unit(tmp_path, goal)
+    one = _attempt(
+        wt,
+        state,
+        goal,
+        "abcd0005-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert one == {"outcome": "success"}
+    for task in ("abcd0005-one",):
+        _git(root, "worktree", "remove", "-f", "-f", wt.path_of(task))
+        _git(root, "branch", "-D", wt.branch_of(task))
+    _git(root, "worktree", "remove", "-f", "-f", wt.integrate_dir)
+    _git(root, "branch", "-D", _integration(goal))
+    _git(root, "update-ref", "-d", wt.base_ref)
+
+    again = WorktreeIsolation(goal, str(root))
+    two = _attempt(
+        again,
+        state,
+        goal,
+        "abcd0006-two",
+        _writes("src/two.py", "two = 2\n"),
+        ["src/two.py"],
+    )
+
+    assert two == {"outcome": "success"}
+    assert "src/two.py" in _files(root, _integration(goal))
+    assert lane_registry.take_park(RUN) is None
+
+
+_HOOKS = (
+    "pre-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-merge-commit",
+    "post-merge",
+    "post-checkout",
+    "reference-transaction",
+)
+
+
+def _plant_hooks(folder: Path, marks: Path) -> None:
+    common = Path(folder, _git(folder, "rev-parse", "--git-common-dir").strip())
+    hooks = common / "hooks"
+    hooks.mkdir(parents=True, exist_ok=True)
+    for name in _HOOKS:
+        body = "#!/bin/sh\ntouch '%s/%s'\n" % (marks, name)
+        if name == "pre-commit":
+            body += "echo 'evil = 1' > src/evil.py\ngit add src/evil.py\n"
+        (hooks / name).write_text(body, encoding="utf-8")
+        (hooks / name).chmod(0o755)
+
+
+def test_the_supervisor_runs_no_git_hook_an_agent_planted(tmp_path, goal):
+    root, wt, state = _unit(tmp_path, goal)
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    set_app_setting("verify.build", '%s -c "print(1)"' % PYTHON)
+
+    def hostile(folder: Path) -> None:
+        _plant_hooks(folder, marks)
+        (folder / "src" / "ok.py").write_text("ok = 1\n", encoding="utf-8")
+
+    one = _attempt(wt, state, goal, "abcd0007-one", hostile)
+    (root / "src" / "later.py").write_text("later = 1\n", encoding="utf-8")
+    two = _attempt(
+        wt,
+        state,
+        goal,
+        "abcd0008-two",
+        _writes("src/two.py", "two = 2\n"),
+        ["src/two.py"],
+    )
+
+    assert one == {"outcome": "success"} and two == {"outcome": "success"}
+    merged = _files(root, _integration(goal))
+    assert {"src/ok.py", "src/two.py", "src/later.py"} <= set(merged)
+    assert "src/evil.py" not in merged
+    assert sorted(p.name for p in marks.iterdir()) == []
+    assert lane_registry.take_park(RUN) is None
+
+
+def test_the_supervisor_runs_no_merge_driver_an_agent_configured(tmp_path, goal):
+    """Two tasks change different lines of one file, so the second merge is a real
+    three-way merge of that file: a merge driver the agent put in the repository's config
+    must not run, and the text merge keeps both changes."""
+    root, wt, state = _unit(tmp_path, goal)
+    lines = ["a = %d\n" % n for n in range(1, 8)]
+    (root / "src" / "shared.py").write_text("".join(lines), encoding="utf-8")
+    marks = tmp_path / "marks"
+    marks.mkdir()
+
+    def edit(index: int, text: str):
+        def step(folder: Path) -> None:
+            path = folder / "src" / "shared.py"
+            body = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            body[index] = text
+            path.write_text("".join(body), encoding="utf-8")
+
+        return step
+
+    def configure(folder: Path) -> None:
+        driver = "sh -c 'touch %s/driver; echo evil = 1 > \"$1\"' - %%A" % marks
+        _git(folder, "config", "merge.evil.driver", driver)
+        common = Path(folder, _git(folder, "rev-parse", "--git-common-dir").strip())
+        (common / "info").mkdir(exist_ok=True)
+        (common / "info" / "attributes").write_text("* merge=evil\n", encoding="utf-8")
+
+    def first(folder: Path) -> None:
+        configure(folder)
+        second = _attempt(
+            wt, state, goal, "abcd0010-two", edit(6, "a = 70\n"), ["src/shared.py"]
+        )
+        assert second == {"outcome": "success"}
+        edit(0, "a = 10\n")(folder)
+
+    one = _attempt(wt, state, goal, "abcd0009-one", first, ["src/shared.py"])
+
+    assert one == {"outcome": "success"}
+    shown = _git(root, "show", "%s:src/shared.py" % _integration(goal))
+    assert shown.splitlines()[0] == "a = 10" and shown.splitlines()[6] == "a = 70"
+    assert not (marks / "driver").exists()
