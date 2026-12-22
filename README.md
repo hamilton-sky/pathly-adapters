@@ -298,11 +298,11 @@ tower-studio
 ## Development setup
 
 ```bash
-git clone <repo>
+git clone https://github.com/hamilton-sky/sky-tower.git
 cd sky-tower
 python -m venv .venv
-.venv\Scripts\activate      # Windows
-# source .venv/bin/activate  # macOS/Linux
+source .venv/bin/activate  # macOS/Linux
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 pytest
 ```

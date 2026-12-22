@@ -2,8 +2,8 @@
 
 The real commands for this project, read from its own CI (`.github/workflows/test.yml`,
 `lint.yml`, `studio-ci.yml`) and the root `CLAUDE.md`: round one's
-`pathly/features/chief-autopilot/commands.md`, unchanged except `Shared:` (adds the golden
-snapshots, which tickets 07 and 08 both regenerate, `src/pathly_orchestrator/http_server/app.py`,
+`tower/features/chief-autopilot/commands.md`, unchanged except `Shared:` (adds the golden
+snapshots, which tickets 07 and 08 both regenerate, `src/sky_tower_orchestrator/http_server/app.py`,
 where tickets 04 and 17 register hooks, and the skill composition and data-layer `CLAUDE.md`,
 which tickets 02 and 07 both change, and `studio/src/main/ipc/terminal.ts`, which tickets 10 and
 18 both change) and `Sensitive:` (adds the consult modules, which spawn paid agents, the
@@ -27,7 +27,7 @@ changes the billing and category path) and `tests/consistency` (`test_fragments_
 scans the skill and fragment markdown tickets 02, 07 and 08 change; `test_chief_tests_use_the_guard.py`
 covers the new chief tests of tickets 09, 12, 15 and 18).
 
-Smoke, Build, Test and Lint need Setup first: without it Smoke exits 1 (`pathly_orchestrator` is
+Smoke, Build, Test and Lint need Setup first: without it Smoke exits 1 (`sky_tower_orchestrator` is
 not installed and Flask is missing), which is the base being unhealthy, not a wrong command.
 
 Build: `python -m build --wheel && npm --prefix studio run typecheck`

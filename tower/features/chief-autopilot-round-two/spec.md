@@ -3,10 +3,10 @@
 ## Problem
 
 The person wants a chief that carries a goal or a feature to done and "only stops for me when
-only I can decide". Round one (`pathly/features/chief-autopilot/`, 14 tickets, PRs #110 to #123,
+only I can decide". Round one (`tower/features/chief-autopilot/`, 14 tickets, PRs #110 to #123,
 merged by 2026-11-02) made a claude chief safe to leave open and made a question to `human` park
 its task until it is answered, for `single` and `loop` goals. It did nothing for the other kind of
-question. The `consult` fragment (`src/pathly_data/core/skills/fragments/consult.md`) tells every
+question. The `consult` fragment (`src/sky_tower_data/core/skills/fragments/consult.md`) tells every
 team agent to post a board `question` with `"to": "<role>"` (architect, designer, po, planner,
 tester, reviewer) and "never block", but nothing answers it: the agent goes on with its fallback
 assumption, the question rots on the board, and the person is the only one who could ever answer
@@ -24,13 +24,13 @@ answered question; `chief_session_runs` grows forever and `GET /chief/notices` h
 the answer a chief relays is stored `author_source: none`, so the board cannot tell it from an
 unverified post (spike 19 part B, proposed ticket 7). The first open of a never-trusted folder lost
 the chief's pasted prompt to claude's folder-trust screen (proposed ticket 4). And the chief's hook
-secret is a 0600 file under `~/.pathly/chief/<id>/` that every headless agent (run with
+secret is a 0600 file under `~/.sky-tower/chief/<id>/` that every headless agent (run with
 `--dangerously-skip-permissions`, same user) can read.
 
 ## Goal and the bar
 
 A board `question` that a running agent addresses to a role is answered by a one-shot, read-only
-headless agent of that role that Pathly starts itself (a **consult run**). The answer reaches the
+headless agent of that role that Sky Tower starts itself (a **consult run**). The answer reaches the
 asking task: a loop task waits for it and is run again in the same drain; a single run's task that
 the agent left unfinished waits for it and gets it on its next run. Only questions for the person
 reach the person: those addressed to `human`, those a role hands on with `ANSWER: USER`, those past
@@ -304,7 +304,7 @@ makes the question `to: human` and posts the reason; T stays parked; the drain e
   `open_questions_on_board` and the cite rule all read it as a human question at once. A system
   `status` row replying to it records who handed it on and why.
 - **What the read-only check blames** — options: every path that changed during the consult's
-  window, or those minus the board's `feedback/` folder, Pathly's own exports and the declared
+  window, or those minus the board's `feedback/` folder, Sky Tower's own exports and the declared
   `files` of every task `in_progress` at the window's start or end. Chosen: the second. Why: a
   single or loop builder runs while the consult runs; blaming its declared work would withhold
   most answers. A change outside every declared footprint is still blamed on the consult: it fails
@@ -346,7 +346,7 @@ makes the question `to: human` and posts the reason; T stays parked; the drain e
   changes what the person sees, so it was ticket 13's question 1. **Decided: A, Studio answers**
   (the brief's Decided line, 2026-11-06, recommended answer pending the person's tap): it does so
   for every interactive tab today, and a `--restricted`, `--strict-mcp-config` chief gains nothing
-  from the trust. Rejected: B (the person answers once per folder), C (Pathly would write a file
+  from the trust. Rejected: B (the person answers once per folder), C (Sky Tower would write a file
   every running claude rewrites).
 - **The hook secret** — same-user secrecy is impossible without OS isolation (`/proc/<pid>/environ`
   is readable by a same-uid process; map Decisions so far), so the mitigation is measured instead:
@@ -389,7 +389,7 @@ makes the question `to: human` and posts the reason; T stays parked; the drain e
 - `author_source` value `chief_relayed`.
 - Studio: `EngineCategory` gains `consult`.
 - `POST /chief/hook-secret` `{run_id}`: 200 `{hook_secret}` once, 409 after, 403 with a run token,
-  404 for an unknown or closed session. Env var `PATHLY_CHIEF_HOOK_SECRET` (chief claude only); the
+  404 for an unknown or closed session. Env var `SKY_TOWER_CHIEF_HOOK_SECRET` (chief claude only); the
   hook loses `--secret-file`; no `hook_secret` file.
 
 ## Migration and compatibility

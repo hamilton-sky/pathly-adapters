@@ -6,8 +6,8 @@
     "name": "hamilton",
     "url": "https://github.com/hamilton-sky"
   },
-  "homepage": "https://github.com/hamilton-sky/pathly-adapters",
-  "repository": "https://github.com/hamilton-sky/pathly-adapters",
+  "homepage": "https://github.com/hamilton-sky/sky-tower",
+  "repository": "https://github.com/hamilton-sky/sky-tower",
   "license": "MIT",
   "keywords": [
     "agents",
@@ -27,7 +27,7 @@
       "Interactive",
       "Write"
     ],
-    "websiteURL": "https://github.com/hamilton-sky/pathly-adapters",
+    "websiteURL": "https://github.com/hamilton-sky/sky-tower",
     "defaultPrompt": [
       "Use Sky Tower help",
       "Use Sky Tower doctor on this project",

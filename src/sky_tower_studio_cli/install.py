@@ -11,7 +11,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-_REPO = "hamilton-sky/pathly-adapters"
+_REPO = "hamilton-sky/sky-tower"
 _API = f"https://api.github.com/repos/{_REPO}/releases/latest"
 
 
@@ -80,9 +80,7 @@ def main() -> None:
         rel = _latest_release()
     except Exception as exc:
         print(f"ERROR: Could not reach GitHub Releases: {exc}", file=sys.stderr)
-        print(
-            "Download manually from: https://github.com/hamilton-sky/pathly-adapters/releases"
-        )
+        print(f"Download manually from: https://github.com/{_REPO}/releases")
         sys.exit(1)
 
     tag = rel["tag_name"]
@@ -93,9 +91,7 @@ def main() -> None:
         print(
             f"No Studio installer found in release {tag} for platform {sys.platform}."
         )
-        print(
-            "Download manually from: https://github.com/hamilton-sky/pathly-adapters/releases"
-        )
+        print(f"Download manually from: https://github.com/{_REPO}/releases")
         sys.exit(1)
 
     print(f"Found: {asset['name']} ({asset['size'] // 1024 // 1024} MB)")

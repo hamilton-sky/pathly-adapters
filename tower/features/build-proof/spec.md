@@ -2,11 +2,11 @@
 
 ## Problem
 
-Pathly's headless runs take the agent's word that a build is done. A DAG task passes on the
+Sky Tower's headless runs take the agent's word that a build is done. A DAG task passes on the
 agent's own `AGENT_DONE` outcome (`supervisor/scheduler.py::_outcome_is_failure`).
 `command_gate` runs the project's real build and tests, so the cheapest way to get green is to
 weaken the tests, and nothing looks for that. The planner's `Verify:` lines are never run.
-`scope_gate` is wired into no packaged flow, and it exempts all of `pathly/features/`, so a
+`scope_gate` is wired into no packaged flow, and it exempts all of `tower/features/`, so a
 builder can rewrite its own plan or acceptance criteria. Nothing checks that a reviewer changed
 nothing, and the reviewer reads the builder's self-report (the pipeline history block in
 `fsm_compose.build_prompt`). Worse, in `team` and `team-build` both stages run on `claude`, so
@@ -17,7 +17,7 @@ debugging method. A red base is blamed on the first builder. Goal runs use a fix
 `max_iterations=10` whatever the DAG size.
 
 The assessment at `/mnt/project-files/feature-flow-assessment/what-pathly-can-borrow.md` found
-all of this, comparing Pathly with feature-flow. Items 1 to 8 of that assessment are this
+all of this, comparing Sky Tower with feature-flow. Items 1 to 8 of that assessment are this
 feature. The patterns come from a read-only clone of feature-flow at
 `/home/claude/hamilton-sky/feature-flow`, which is MIT licensed. They are reused, never imported.
 
@@ -89,8 +89,8 @@ plan, **so that** the plan and acceptance criteria stay what was approved.
 
 - [ ] `scope_gate` runs in `team` and `team-build`. The scope is the claimed tasks' `files`
       plus the paths named in `IMPLEMENTATION_PLAN.md`.
-- [ ] Only the files a stage is meant to write are exempt under `pathly/`, not all of
-      `pathly/features/`.
+- [ ] Only the files a stage is meant to write are exempt under `tower/`, not all of
+      `tower/features/`.
 
 ### An independent reviewer
 
@@ -128,9 +128,9 @@ DAG, **so that** failures are blamed correctly and big DAGs are not cut off at 1
 
 ## Scope
 
-In: items 1 to 8 of the assessment, server side only. That covers `src/pathly_orchestrator`
-and the skills, fragments and flows in `src/pathly_data`, with the living docs (root
-`CLAUDE.md`, `src/pathly_orchestrator/CLAUDE.md`, `src/pathly_data/CLAUDE.md`) updated in the
+In: items 1 to 8 of the assessment, server side only. That covers `src/sky_tower_orchestrator`
+and the skills, fragments and flows in `src/sky_tower_data`, with the living docs (root
+`CLAUDE.md`, `src/sky_tower_orchestrator/CLAUDE.md`, `src/sky_tower_data/CLAUDE.md`) updated in the
 same ticket as the code they describe.
 
 Not in scope (from the brief): test-first proof; a quick versus full test command; size-based
@@ -171,7 +171,7 @@ fixes the code, and the gates pass.
 |---|---|---|
 | Project root is not a git repo, or git fails | Snapshots return `None`; floor, window, reviewer and per-task proof skip with a `GATE_SKIPPED`/log line (fail open, like `scope_gate`) | 02, 04, 05, 06, 09 |
 | A repo index with unmerged entries | The snapshot works on a copy of the index after `git add -A`; if `write-tree` still refuses (it needs a fully merged index), `None` as above | 02 |
-| Plan docs mention `@pytest.mark.skip` in prose | Pattern categories apply only outside `pathly/`; plan files are judged by `plan-edit` | 02 |
+| Plan docs mention `@pytest.mark.skip` in prose | Pattern categories apply only outside `tower/`; plan files are judged by `plan-edit` | 02 |
 | Planner or architect routed a feedback file inside BUILDING edits `IMPLEMENTATION_PLAN.md` | Explained by their `SPAWN_WINDOW` (the file's current blob is what that role left), so neither `floor_gate` nor `scope_gate` blames the builder | 04, 06, 08 |
 | Builder edits a plan file after the planner did | The current blob differs from the planner's after-blob → `plan-edit` finding | 04, 06 |
 | Two lane-parallel goal-loop tasks overlap in time | Each task's diff leaves out paths declared in the `files` of the tasks it overlapped. Paths nobody declared count against every overlapping task (conservative) | 05 |
@@ -225,7 +225,7 @@ fixes the code, and the gates pass.
      └─► human (reviewer changed)
 ```
 
-Pure helpers sit in a new package, `src/pathly_orchestrator/proof/`. They are stdlib only,
+Pure helpers sit in a new package, `src/sky_tower_orchestrator/proof/`. They are stdlib only,
 take a project root and plain values, never import `db`, `runner`, `supervisor` or
 `http_server`, and so sit outside the import-linter layers like `fsm/`:
 
@@ -262,7 +262,7 @@ The supervisor side adds `supervisor/spawn_window.py`, `supervisor/task_proof.py
   `exit <N>|nonzero` (default `exit 0`), `prints <text>`, `#` comments and blank lines.
 - **How a check command runs** — options: (A) no shell, `shlex.split` or a JSON argv list, like
   `command_gate`; (B) `bash -c` like feature-flow. Chosen: A. Why: one way to run commands in
-  Pathly, it works on Windows hosts without bash, and bandit stays clean. A command that needs
+  Sky Tower, it works on Windows hosts without bash, and bandit stays clean. A command that needs
   `&&` is written as two `$` lines.
 - **Where the snapshot lives** — options: (A) a `claimed_text` column filled by `claim_task` with
   `COALESCE(claimed_text, text)`; (B) a separate snapshot table. Chosen: A. Why: `claim_task` is
@@ -299,7 +299,7 @@ The supervisor side adds `supervisor/spawn_window.py`, `supervisor/task_proof.py
 - **What a reviewer may not change** — options: (A) any path whose content differs between the
   reviewer spawn's before and after snapshots, other than the reviewer's own writes, or a `HEAD`
   move; (B) only files git already tracks, as feature-flow's `tracked_clean`. Chosen: A. Why: in
-  Pathly the builder's work is usually uncommitted at review time (`auto_commit` is off by
+  Sky Tower the builder's work is usually uncommitted at review time (`auto_commit` is off by
   default), so B would let a reviewer rewrite the builder's new files unseen.
 - **What "without the builder's summary" removes** — options: (A) the two channels that carry
   the builder's self-report to the reviewer: the pipeline history block
@@ -321,7 +321,7 @@ The supervisor side adds `supervisor/spawn_window.py`, `supervisor/task_proof.py
 - **The `team/build.md` and `team/review.md` sub-agent fixers** — options: (A) one sentence in
   `RUNNER_CONTRACT_BLOCK`: headless agents write the feedback file and stop, and the supervisor
   routes it; (B) delete the spawn sections from both skills. Chosen: A. Why: interactive
-  `/pathly` still needs them, and the flows' `feedback_routing` already sends `IMPL_QUESTIONS` to
+  `/tower` still needs them, and the flows' `feedback_routing` already sends `IMPL_QUESTIONS` to
   the planner and `DESIGN_QUESTIONS` to the architect. Without it, a planner sub-agent's edit
   inside the builder's window would be a `plan-edit` finding.
 - **When the debug guide is added** — options: (A) a DAG task's retry prompt from attempt 2, and
@@ -425,7 +425,7 @@ App settings: `floor.enabled` (default on; `false`, `0` or `off` turns it off); 
 (optional).
 
 Prompt blocks: `## Results of the tasks this one depends on` (DAG tasks); the
-`root-cause-debug` fragment (`src/pathly_data/core/skills/fragments/root-cause-debug.md`);
+`root-cause-debug` fragment (`src/sky_tower_data/core/skills/fragments/root-cause-debug.md`);
 `## Review packet` (REVIEWING).
 
 Run status: parked with `error_kind: "base_red"`. `start_run(..., smoke_base: bool = True)`.
@@ -456,7 +456,7 @@ that case.
 
   `tests/comms_board/test_comms_goals_run.py` pins the goal-loop join's gate types; its
   expected set grows by the two new types (deliberate).
-- `scope_gate` keeps its fail-open behaviour. The `pathly/features/` and `pathly/plans/`
+- `scope_gate` keeps its fail-open behaviour. The `tower/features/` and `tower/plans/`
   exemption tests in `tests/fsm_flows/test_gates.py` change to the narrower rule (deliberate).
 - `team/review.md` and `planning/plan.md` change, so their golden snapshots in
   `tests/snapshots/` are regenerated from `compose_skill(skill, "claude")`.
@@ -468,7 +468,7 @@ that case.
 - Snapshots, `claimed_text` and `floor_allow` live in a DB and a git object store that an agent
   can reach through Python. This raises the cost of cheating; it does not make it impossible. The
   run-token check also cannot tell a human from an agent that drops its token header (same limit
-  as `force_past_gate`). Named in `src/pathly_orchestrator/CLAUDE.md`.
+  as `force_past_gate`). Named in `src/sky_tower_orchestrator/CLAUDE.md`.
 - Early advance returns on `AGENT_DONE` before the process exits. A write after the agent's
   completion report can land after the window's "after" snapshot. The completion report is the
   agent's last act by contract. The next gate's whole-run diff still sees it, in the team
@@ -487,7 +487,7 @@ that case.
 - The whole-run floor gates (team flows, and the goal-loop join) take the union of the claimed
   tasks' human allow lists. A category a human allowed for one task is therefore also excused in
   a fix round or another task's file at those gates. Per-task proof in the drain still uses each
-  task's own list. Named in `src/pathly_orchestrator/CLAUDE.md` with the route.
+  task's own list. Named in `src/sky_tower_orchestrator/CLAUDE.md` with the route.
 - A task's checks run once per completion. A later change that breaks a proven task's check is
   caught only by `command_gate test`, which is inert until `verify.test` is set.
 - A fresh reviewer session costs tokens: the reviewer reads the code it needs instead of
