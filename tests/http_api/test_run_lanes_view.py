@@ -230,4 +230,6 @@ def test_two_goal_less_runs_never_show_each_others_merge_queue(client, make_run)
     two.queue("b222", merging=True)
 
     assert _lanes(client, one)["merge_queue"] == []
-    assert _lanes(client, two)["merge_queue"] == [{"task_id": "b222", "state": "merging"}]
+    assert _lanes(client, two)["merge_queue"] == [
+        {"task_id": "b222", "state": "merging"}
+    ]

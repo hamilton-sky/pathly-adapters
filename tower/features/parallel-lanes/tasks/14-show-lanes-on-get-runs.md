@@ -152,3 +152,9 @@ Studio suite, which the Done when names (the person's decision: CI runs them).
 Follow-ups: merge queue entries could carry the task text; the run page's tab buttons expose the
 selected tab by `data-active` only (no `aria-selected` / `aria-pressed`), for every tab; ticket 17
 documents `lanes` on `GET /runs/<id>`.
+
+Review round 1 fixes (direct, by the lead): Part A, `lane_view.view` lists in `merge_queue` only
+this run's tasks (goal-less runs share the queue keyed `""`, so another project's task showed up;
+test `test_two_goal_less_runs_never_show_each_others_merge_queue`). Part B, the Lanes badges keep
+their words in `--text-primary` and show the theme colour as a side stripe, since light themes'
+`--yellow`/`--accent` fall under 4.5:1 as small text.

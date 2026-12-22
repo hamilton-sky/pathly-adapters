@@ -54,9 +54,16 @@
   color: var(--text-secondary);
 }
 
-.badge[data-place='shared'] { color: var(--accent); }
+.badge[data-place],
+.badge[data-state='merging'] {
+  /* The word carries the meaning; text stays at the readable text colour in every theme, and the
+     theme colour marks only the stripe (light themes' --yellow is under 4.5:1 as text). */
+  padding-left: 6px;
+  color: var(--text-primary);
+}
+.badge[data-place='shared'] { border-left: 2px solid var(--accent); }
 .badge[data-place='worktree'],
-.badge[data-state='merging'] { color: var(--yellow); }
+.badge[data-state='merging'] { border-left: 2px solid var(--yellow); }
 
 .id {
   font-family: var(--font-family-mono);

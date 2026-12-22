@@ -37,10 +37,14 @@ def view(run_id: str) -> dict | None:
     placements = sorted(lane_registry.running(run_id), key=lambda p: p["seq"])
     if not placements:
         return None
+    # A queue is keyed by goal, and goal-less runs share the "" queue: show only this run's
+    # tasks (a queued task keeps its placement while it merges).
+    mine = {p.get("task_id") for p in placements}
     queue = [
         {"task_id": entry["task_id"], "state": entry["step"]}
         for goal_id in dict.fromkeys(str(p.get("goal_id") or "") for p in placements)
         for entry in lane_registry.merge_queue(goal_id)
+        if entry["task_id"] in mine
     ]
     queued = {entry["task_id"] for entry in queue}
     return {
