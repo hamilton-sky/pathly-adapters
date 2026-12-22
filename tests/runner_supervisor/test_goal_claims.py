@@ -198,3 +198,65 @@ def test_serialize_feature_builds_false_turns_the_gate_off():
             two.end()
     finally:
         set_setting(_conn(), "serialize_feature_builds", "true")
+
+
+def test_a_refused_duplicate_start_of_a_running_goal_keeps_its_claim(held):
+    """Review round 1: the duplicate start is refused, and must not drop the running claim."""
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
+
+    goal = _goal(["src/x.py"])
+    one = HeldSingle(goal)
+    held.append(one)
+    assert one.out.get("ok"), one.out
+
+    dup = start_goal_run(
+        goal, executor_override="single", spawn_fn=lambda *a, **k: {}, block=False
+    )
+    assert dup.get("ok") is False, dup
+    assert file_claims.active() == {goal: ["src/x.py"]}
+
+
+def test_a_loop_goal_beside_a_board_run_that_is_no_goal_is_refused_board_busy():
+    """Review round 1: only a goal run with a file claim lets a loop goal share its board.
+
+    A board run that is no goal (here a single-agent board run) claims no files, so the
+    loop's tasks could not see it; the loop goal is refused ``board_busy``, as before.
+    """
+    from sky_tower_orchestrator.supervisor.board_run import start_board_run
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
+
+    release, spawned, ended = threading.Event(), threading.Event(), threading.Event()
+
+    def spawn(*a, **k):
+        spawned.set()
+        release.wait(30)
+        return {"cost_usd": 0.0, "session_id": None}
+
+    run = start_board_run(
+        "feature",
+        SCOPE,
+        "single-agent",
+        instructions="edit src/y.py",
+        spawn_fn=spawn,
+        on_done=lambda *a: ended.set(),
+    )
+    assert run.get("ok"), run
+    started: dict = {}
+    try:
+        assert spawned.wait(30), "the board run never started"
+
+        def start(**kwargs):
+            started.update(kwargs)
+            return types.SimpleNamespace(run_id="loop-run", status="running")
+
+        out = start_goal_run(
+            _goal(["src/y.py"]), executor_override="loop", start_fn=start
+        )
+        assert out.get("ok") is False, out
+        assert out.get("reason") == "board_busy", out
+        assert file_claims.active() == {}
+    finally:
+        release.set()
+        assert ended.wait(30), "the board run never ended"
+        if started.get("on_done"):
+            started["on_done"]("loop-run", {"status": "done"})
