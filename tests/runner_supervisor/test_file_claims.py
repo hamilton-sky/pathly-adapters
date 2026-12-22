@@ -48,3 +48,23 @@ def test_reclaim_same_scope_refreshes():
         file_claims.try_claim("A", ["src/b.py"]) is None
     )  # same scope -> refresh, no self-conflict
     assert file_claims.active()["A"] == ["src/b.py"]
+
+
+def test_register_stores_an_overlapping_claim():
+    assert file_claims.try_claim("A", ["src/x.py"]) is None
+    file_claims.register("B", ["src/x.py"])  # no overlap check
+    assert file_claims.active() == {"A": ["src/x.py"], "B": ["src/x.py"]}
+
+
+def test_try_claim_overlapping_a_registered_claim_is_refused_with_its_key():
+    file_claims.register("B", ["src/api"])
+    assert file_claims.try_claim("C", ["src/api/routes.py"]) == "B"
+    assert "C" not in file_claims.active()
+
+
+def test_register_refreshes_the_same_key_and_normalises_like_try_claim():
+    file_claims.register("B", ["src/a.py"])
+    file_claims.register("B", [" src\\b\\ ", ""])
+    assert file_claims.active() == {"B": ["src/b"]}
+    file_claims.register("D", [])
+    assert file_claims.active()["D"] == [file_claims.WILDCARD]
