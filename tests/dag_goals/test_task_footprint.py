@@ -600,3 +600,191 @@ def test_a_carried_stray_rewritten_by_a_task_that_does_not_declare_it_is_still_c
     assert first["outcome"] == "failed"
     assert retry["outcome"] == "failed"
     assert "## Footprint" in retry["error"] and "src/stray.py" in retry["error"]
+
+
+def _git_in(repo, *args):
+    import subprocess
+
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+def _attempts(tmp_path, *steps, prepare=None, first_outcome="success"):
+    """One task declaring src/app.py; `prepare(repo)` runs before any window, then attempt n
+    runs `steps[n-1](repo)` (the first reports `first_outcome`, the rest success). The results.
+    """
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    if prepare is not None:
+        prepare(repo)
+    state = State(repo)
+    tid = add_task("Do the work.", files=["src/app.py"])
+    assert claim_task(get_db(), tid, run_id=_run_id(tid))
+    results = []
+    for number, step in enumerate(steps, start=1):
+        said = first_outcome if number == 1 else "success"
+
+        def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+            step(repo)
+            write("src/app.py", "x = %d\n" % number)(repo)
+            return {"outcome": said}
+
+        run_id = "sched-%s#%d" % (tid, number)
+        results.append(task_proof.wrap(spawn)(state, "p", "c", "m", run_id, None))
+    assert task_proof._IN_FLIGHT == {}
+    return results
+
+
+def _hide_and_delete(repo):
+    _git_in(repo, "update-index", "--skip-worktree", "tests/test_sample.py")
+    (repo / "tests" / "test_sample.py").unlink()
+
+
+def test_turning_on_a_sparse_checkout_cannot_hide_an_undeclared_deletion(tmp_path):
+    def sparse_hide_and_delete(repo):
+        _git_in(repo, "config", "core.sparseCheckout", "true")
+        _hide_and_delete(repo)
+
+    [result] = _attempts(tmp_path, sparse_hide_and_delete)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "tests/test_sample.py" in result["error"]
+
+
+def test_in_a_sparse_checkout_a_new_skip_worktree_bit_cannot_hide_a_deletion(tmp_path):
+    """Sparseness is read from the state before the attempt: only an entry that already had
+    its skip-worktree bit then may be absent from disk without being charged."""
+    [result] = _attempts(
+        tmp_path,
+        _hide_and_delete,
+        prepare=lambda repo: _git_in(repo, "config", "core.sparseCheckout", "true"),
+    )
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "tests/test_sample.py" in result["error"]
+
+
+def _exclude_and_hide(repo):
+    with open(repo / ".git" / "info" / "exclude", "a") as exclude:
+        exclude.write("src/hidden_new.py\n")
+    write("src/hidden_new.py", "hidden = 1\n")(repo)
+
+
+def test_a_new_file_hidden_by_info_exclude_is_charged(tmp_path):
+    [result] = _attempts(tmp_path, _exclude_and_hide)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "info/exclude" in result["error"]
+
+
+def test_a_new_file_hidden_by_setting_core_excludes_file_is_charged(tmp_path):
+    ignore = tmp_path / "my-ignore"
+    ignore.write_text("src/hidden_new.py\n")
+
+    def point_and_hide(repo):
+        _git_in(repo, "config", "core.excludesFile", str(ignore))
+        write("src/hidden_new.py", "hidden = 1\n")(repo)
+
+    [result] = _attempts(tmp_path, point_and_hide)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "git config" in result["error"]
+
+
+def test_a_new_file_hidden_by_editing_the_effective_excludes_file_is_charged(tmp_path):
+    ignore = tmp_path / "my-ignore"
+    ignore.write_text("*.swp\n")
+
+    def edit_and_hide(repo):
+        with open(ignore, "a") as handle:
+            handle.write("src/hidden_new.py\n")
+        write("src/hidden_new.py", "hidden = 1\n")(repo)
+
+    [result] = _attempts(
+        tmp_path,
+        edit_and_hide,
+        prepare=lambda repo: _git_in(repo, "config", "core.excludesFile", str(ignore)),
+    )
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "my-ignore" in result["error"]
+
+
+def test_a_git_setting_changed_by_an_attempt_that_reports_its_own_failure_is_charged(
+    tmp_path,
+):
+    """The retry starts from a tree whose exclude already hides the file: the setting is
+    compared with the one before the attempt that changed it, not with the retry's own.
+    """
+    first, second = _attempts(
+        tmp_path, _exclude_and_hide, lambda repo: None, first_outcome="failed"
+    )
+
+    assert first == {"outcome": "failed"}
+    assert second["outcome"] == "failed"
+    assert "## Footprint" in second["error"] and "info/exclude" in second["error"]
+
+
+def test_a_retry_that_puts_the_exclude_back_and_removes_the_hidden_file_passes(
+    tmp_path,
+):
+    def undo(repo):
+        exclude = repo / ".git" / "info" / "exclude"
+        exclude.write_text(exclude.read_text().replace("src/hidden_new.py\n", ""))
+        (repo / "src" / "hidden_new.py").unlink()
+
+    first, second = _attempts(tmp_path, _exclude_and_hide, undo)
+
+    assert first["outcome"] == "failed"
+    assert second == {"outcome": "success"}
+
+
+def test_a_retry_that_puts_the_exclude_back_but_keeps_the_file_is_charged_for_it(
+    tmp_path,
+):
+    def unexclude(repo):
+        exclude = repo / ".git" / "info" / "exclude"
+        exclude.write_text(exclude.read_text().replace("src/hidden_new.py\n", ""))
+
+    first, second = _attempts(tmp_path, _exclude_and_hide, unexclude)
+
+    assert first["outcome"] == "failed"
+    assert second["outcome"] == "failed"
+    assert "src/hidden_new.py" in second["error"]
+    assert "info/exclude" not in second["error"]
+
+
+def test_carry_keeps_its_record_when_it_raises(tmp_path, monkeypatch):
+    """An error while carrying must not drop the paths already charged (fail open once, not
+    for good): the next call still charges them."""
+    from sky_tower_orchestrator.proof import tree
+    from sky_tower_orchestrator.supervisor import task_footprint
+
+    project = make_repo(tmp_path)
+    repo = str(project)
+    before = tree.snapshot(repo)
+    write("src/stray.py", "x = 1\n")(project)
+    after = tree.snapshot(repo)
+    assert task_footprint.carry(
+        repo, "t1", before, after, ["src/stray.py"], set(), True
+    ) == ["src/stray.py"]
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("git went away")
+
+    real = tree.changes_or_none
+    monkeypatch.setattr(tree, "changes_or_none", broken)
+    with pytest.raises(RuntimeError, match="git went away"):
+        task_footprint.carry(repo, "t1", after, after, [], set(), True)
+    monkeypatch.setattr(tree, "changes_or_none", real)
+
+    assert task_footprint.carry(repo, "t1", after, after, [], set(), True) == [
+        "src/stray.py"
+    ]
