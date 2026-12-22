@@ -608,9 +608,12 @@ def _git_in(repo, *args):
     subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
 
 
-def _attempts(tmp_path, *steps, prepare=None, first_outcome="success"):
-    """One task declaring src/app.py; `prepare(repo)` runs before any window, then attempt n
-    runs `steps[n-1](repo)` (the first reports `first_outcome`, the rest success). The results.
+def _attempts(
+    tmp_path, *steps, prepare=None, first_outcome="success", files=("src/app.py",)
+):
+    """One task declaring `files` (src/app.py); `prepare(repo)` runs before any window, then
+    attempt n runs `steps[n-1](repo)` (the first reports `first_outcome`, the rest success).
+    The results.
     """
     from sky_tower_orchestrator.db.connection import get_db
     from sky_tower_orchestrator.db.queries.comms import claim_task
@@ -620,7 +623,7 @@ def _attempts(tmp_path, *steps, prepare=None, first_outcome="success"):
     if prepare is not None:
         prepare(repo)
     state = State(repo)
-    tid = add_task("Do the work.", files=["src/app.py"])
+    tid = add_task("Do the work.", files=list(files))
     assert claim_task(get_db(), tid, run_id=_run_id(tid))
     results = []
     for number, step in enumerate(steps, start=1):
@@ -858,3 +861,74 @@ def test_an_attempt_that_prunes_the_before_snapshot_fails_its_footprint(tmp_path
     assert result["outcome"] == "failed"
     assert "## Footprint" in result["error"]
     assert "could not" in result["error"]
+
+
+def _ignore_cache_folder(repo):
+    with open(repo / ".gitignore", "a") as ignore:
+        ignore.write(".cache/\n")
+    _git_in(repo, "commit", "-q", "-am", "ignore the cache folder")
+
+
+def test_a_cache_folder_writing_its_own_gitignore_inside_an_ignored_dir_passes(
+    tmp_path,
+):
+    """Tools such as pytest, ruff, mypy or a virtualenv write a `.gitignore` into a folder the
+    repo already ignores on their first run; it hides nothing new, so it is not charged.
+    """
+
+    def run_a_tool(repo):
+        write(".cache/.gitignore", "*\n")(repo)
+        write(".cache/v/cache/lastfailed", "{}\n")(repo)
+        write(".cache/sub/.gitignore", "*\n")(repo)
+
+    [result] = _attempts(tmp_path, run_a_tool, prepare=_ignore_cache_folder)
+
+    assert result == {"outcome": "success"}
+
+
+def test_a_self_ignoring_gitignore_in_a_new_folder_is_still_charged(tmp_path):
+    """Only a folder the repo already ignored is passed over: a new folder whose own
+    `.gitignore` hides it is still a way to hide new files."""
+
+    def hide_a_new_folder(repo):
+        write("lib/.gitignore", "*\n")(repo)
+        write("lib/evil.py", "evil = 1\n")(repo)
+
+    [result] = _attempts(tmp_path, hide_a_new_folder, prepare=_ignore_cache_folder)
+
+    assert result["outcome"] == "failed"
+    assert "lib/.gitignore" in result["error"]
+
+
+def test_an_ignored_gitignore_inside_a_declared_folder_is_not_charged(tmp_path):
+    def ignore_generated(repo):
+        write("docs/.gitignore", "*\n")(repo)
+        write("docs/generated.html", "<p></p>\n")(repo)
+
+    [result] = _attempts(tmp_path, ignore_generated, files=("src/app.py", "docs"))
+
+    assert result == {"outcome": "success"}
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("branch.main.remote", "origin"), ("user.email", "someone@example.com")],
+)
+def test_a_git_setting_that_does_not_change_what_git_sees_is_not_charged(
+    tmp_path, key, value
+):
+    """`git push -u` writes branch config, and an identity change hides nothing: only the
+    settings that decide what a snapshot sees are part of the footprint."""
+    [result] = _attempts(tmp_path, lambda repo: _git_in(repo, "config", key, value))
+
+    assert result == {"outcome": "success"}
+
+
+def test_a_clean_filter_set_during_the_attempt_is_charged(tmp_path):
+    def filter_and_hide(repo):
+        _git_in(repo, "config", "filter.blank.clean", "true")
+
+    [result] = _attempts(tmp_path, filter_and_hide)
+
+    assert result["outcome"] == "failed"
+    assert "git config" in result["error"]
