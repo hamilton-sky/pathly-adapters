@@ -60,6 +60,18 @@ def try_claim(key: str, files) -> str | None:
         return None
 
 
+def register(key: str, files) -> None:
+    """Record ``key``'s claim (a key is a goal id) WITHOUT the overlap check.
+
+    For a goal that never waits for overlap (a ``loop`` goal: its overlapping tasks build in
+    worktrees) but whose claim others must still see. Same normalisation as ``try_claim``;
+    re-registering the same key refreshes its file set.
+    """
+    want = _norm(files)
+    with _lock:
+        _claims[key] = want
+
+
 def release(key: str) -> None:
     """Drop ``key``'s claim (a key is a goal id; idempotent)."""
     with _lock:

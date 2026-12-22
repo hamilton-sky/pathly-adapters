@@ -4,7 +4,7 @@
 
 Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals read-model, PRD import.
 
-31 test file(s).
+32 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_flow_decompose.py` | Tests for flow decompose/assemble round-trip and DB idempotency | 19 |
 | `test_goal_verify.py` | Tests for supervisor/goal_verify.py — ground truth for the loop executor's DAG | 14 |
 | `test_goals_readmodel.py` | Goals read-model (GET /comms/goals): goals enriched with a task-DAG rollup | 5 |
+| `test_goals_share_no_tree.py` | Goals of one feature never share files in the shared tree (parallel-lanes Story 6, Part B) | 5 |
 | `test_lane_groups.py` | supervisor/lane_groups.py — lanes derived on the server from the tasks' declared files | 14 |
 | `test_lane_land.py` | The goal lands in the person's tree when the drain ends (parallel-lanes, Story 4) | 4 |
 | `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 26 |

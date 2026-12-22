@@ -6,6 +6,11 @@ of one feature check each other, and the end of one never drops the other's clai
 files overlap another running goal's claim is refused ``project_busy`` with ``holder`` set to
 that claim's key (a goal id). A goal that declared no files claims ``file_claims.WILDCARD``,
 which overlaps everything. Setting ``serialize_feature_builds`` to false turns the gate off.
+
+A ``loop`` goal (the ``goal-loop`` flow, whose ``DRAINING`` is ``isolation: mixed``) is never
+refused for overlap: its claim is registered without the check (``file_claims.register``), so a
+later overlapping ``single`` or ``team`` goal is still refused, and ``MixedIsolation`` sends the
+loop's tasks that overlap another goal's claim to their own worktrees.
 """
 
 from __future__ import annotations
@@ -25,9 +30,12 @@ def _serializing(conn) -> bool:
 
 
 def claim(
-    conn, goal_id: str, scope: str, project_root: str
+    conn, goal_id: str, scope: str, project_root: str, executor: str = "single"
 ) -> tuple[dict | None, Callable[[], None]]:
     """Claim ``goal_id``'s files; return ``(refusal or None, release)``.
+
+    ``executor`` ``loop`` registers the claim without the overlap check (never refused);
+    ``single`` and ``team`` have no lanes, so they are refused on overlap.
 
     The refusal is the ``project_busy`` dict ``start_goal_run`` returns as is; on a refusal
     nothing is claimed and ``release`` does nothing. ``release`` drops only this goal's claim
@@ -39,7 +47,11 @@ def claim(
     if not _serializing(conn):
         return None, _noop
     files = feature_task_files(conn, scope, goal_id) if scope else set()
-    holder = file_claims.try_claim(goal_id, files)
+    if executor == "loop":
+        file_claims.register(goal_id, files)
+        holder = None
+    else:
+        holder = file_claims.try_claim(goal_id, files)
     if holder is not None:
         where = f" in {project_root!r}" if project_root else ""
         return {

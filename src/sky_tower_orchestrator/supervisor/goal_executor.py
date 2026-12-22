@@ -158,7 +158,9 @@ def start_goal_run(
     # Goals whose files overlap a running goal's build one at a time (goal_claims.py).
     from sky_tower_orchestrator.supervisor import goal_claims
 
-    refusal, _release_project = goal_claims.claim(conn, goal_id, scope, project_root)
+    refusal, _release_project = goal_claims.claim(
+        conn, goal_id, scope, project_root, executor
+    )
     if refusal is not None:
         return refusal
 
@@ -364,7 +366,8 @@ def _run_team(
     from sky_tower_orchestrator.supervisor import board_lock
     from sky_tower_orchestrator.supervisor.registry import get_state
 
-    if board_lock.holder(board, scope) is not None:
+    # A loop goal shares its board with a running single goal: claims + mixed lanes keep them apart.
+    if flow != _LOOP_FLOW and board_lock.holder(board, scope) is not None:
         return {
             "ok": False,
             "reason": "board_busy",

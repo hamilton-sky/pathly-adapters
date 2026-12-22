@@ -4,8 +4,8 @@ Each time a task is acquired, :class:`MixedIsolation` decides where it builds (s
 "Which tasks get a worktree in `mixed`"). It gets its own worktree (``WorktreeIsolation``) when
 ``all_worktree`` is set (``isolation: worktree``), or it declares no ``files``, or its text has a
 line ``Isolation: worktree``, or its ``files`` overlap another ready task's, a task running in the
-project's shared tree (any goal, ``lane_registry.shared_running``) or a running worktree task of
-this goal, or a path the goal's integration branch changed and has not landed, or it depends on a
+project's shared tree (any goal, ``lane_registry.shared_running``), a running worktree task of
+this goal or another goal's active file claim (``file_claims.active``), or a path the goal's integration branch changed and has not landed, or it depends on a
 task of this goal that ran in a worktree and has not landed. Else it builds in the shared tree
 (``LaneIsolation``). Every placement is recorded in ``lane_registry``.
 
@@ -119,6 +119,8 @@ class MixedIsolation:
         footprints += lane_registry.worktree_running(
             self._goal_id, exclude_task=task_id
         )
+        # Every other goal's active claim is a running footprint in the shared tree (Story 6).
+        footprints += list(file_claims.active(exclude_key=self._goal_id).values())
         return any(file_claims.overlaps(files, other) for other in footprints)
 
     def _worktree_reason(self, task: dict, root: str) -> str:
