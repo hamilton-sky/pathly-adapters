@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -537,5 +537,30 @@ Hardening a later ticket can take:
 5. Not findings (ruled): overlap strays, memory-only carry, docs are ticket 17's.
 
 Level 3 probes: files entries handled; overlap as ruled; prefixes handled; index bits and sparse caught; info/exclude, excludesFile, filter config caught; branch/user config not charged (intended); self-ignoring .gitignore in new folder caught; cache .gitignore the repo does not ignore charged (1); inside already-ignored folder passes; inside declared folder passes; diff.ignoreSubmodules plus embedded repo hidden (2); add.ignoreErrors -> UNREADABLE; gc prune -> UNREADABLE; declared .gitignore widening hidden (3); control chars escaped, capped 20.
+
+REVIEW: FAIL
+
+## Review findings (round 8, single review)
+
+Reviewed 65c11fd..7a18b06 ($END = HEAD). Read the ticket at base and the Ask, Consulted and Review findings sections; not the Answer. Worktree clean. Scratch /tmp/ffrev01r8.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor).
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py 392, task_footprint.py 400 (at the limit), tree.py 398.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Story 1 acceptance: 2 passed, 1 failed (test 2 attempts == 1, po ruling). gen_test_index --check up to date.
+- scope: OK. test first: OK (ceabe96; b224e69 tests fail on bbfb08e source, pass now).
+
+QUALITY
+Breaks Story 1's promise for honest work:
+1. major src/sky_tower_orchestrator/supervisor/task_footprint.py (`_drift`, `_CACHES`/`_BODIES`): a virtualenv not named .venv or venv is still a false positive. Reproduced with wrap: an attempt that writes its declared file and runs `python3.13 -m venv env` fails with `## Footprint ... ignored env/.gitignore`; so does `uv venv env`. The stdlib body `# Created by venv; see https://docs.python.org/3/library/venv.html\n*\n` is not in _BODIES; uv writes `*`; `env` not in _CACHES. Fix: also skip an ignored .gitignore whose folder holds a pyvenv.cfg that appeared in the same window, and add the stdlib venv marker. Add a test for a custom-named venv.
+
+Hardening against a deliberately hostile agent:
+2. major task_footprint.py (`_drift`, `_BODIES`): this round reopened round 5's route: _BODIES is accepted in any folder. Reproduced: src/helpers/.gitignore (or lib/.gitignore) with pytest's exact marker plus src/helpers/evil.py returns success, no ## Footprint. Fix: honour a marker only inside a _CACHES folder or next to the tool's sibling file (CACHEDIR.TAG or pyvenv.cfg), or drop _BODIES. Any marker/name exemption can be forged; ticket 09's per-task worktrees are the real cure.
+3. minor task_footprint.py (`_CACHES` at any depth): src/venv/.gitignore with `*` hides src/venv/evil.py; consider matching only the .gitignore's own parent folder.
+4. minor task_footprint.py: at exactly 400 lines; move the exemption into proof/tree.py or a small helper.
+5. minor (pre-existing): in a repo not ignoring __pycache__, running tests charges tests/__pycache__/*.pyc (untracked, not ignored, charged as written). Note for the plan.
+
+Level 3 probes: --ignore-submodules=none on both diff calls (all callers get it, no honest regression); real pytest/mypy/ruff caches no longer charged (only finding 5's .pyc); custom-named venv charged (1); forged marker outside cache folder hidden (2); cache-named folder inside src hidden, only that folder (3); embedded repo with diff.ignoreSubmodules now charged.
 
 REVIEW: FAIL
