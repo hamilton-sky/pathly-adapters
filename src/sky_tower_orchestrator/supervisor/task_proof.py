@@ -41,6 +41,14 @@ from sky_tower_orchestrator.proof.command import clip_to
 
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
+from .task_footprint import (
+    _declared,
+    charge,
+    footprint_body,
+    footprint_note,
+    opened,
+    remember,
+)
 
 logger = logging.getLogger("tower.task_proof")
 
@@ -59,12 +67,14 @@ _IN_FLIGHT: dict[str, "_Window"] = {}
 
 @dataclass
 class _Window:
-    """A task spawn in flight: the project it edits, the paths it declared, and the paths declared
-    by every task whose window overlapped it."""
+    """A task spawn in flight: the project it edits, the paths it declared, the paths declared
+    by every task whose window overlapped it, and whether no other window overlapped it.
+    """
 
     root: str
     files: set[str]
     others: set[str] = field(default_factory=set)
+    alone: bool = True
 
 
 @dataclass
@@ -82,21 +92,6 @@ def _task_id(run_id: Any) -> Optional[str]:
     return found.group("task") if found else None
 
 
-def _declared(task: dict) -> set[str]:
-    """The task's ``files`` as repo-relative POSIX entries; a directory covers its subtree."""
-    from sky_tower_orchestrator.fsm.gates._scope_tasks import _task_files
-
-    entries = set()
-    for entry in _task_files(task):
-        path = entry.replace("\\", "/")
-        while path.startswith("./"):
-            path = path[2:]
-        path = path.rstrip("/")
-        if path:
-            entries.add(path)
-    return entries
-
-
 def _open_window(run_id: str, root: str, files: set[str]) -> None:
     """Register the task. Every task already in flight in the same project overlaps it."""
     window = _Window(root, set(files))
@@ -105,14 +100,14 @@ def _open_window(run_id: str, root: str, files: set[str]) -> None:
             if other.root == root:
                 other.others |= window.files
                 window.others |= other.files
+                other.alone = window.alone = False
         _IN_FLIGHT[run_id] = window
 
 
-def _close_window(run_id: str) -> set[str]:
-    """Drop the task from the registry (idempotent); the paths its overlapping tasks declared."""
+def _close_window(run_id: str) -> _Window:
+    """Drop the task from the registry (idempotent); its window, or an empty one."""
     with _LOCK:
-        window = _IN_FLIGHT.pop(run_id, None)
-    return set(window.others) if window is not None else set()
+        return _IN_FLIGHT.pop(run_id, None) or _Window("", set())
 
 
 def _snapshot(root: str) -> Optional[str]:
@@ -141,6 +136,7 @@ def _begin(
     if task is None or task.get("type") != "task":
         return None
     _open_window(run_id, os.path.realpath(root), _declared(task))
+    opened(root, task_id, _declared(task))
     return task, _snapshot(root)
 
 
@@ -222,7 +218,9 @@ def _section(heading: str, body: str, limit: int) -> str:
     return "## %s\n%s" % (heading, clip_to(body, limit - len(heading) - 4))
 
 
-def _error_text(floor_lines: list[str], text_lines: list[str], report: str) -> str:
+def _error_text(
+    floor_lines: list[str], text_lines: list[str], report: str, stray: list[str]
+) -> str:
     """One short heading per failing part, then its report, in ``_ERROR_LIMIT`` characters."""
     sections: list[str] = []
     if floor_lines:
@@ -240,6 +238,8 @@ def _error_text(floor_lines: list[str], text_lines: list[str], report: str) -> s
             + "\nPut the task text back: the checks use the text frozen at the claim."
         )
         sections.append(_section("Task text", body, _TEXT_LIMIT))
+    if stray:
+        sections.append(_section("Footprint", footprint_body(stray), _FLOOR_LIMIT))
     if report:
         used = sum(len(s) for s in sections) + 2 * len(sections)
         sections.append(_section("Checks", report, max(_ERROR_LIMIT - used, 200)))
@@ -251,7 +251,7 @@ def _judge(
     task: dict,
     before: Optional[str],
     after: Optional[str],
-    others: set[str],
+    window: _Window,
 ) -> _Verdict:
     from sky_tower_orchestrator.db.connection import get_db
     from sky_tower_orchestrator.db.queries.task_proof import get_task
@@ -261,9 +261,16 @@ def _judge(
     storage = _storage_path(state)
     task = get_task(get_db(), task["id"]) or task
     allow = _allowed(task)
+    others = window.others
     scanned = _scan(root, storage, before, after, allow, others)
     floor_lines, warnings = scanned if scanned is not None else ([], [])
     text_lines = _text_findings(task, allow)
+    declared = _declared(task)
+    stray = charge(
+        root, task["id"], before, after, declared, others, storage, window.alone
+    )
+    if declared:
+        warnings.append(footprint_note(stray))
     checks, report = run_task_checks(task, root, _resolve_timeout({}))
     if floor_lines or text_lines:
         floor_result = "failed"
@@ -271,8 +278,10 @@ def _judge(
         floor_result = "off" if scanned is None else "clean"
     failing = checks in ("failed", "error")
     error = ""
-    if floor_lines or text_lines or failing:
-        error = _error_text(floor_lines, text_lines, report if failing else "")
+    if floor_lines or text_lines or stray or failing:
+        error = _error_text(
+            floor_lines, text_lines, report if failing else "", stray or []
+        )
     return _Verdict(task, storage, checks, floor_result, warnings, error)
 
 
@@ -282,14 +291,14 @@ def _prove(
     task: dict,
     before: Optional[str],
     after: Optional[str],
-    others: set[str],
+    window: _Window,
     outcome: Any,
 ) -> Any:
     """``outcome`` unchanged when the task is proven, else a failed copy carrying the report."""
     from sky_tower_orchestrator.fsm.gates._proof_record import record_task_proof
 
     try:
-        verdict = _judge(state, task, before, after, others)
+        verdict = _judge(state, task, before, after, window)
     except Exception:
         logger.warning(
             "task_proof: %s could not be proven; not blocking it", run_id, exc_info=True
@@ -367,16 +376,17 @@ def wrap(spawn_fn: Optional[Callable]) -> Callable:
         if begun is None:
             return spawn(state, instructions, adapter, model, run_id, broadcast_fn)
         task, before = begun
+        proven = False
         try:
             outcome = spawn(state, instructions, adapter, model, run_id, broadcast_fn)
-            if _outcome_is_failure(outcome):
-                return outcome
-            after = _snapshot(str(state.project_root))
-            others = _close_window(run_id)
+            failed = _outcome_is_failure(outcome)
+            proven = not failed and not _parked_on_question(task_id, run_id)
         finally:
-            _close_window(run_id)
-        if _parked_on_question(task_id, run_id):
+            after, window = _snapshot(str(state.project_root)), _close_window(run_id)
+            if not proven:
+                remember(state, task, before, after, window, None)
+        if not proven:
             return outcome
-        return _prove(state, run_id, task, before, after, others, outcome)
+        return _prove(state, run_id, task, before, after, window, outcome)
 
     return _spawn

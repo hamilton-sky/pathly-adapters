@@ -4,3 +4,12 @@ Things a fresh worker would otherwise waste time rediscovering: a command that w
 trap, a quirk of the environment. Append one or two lines, newest last, tagged with your
 ticket number. Never edit or delete another line. Keep it short; a human prunes it.
 
+- (01) `tests/dag_goals/task_proof_support.py` + `task_proof.wrap(fake_spawn)` with nested spawns is the quick way to test overlapping windows; the lanes acceptance tests are timing-dependent in a shared tree, so run one 3+ times before trusting a single pass or fail.
+- (01) A stray path that no task declared, written while windows overlap, is charged to every overlapping task, because a shared tree cannot tell which agent wrote it; the `## Footprint` text tells the agent to undo only what it changed.
+- (01) `git update-index --no-skip-worktree --no-assume-unchanged --stdin` applies only the assume-unchanged flag (git 2.43); run one `update-index` per flag.
+- (01) `task_proof.wrap` returns early on a self-reported failure; anything that must see every attempt (like the footprint carry) has to run before that return. `task_proof.py` is at 399 of 400 lines: put new logic in `task_footprint.py`.
+- (01) `task_proof.py` is at exactly 400 lines after round 3; `wrap` records the footprint in the spawn's `finally`, so any new exit path is covered without touching it.
+- (01) A footprint built only from tree snapshots can be fooled from outside the tree (info/exclude, core.excludesFile, core.sparseCheckout + skip-worktree); `tree.guard` before/after is the check. `git config --list` covers every scope, so a test must not change git config inside a declaring task's window unless it expects a footprint failure.
+- (01) A clean repo's snapshot equals the `HEAD` tree, so `git gc --prune=now` cannot remove it; a test of a pruned snapshot needs an untracked file first. `ls-files -o -i --exclude-standard` with a `.gitignore` pathspec is fast (0.4 s here) even with `studio/node_modules`.
+- (01) `git ls-files -o -i --directory` collapses a folder ignored from outside to `dir/`, but still lists a folder's own self-ignoring `.gitignore` (mypy's `.mypy_cache/.gitignore` here, which the repo .gitignore does not list); it cannot tell a tool cache from a hiding folder.
+- (01) `git ls-files -o -i --directory` collapses the folders below a self-ignoring `.venv/.gitignore` (`*`) to `.venv/lib/`, so a rule that looks only at a `.gitignore`'s own parent folder does not charge an honest virtualenv's nested files.
