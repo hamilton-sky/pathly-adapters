@@ -517,3 +517,86 @@ def test_a_path_name_cannot_inject_lines_into_the_footprint_text():
     assert not any(line.startswith("## ") for line in body.splitlines())
     assert "\n" not in note and "\r" not in note
     assert "src/x" in body and "Checks" in body
+
+
+def test_a_stray_left_by_an_attempt_parked_on_a_question_is_still_charged(
+    tmp_path, monkeypatch
+):
+    """The agent decides whether to ask: an attempt parked on its question is returned
+    unproven, but what it wrote outside its files is charged to the attempt after the answer.
+    """
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    monkeypatch.setattr(
+        task_proof, "_parked_on_question", lambda task_id, run_id: run_id.endswith("#1")
+    )
+    first, second = _two_attempts(tmp_path, _stray, lambda repo: None)
+
+    assert first == {"outcome": "success"}
+    assert second["outcome"] == "failed"
+    assert "## Footprint" in second["error"] and "src/stray.py" in second["error"]
+
+
+def test_a_stray_left_by_an_attempt_whose_spawn_raises_is_still_charged(tmp_path):
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    tid = add_task("Do the work.", files=["src/app.py"])
+    assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn(state, instructions, adapter, model, run_id, broadcast_fn):
+        _stray(repo)
+        raise RuntimeError("the terminal went away")
+
+    def nothing(state, instructions, adapter, model, run_id, broadcast_fn):
+        return {"outcome": "success"}
+
+    with pytest.raises(RuntimeError, match="the terminal went away"):
+        task_proof.wrap(spawn)(state, "p", "c", "m", _run_id(tid), None)
+    assert task_proof._IN_FLIGHT == {}
+    retry = task_proof.wrap(nothing)(state, "p", "c", "m", "sched-%s#2" % tid, None)
+
+    assert retry["outcome"] == "failed"
+    assert "## Footprint" in retry["error"] and "src/stray.py" in retry["error"]
+
+
+@pytest.mark.parametrize("other_files", [None, ["src/other.py"]])
+def test_a_carried_stray_rewritten_by_a_task_that_does_not_declare_it_is_still_charged(
+    tmp_path, other_files
+):
+    """Only a task whose window opened between the attempts and that declared a covering path
+    takes a carried path over; any other task that rewrites it does not clear the charge.
+    """
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms import claim_task
+    from sky_tower_orchestrator.supervisor import task_proof
+
+    repo = make_repo(tmp_path)
+    state = State(repo)
+    a = add_task("Task a.", files=["src/app.py"])
+    c = add_task("Task c.", files=other_files)
+    for tid in (a, c):
+        assert claim_task(get_db(), tid, run_id=_run_id(tid))
+
+    def spawn_a(state, instructions, adapter, model, run_id, broadcast_fn):
+        _stray(repo)
+        return {"outcome": "success"}
+
+    def spawn_c(state, instructions, adapter, model, run_id, broadcast_fn):
+        write("src/other.py", "o = 1\n")(repo)
+        write("src/stray.py", "rewritten = 1\n")(repo)
+        return {"outcome": "success"}
+
+    def nothing(state, instructions, adapter, model, run_id, broadcast_fn):
+        return {"outcome": "success"}
+
+    first = task_proof.wrap(spawn_a)(state, "p", "c", "m", _run_id(a), None)
+    task_proof.wrap(spawn_c)(state, "p", "c", "m", _run_id(c), None)
+    retry = task_proof.wrap(nothing)(state, "p", "c", "m", "sched-%s#2" % a, None)
+
+    assert first["outcome"] == "failed"
+    assert retry["outcome"] == "failed"
+    assert "## Footprint" in retry["error"] and "src/stray.py" in retry["error"]
