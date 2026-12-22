@@ -1,7 +1,7 @@
 # Story 3: Worktree tasks are proven in their worktree and merge one at a time behind the build gate
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 03
 Test first: yes
 Level: 3
@@ -461,6 +461,113 @@ hook put `src/evil.py` in the merge, an agent's merge driver wrote `evil = 1` in
   builds, and `lane_git.run` (no hooks) for ref updates.
 - Ticket 17 (docs): describe `lane_merge.guard`, the sealed plumbing merge and "lane git runs
   no hooks".
+
+### Round 3 rework (review findings, round 3)
+
+Work started at `037c5ca`; test-only commit `493ffa2` (`tests/dag_goals/test_lane_merge.py`, 4 new
+tests; at it all 4 failed for their real reasons: the forged refresh was vouched by a retry's
+acquire and merged as success, an untracked `src/helper.py` in the integrate folder made
+`verify.build` green, a build output stayed in the integrate folder, an acquire waited 20 s for a
+running `verify.build`).
+
+**Built**
+
+- `supervisor/lane_merge.py` (400 lines): `_Guarded.acquire` reads the integration branch tip and
+  base before `inner.acquire` and whether this acquire will cut a worktree; `_build` runs
+  `verify.build` in a fresh temporary checkout of the merged tree; `_into` (the head check, the
+  build without the worktree lock, the commit under it) and `_land` replace `_merge_into`.
+  `_moved` and `_look` moved to `lane_registry`; module docstring updated.
+- `supervisor/lane_registry.py` (389 lines): `look(integrate, base_ref, before, cut)` and
+  `head_moved` (was `lane_merge._look`/`_moved`), `_refreshes` (was `lane_git.refreshes`).
+- `supervisor/lane_git.py` (390 lines): `checkout_tree(folder, tree, dest)` (sealed
+  `read-tree --reset -u` through a private index); `refreshes` moved out.
+- `tests/dag_goals/test_lane_merge.py` (26 tests), `tests/dag_goals/INDEX.md` regenerated.
+
+**Review fixes**
+
+1. blocker (a non-cutting acquire vouched a forged refresh): `_Guarded.acquire` reads the branch
+   tip and base (from the project root's shared refs) before `inner.acquire`, under the drain's
+   worktree lock, and notes whether this acquire cuts a worktree (no worktree at the task's path,
+   or the task is marked for recut, and the lease it returns is that worktree).
+   `lane_registry.look` vouches only when the branch did not exist before (made now), nothing is
+   vouched yet (first look), or the acquire cut a worktree **and** the tip/base before it were
+   exactly the vouched pair **and** the head after is a refresh of that pair. Anything else
+   keeps the old vouch, so the next merge parks. Test:
+   `test_a_forged_refresh_is_not_vouched_by_an_acquire_that_cut_nothing` (the reviewer's probe).
+   As in round 2, the probe's last line (`src/evil.py` not on the integration branch) cannot
+   hold: the agent's own `git merge` in the integrate folder put it there. The supervisor merges
+   nothing, fails the attempt (`## Merge`, "moved outside the supervisor") and parks the run;
+   the test asserts that. Probe run: `RESULT {'outcome': 'failed', ... moved outside the
+   supervisor ...} PARK {'task_id': 'dddd4444-two', ...}`.
+2. major (`verify.build` ran in the integrate folder): the build runs in a new temporary folder
+   holding a checkout of exactly the merged tree, written from git objects (`lane_git.checkout_tree`,
+   sealed: no repository config, filters or hooks), and the folder is deleted afterwards. Nothing
+   an agent leaves in the integrate folder reaches the build. Test:
+   `test_verify_build_runs_on_the_merged_tree_not_the_integration_folder` (the reviewer's probe;
+   the build fails on `import helper`, and the branch keeps the earlier `src/one.py`). The
+   reviewer's probe 2 passes as written.
+3. minor (worktree lock held through `verify.build`): fixed. Because the build no longer touches
+   the integrate folder, `_into` takes the worktree lock only to check the head and to land
+   (`commit-tree`, switch the integrate folder from the head to the new commit, `update-ref` from
+   the vouched head). The goal's merge lock is still held throughout, so merges stay one at a
+   time. If an acquire refreshed the branch during the build (the vouched pair changed), the
+   merge is redone on the new head, up to 3 times; then the attempt fails with `## Merge`. Test:
+   `test_an_acquire_is_not_blocked_by_a_running_verify_build` (an acquire that cuts a worktree
+   and refreshes the branch finishes while the build waits; the merge then lands on the
+   refreshed head, which holds both `src/one.py` and the refreshed `src/later.py`).
+4. minor (sealed checkout ignores repo config, LFS/eol): documented, not changed. The merged tree
+   is checked out with git's defaults: no `core.autocrlf`/`core.eol` conversion, no clean/smudge
+   filters (so an LFS project builds against pointer files), no `.gitattributes` `eol`/`filter`
+   handling beyond the defaults. That is the price of reading no config an agent can write. An
+   allow-list of safe settings (for example `core.autocrlf`) copied into the scratch config is
+   the upgrade, if a project needs it. The same holds for the integrate folder's files after a
+   landing (`switch_tree`).
+5. minor (build outputs left in the integrate folder): fixed by 2: the build never runs there,
+   and its scratch folder is deleted. Test: `test_build_outputs_never_land_in_the_integration_worktree`
+   (the build writes `src/two.py`; the next task adds that path and merges).
+
+**Proof** (fresh, after the last edit)
+
+- `python -m pytest tests/dag_goals/test_task_proof_worktree.py -q -p no:cacheprovider`: 10 passed.
+- `python scripts/check_file_size.py`: "OK: 1094 source files checked; 16 known over 400 lines,
+  none new, none grown", exit 0.
+- `python -m pytest tests/dag_goals/test_lane_merge.py -q -p no:cacheprovider`: 26 passed.
+- `python -m pytest tests/dag_goals tests/runner_supervisor tests/fsm_flows tests/consistency -q
+  -p no:cacheprovider`: 1728 passed, 9 skipped, exit 0.
+- `black --check` on the changed folders, mypy on `supervisor/`, `lint-imports`, `bandit -ll` on
+  the three changed modules, `gen_test_index.py --check`: clean.
+
+**Decisions**
+
+- The build gets a fresh checkout instead of a "refuse when `status --porcelain` is dirty" check:
+  it removes the whole class (untracked files, ignored files, files that hide behind
+  `info/exclude`, build outputs) and also allows releasing the worktree lock.
+- The merge is landed in the order commit, switch the integrate folder, move the branch (on a
+  failed move the folder is switched back), so the folder never shows a merge the branch does
+  not hold.
+- `_Guarded` reads `WorktreeIsolation._recut` and `_is_worktree` (private, outside `Touches:`)
+  to know whether this acquire cuts; a public `will_cut(task_id)` there would be cleaner.
+
+**Shortcuts taken**
+
+- The build runs in a temporary folder outside the project, so a `verify.build` that relies on
+  untracked or ignored files next to the code (a local virtualenv, `node_modules`) fails there.
+  It already did in the integrate folder, which also never had them. A `lanes.setup`-style step
+  run in the scratch folder is the upgrade.
+- An agent that forges a refresh of exactly the vouched pair while the supervisor's own cutting
+  acquire runs (between its refresh and the read after it, under the worktree lock) is still
+  vouched. Closing it needs `worktree_isolation` to report the refresh commit it made.
+- A merge redone 3 times because acquires kept refreshing during its build fails the attempt
+  (counted as a merge failure, so it is recut once, then parks).
+
+**For later tickets**
+
+- Ticket 11: on a parked "moved outside the supervisor" run, the integration branch may hold
+  work the supervisor never merged (the reviewer's probe: `src/evil.py` on the branch after the
+  agent moved the base ref too, so a landing diff against `refs/tower/<goal>/base` does not show
+  it). Landing must diff against the base `lane_registry.vouched(integrate)[1]`, never the ref.
+- Ticket 17 (docs): `verify.build` for a lane merge runs in a scratch checkout of the merged tree,
+  without the worktree lock.
 
 ## Review findings (round 1, single review)
 

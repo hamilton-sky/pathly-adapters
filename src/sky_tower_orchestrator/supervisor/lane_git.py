@@ -182,19 +182,6 @@ def cut_of(folder: str, integrate: str) -> str | None:
     return merge_base(folder, head, target)
 
 
-def refreshes(folder: str, known: Sequence[str], head: str, base: str) -> bool:
-    """True when ``head`` and ``base`` are ``known`` (head, base), or a refresh of them: a merge
-    of that head and a new base commit cut on that base, with the tree merging them makes.
-    """
-    if head == known[0]:
-        return base == known[1]
-    return (
-        parents(folder, head) == [known[0], base]
-        and parents(folder, base) == [known[1]]
-        and merge_tree(folder, known[0], base) == tree_of(folder, head)
-    )
-
-
 def merge_trees(folder: str, a: str, b: str) -> tuple[str | None, list[str], Done]:
     """``(tree, [], run)``: the tree merging the commits ``a`` and ``b`` makes
     (``merge-tree --write-tree``, :func:`sealed`); ``(None, conflicting paths, run)`` when they
@@ -280,6 +267,16 @@ def tree_without(
         if read is None or read.returncode or reset is None or reset.returncode:
             return None
         return out(sealed(folder, "write-tree", index=index))
+
+
+def checkout_tree(folder: str, tree_id: str, dest: str) -> Done:
+    """Write the files of ``tree_id`` into the empty folder ``dest`` through a private index
+    (:func:`sealed`): a checkout made from ``folder``'s objects alone."""
+    with tempfile.TemporaryDirectory(prefix="tower-lane-") as scratch:
+        index = os.path.join(scratch, "index")
+        return sealed(
+            folder, "read-tree", "--reset", "-u", tree_id, index=index, work_tree=dest
+        )
 
 
 def index_tree(folder: str) -> str | None:
