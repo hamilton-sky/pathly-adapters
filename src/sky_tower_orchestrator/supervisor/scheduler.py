@@ -176,6 +176,8 @@ def scheduler_loop(
             wait_turn = getattr(isolation, "wait_turn", None)
             if wait_turn is not None and not wait_turn(ws, abort_check):
                 raise RuntimeError("aborted while waiting for an overlapping task")
+            if abort_check and abort_check():
+                raise RuntimeError("aborted before the spawn")
             outcome = spawn_fn(
                 state,
                 instructions,
@@ -345,7 +347,10 @@ def scheduler_loop(
                 pass
 
     # An abort leaves tasks in flight: release their leases (as failed) so an isolation's
-    # process-wide records (mixed lanes' placements) do not outlive the drain.
+    # process-wide records (mixed lanes' placements) do not outlive the drain. A task still
+    # running in the shared tree loses its placement here while its agent lives until the
+    # abort kills its terminal, so another goal may claim that tree in the window; a task
+    # still waiting its turn is woken and does not spawn (lane_registry.wait_turn).
     for ws in workspaces.values():
         try:
             isolation.release(ws, success=False)

@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -568,6 +568,31 @@ Proof (fresh, after the last edit, each exit 0): `test_mixed_isolation.py` +
 `check_file_size.py` "none new, none grown" (`scheduler.py` 380); `gen_test_index.py --check` clean
 after regenerating the two indexes. Studio files untouched this round, so the vitest/typecheck
 checks were not re-run.
+
+**Review fixes (round 5)** (work started at `7bd0056`; test-only commit `72b5dac`)
+
+1. blocker (a task waiting its turn spawned after an abort): `lane_registry.wait_turn` now
+   returns False when `key`'s placement disappears while it waits (the abort release removed
+   it) and checks `stop()` again after every wake before it may return True; a key unknown or
+   not shared on entry still returns True as before. `scheduler._worker` also checks
+   `abort_check()` after `wait_turn` and before `spawn_fn`, and fails the attempt without
+   spawning. Test: `test_a_task_waiting_its_turn_never_spawns_after_an_abort` (another goal's
+   shared placement holds `src/shared.py`, the waiter overlaps it, a quick disjoint task's spawn
+   sets the abort): failed at `72b5dac` with the waiter's run id in `spawned`, now passes (3 of 3
+   runs). The reviewer's probe `/tmp/rv03r4/probe_abort_waiter.py` now prints
+   `waiter spawns after abort: []`.
+2. minor (abort release frees a still-running shared task's placement): comment added above the
+   abort release loop in `scheduler_loop`: the agent lives until the abort kills its terminal,
+   so another goal may claim that tree in the window; a waiting task is woken and does not spawn.
+
+Proof (fresh, after the last edit, each exit 0): `test_mixed_isolation.py` 9 passed (3 runs);
+`test_lane_groups.py`, `test_spawn_workspace.py`, `test_run_history_identity.py`,
+`test_pty_host_project_root.py`, `test_worktree_isolation.py`, `test_isolation.py`,
+`test_parallel_states_schema.py`, `test_fan_out.py` and `tests/consistency` 206 passed;
+`tests/runner_supervisor tests/dag_goals` 871 passed; `check_file_size.py` "none new, none grown"
+(`scheduler.py` 387, `lane_registry.py` 161); `black --check src/ tests/` clean; mypy on the two
+changed modules clean; `gen_test_index.py --check` clean after regenerating
+`tests/dag_goals/INDEX.md`. Studio files untouched, so the vitest/typecheck checks were not re-run.
 
 ## Review findings (round 1, floor guard)
 

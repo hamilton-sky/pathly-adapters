@@ -78,11 +78,16 @@ def wait_turn(
     key: str, stop: Optional[Callable[[], bool]] = None, poll: float = 0.5
 ) -> bool:
     """Block until no shared placement placed before ``key``'s overlaps it. True when it may
-    run (also when ``key`` is unknown or not shared), False when ``stop()`` said to stop.
+    run (also when ``key`` is unknown or not shared on entry), False when ``stop()`` said to
+    stop or ``key``'s placement was removed while it waited (its lease was released, e.g. by
+    an abort): a task woken that way must not spawn.
     """
+    waited = False
     with _turn:
         while True:
             mine = _placements.get(key)
+            if waited and (mine is None or (stop is not None and stop())):
+                return False
             if not mine or mine.get("place") != SHARED:
                 return True
             if not _shared_overlaps(mine, before=mine["seq"]):
@@ -90,6 +95,7 @@ def wait_turn(
             if stop is not None and stop():
                 return False
             _turn.wait(poll)
+            waited = True
 
 
 def remove(key: str) -> dict | None:
