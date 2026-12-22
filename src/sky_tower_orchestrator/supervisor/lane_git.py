@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import tempfile
 from typing import Optional, Sequence
 
 from sky_tower_orchestrator.proof import tree
@@ -96,6 +97,33 @@ def rev_parse(folder: str, rev: str) -> Done:
     return run(folder, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
 
 
+def tree_of(folder: str, rev: str) -> str | None:
+    """The tree id of ``rev``, or None."""
+    return out(run(folder, "rev-parse", "--verify", "--quiet", f"{rev}^{{tree}}"))
+
+
+def parents(folder: str, rev: str) -> list[str]:
+    """The parent commit ids of ``rev`` (``[]`` for a root commit or an unreadable one)."""
+    return (out(run(folder, "rev-list", "--parents", "-n", "1", rev)) or "").split()[1:]
+
+
+def is_ancestor(folder: str, ancestor: str, rev: str) -> bool:
+    """True when ``ancestor`` is ``rev`` or one of its ancestors."""
+    done = run(folder, "merge-base", "--is-ancestor", ancestor, rev)
+    return done is not None and done.returncode == 0
+
+
+def merge_base(folder: str, a: str, b: str) -> str | None:
+    return out(run(folder, "merge-base", a, b))
+
+
+def merge_tree(folder: str, a: str, b: str) -> str | None:
+    """The tree ``git merge`` of ``a`` and ``b`` makes (``merge-tree --write-tree``), or None
+    when they conflict or git cannot tell."""
+    text = out(run(folder, "merge-tree", "--write-tree", a, b))
+    return text.splitlines()[0] if text else None
+
+
 def update_ref(root: str, ref: str, oid: str) -> Done:
     return run(root, "update-ref", ref, oid)
 
@@ -140,6 +168,34 @@ def commit_tree(root: str, tree_id: str, parents: Sequence[str], message: str) -
     for parent in parents:
         args += ["-p", parent]
     return run(root, *IDENTITY, *args, "-m", message)
+
+
+def tree_without(
+    folder: str, tree_id: str, base: str, paths: Sequence[str]
+) -> str | None:
+    """``tree_id`` with each of ``paths`` put back as it is in the commit ``base`` (gone when
+    ``base`` has none), written through a private index; None when git fails."""
+    if not paths:
+        return tree_id
+    with tempfile.TemporaryDirectory(prefix="tower-lane-") as scratch:
+        index = os.path.join(scratch, "index")
+        read = tree._git_run(folder, "read-tree", tree_id, index=index)
+        specs = [":(literal)" + path for path in paths]
+        reset = tree._git_run(folder, "reset", "-q", base, "--", *specs, index=index)
+        if read is None or read.returncode or reset is None or reset.returncode:
+            return None
+        return out(tree._git_run(folder, "write-tree", index=index))
+
+
+def point_branch(folder: str, branch: str, commit: str) -> Done:
+    """Move ``branch`` to ``commit`` and make it the checkout of the worktree ``folder``, with
+    its index read from ``commit`` (the files are not touched)."""
+    ref = f"refs/heads/{branch}"
+    for args in (("update-ref", ref, commit), ("symbolic-ref", "HEAD", ref)):
+        done = run(folder, *args)
+        if done is None or done.returncode != 0:
+            return done
+    return run(folder, "reset", "-q")
 
 
 # ── merges ───────────────────────────────────────────────────────────────────

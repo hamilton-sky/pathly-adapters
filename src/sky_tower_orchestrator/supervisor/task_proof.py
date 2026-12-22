@@ -41,7 +41,7 @@ from sky_tower_orchestrator.proof import floor, tree
 from sky_tower_orchestrator.proof.checks import run_task_checks
 from sky_tower_orchestrator.proof.command import clip_to
 
-from . import lane_workspace
+from . import lane_registry, lane_workspace
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
 from .task_footprint import (
@@ -321,6 +321,7 @@ def _prove(
     except Exception:
         logger.warning("task_proof: could not record %s", run_id, exc_info=True)
     if not verdict.error:
+        lane_registry.prove(run_id, after)  # the tree lane_merge merges
         return outcome
     logger.info("task_proof: %s failed its proof", run_id)
     failed = dict(outcome) if isinstance(outcome, dict) else {}

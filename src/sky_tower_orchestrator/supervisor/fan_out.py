@@ -269,6 +269,9 @@ def _drain(
             return True
         return bool(getattr(state, "_abort_flag", False))
 
+    # A park an earlier drain of this run left behind (the run ended another way) is stale.
+    lane_registry.take_park(getattr(state, "run_id", "") or "")
+
     def _drain_once(tracker=None):
         return drain_frontier(
             state,

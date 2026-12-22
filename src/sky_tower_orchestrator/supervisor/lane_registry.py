@@ -14,11 +14,15 @@ restart like ``file_claims``.
 ``lane_merge`` keeps each goal's merge queue here: a task joins it ``waiting``, takes the goal's
 merge lock ``merging`` and leaves it ``merged``, ``failed`` (``merge_history`` keeps the order,
 bounded), with the count of failed merges per task; and the park of an FSM run whose task failed
-its merge twice, which ``fan_out``'s abort predicate reads and ``orchestrator_stage`` takes.
+its merge twice, which ``fan_out``'s abort predicate reads and ``orchestrator_stage`` takes;
+the integration head the supervisor last vouched for, per integration worktree; the tree each worktree task
+was proven on (``task_proof`` records it, ``lane_merge`` merges it); and the latest shared
+placements, so ``lane_merge`` knows every shared task that ran during a worktree task's attempt.
 """
 
 from __future__ import annotations
 
+import os
 import threading
 from collections import deque
 from typing import Callable, Optional
@@ -41,6 +45,10 @@ _parks: dict[str, dict] = {}
 # Parks have a lock of their own: ``parked`` is read by an abort predicate, which ``wait_turn``
 # calls while it holds ``_lock``.
 _park_lock = threading.Lock()
+_vouched: dict[str, str] = {}
+_proven: dict[str, str] = {}
+# (seq, project_root, files) of the latest shared placements.
+_shared_log: deque[tuple[int, str, list]] = deque(maxlen=1000)
 
 # How many merge steps ``merge_history`` keeps per goal.
 _HISTORY_LIMIT = 1000
@@ -53,6 +61,14 @@ def _store(key: str, placement: dict) -> None:
     """Record ``placement`` (``_lock`` held), stamped with its place in line (``seq``)."""
     _seq[0] += 1
     _placements[key] = {**placement, "seq": _seq[0]}
+    if placement.get("place") == SHARED:
+        _shared_log.append(
+            (
+                _seq[0],
+                str(placement.get("project_root")),
+                list(placement.get("files") or []),
+            )
+        )
     if placement.get("place") == WORKTREE and placement.get("goal_id"):
         _unlanded.setdefault(str(placement["goal_id"]), set()).add(
             str(placement.get("task_id") or "")
@@ -121,6 +137,7 @@ def remove(key: str) -> dict | None:
     """Drop ``key``'s placement and refusal; return the placement (None when absent)."""
     with _lock:
         _refused.pop(key, None)
+        _proven.pop(key, None)
         placement = _placements.pop(key, None)
         _turn.notify_all()
         return placement
@@ -185,6 +202,56 @@ def placement(key: str) -> dict | None:
     with _lock:
         found = _placements.get(key)
         return dict(found) if found is not None else None
+
+
+def shared_mark() -> int:
+    """A mark for :func:`shared_since`: the latest placement's place in line."""
+    with _lock:
+        return _seq[0]
+
+
+def shared_since(project_root: str, mark: int) -> list[list[str]] | None:
+    """The ``files`` of each task placed in ``project_root``'s shared tree after ``mark`` or
+    running there now; None when the record no longer reaches back to ``mark``."""
+    with _lock:
+        if len(_shared_log) == _shared_log.maxlen and _shared_log[0][0] > mark + 1:
+            return None
+        found = [
+            files
+            for seq, root, files in _shared_log
+            if seq > mark and root == project_root
+        ]
+        return found + [
+            list(p.get("files") or [])
+            for p in _placements.values()
+            if p.get("place") == SHARED and p.get("project_root") == project_root
+        ]
+
+
+def prove(key: str, tree_id: str | None) -> None:
+    """Record the tree ``key``'s worktree task was proven on (other placements are ignored)."""
+    with _lock:
+        found = _placements.get(key)
+        if tree_id and found is not None and found.get("place") == WORKTREE:
+            _proven[key] = tree_id
+
+
+def take_proven(key: str) -> str | None:
+    """The tree ``key``'s attempt was proven on, cleared once read; None when none was."""
+    with _lock:
+        return _proven.pop(key, None)
+
+
+def vouch(integrate: str, head: str) -> None:
+    """The supervisor left the integration worktree ``integrate`` at ``head``."""
+    with _lock:
+        _vouched[os.path.realpath(integrate)] = head
+
+
+def vouched(integrate: str) -> str | None:
+    """The head the supervisor last vouched for in ``integrate``, or None."""
+    with _lock:
+        return _vouched.get(os.path.realpath(integrate))
 
 
 # ── the merge queue ──────────────────────────────────────────────────────────

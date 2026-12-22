@@ -1,7 +1,7 @@
 # Story 3: Worktree tasks are proven in their worktree and merge one at a time behind the build gate
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 03
 Test first: yes
 Level: 3
@@ -231,6 +231,110 @@ the project root, and `test_lane_merge.py` failed on the missing `lane_registry`
   `waiting`/`merging`) and `merge_history`.
 - Ticket 17 (docs): `src/sky_tower_orchestrator/CLAUDE.md` does not describe `lane_merge`, the
   per-worktree proof or `error_kind: lane_merge` (not in this ticket's `Touches:`).
+
+### Round 1 rework (review findings, round 1)
+
+Work started at `dfff764`; test-only commit `066b69a` (at it: 10 of 26 failed in the two test
+files: the probe's decoy branch merged `src/evil.py`, both integration tampers were not parked,
+exempt files were merged, a stale park stopped the next drain and survived an abort, the
+project-tree writes passed, and a check block's file was merged).
+
+**Built**
+
+- `supervisor/lane_merge.py` (360 lines): builds the task commit itself (`_task_commit`, `_cut`),
+  checks the integration head before each merge (`_moved`, `_refreshed`), watches the project
+  tree around a worktree attempt (`_Watch`, `_footprint`).
+- `supervisor/lane_git.py`: `tree_of`, `parents`, `is_ancestor`, `merge_base`, `merge_tree`,
+  `tree_without` (a private index), `point_branch`.
+- `supervisor/lane_registry.py`: `prove`/`take_proven` (the proven tree), `vouch`/`vouched` (per
+  integration worktree), `shared_mark`/`shared_since` (a bounded log of shared placements).
+- `supervisor/task_proof.py` (398 lines): records the proven after snapshot (`lane_registry.prove`)
+  when the proof passes; nothing else.
+- `supervisor/task_footprint.py` (391 lines): `outside` split into `outside` + `unexplained`
+  (same filter, any covering set).
+- `supervisor/orchestrator_stage.py`, `supervisor/fan_out.py` (368 lines): park lifecycle.
+- Tests: `tests/dag_goals/test_lane_merge.py` (16), `tests/dag_goals/test_task_proof_worktree.py`
+  (10), `tests/dag_goals/INDEX.md` regenerated.
+
+**Review fixes**
+
+1. blocker (merged commit not the proven work): the supervisor never merges the agent's refs. It
+   takes the tree `task_proof` proved (`lane_registry.take_proven`; a fresh snapshot only when the
+   proof failed open), builds a commit with `commit-tree` whose parent is the integration commit
+   the worktree builds on (its `HEAD` when that is on the integration branch, else the merge base),
+   points `tower/<goal>/<task>` at it and makes it the worktree's checkout (`point_branch`), and
+   merges that commit id. Tests: `test_the_merge_takes_the_proven_tree_not_the_branch_the_agent_left`
+   (the reviewer's probe: decoy branch), `test_the_merge_ignores_a_branch_ref_the_agent_moved`,
+   `test_the_merge_takes_the_tree_the_task_was_proven_on` (a check block's file written after the
+   after snapshot is not merged).
+2. major (integration head moved outside the supervisor): `lane_registry` keeps the head the
+   supervisor vouched for, per integration worktree (the first look before the first agent
+   spawns, then after every merge). Before each merge, under both locks, `_moved` accepts the head
+   only when it equals that one or is ahead of it by refresh commits alone (two parents, the second
+   on the goal's base chain, the tree equal to `git merge-tree --write-tree` of the parents); it
+   also refuses a worktree not on the integration branch or with staged changes. Anything else
+   fails the attempt with `## Merge` and parks the run at once (`lane_merge`, no recut).
+   Tests: `test_an_integration_branch_moved_outside_the_supervisor_parks_the_run[commit|update-ref]`,
+   `test_a_refresh_of_the_integration_branch_between_merges_does_not_park`.
+3. major (worktree agent writing into the project root): `lane_merge.wrap` snapshots the project
+   tree before a worktree attempt and after it reports success, and fails it with `## Footprint`
+   on each changed path no shared task running during the attempt declared (`lane_registry`'s
+   shared log + the ones running at the start; board home and builder writes left out as in the
+   footprint; fails open when a shared task claims everything or the log no longer reaches back).
+   It lives in `lane_merge`, not `task_proof._judge`: `task_proof.py` has no room (398 of 400),
+   and a new helper module would be a second file outside `Touches:`. Tests:
+   `test_a_worktree_task_that_writes_into_the_project_tree_fails_its_footprint`,
+   `test_a_project_tree_path_a_running_shared_task_declared_is_not_charged`. The second half of
+   the finding (a shared task running at the same time is still charged with those paths by its
+   own proof) is not changed: a shared tree cannot tell which agent wrote a path; both fail once.
+4. minor (worktree lock held through `verify.build`): **not fixed.** Releasing the lock during the
+   build leaves the integration worktree in a stopped `--no-commit` merge while an `acquire` may
+   refresh it (`git merge` there), which fails, refuses that lease and parks the run. A fix needs
+   `worktree_isolation.py` to wait for a merge in progress, or the build to run in a scratch
+   checkout; both are outside `Touches:`.
+5. minor (parks outliving the run): `orchestrator_stage` takes the park before any way out of the
+   loop (also on abort and on waiting tasks), and `fan_out._drain` drops a park an earlier drain
+   of the same run left. Tests: `test_a_park_is_cleared_when_the_run_is_aborted`,
+   `test_a_stale_park_does_not_stop_the_next_drain_of_the_run`.
+6. minor (`git add -A` merging exports/feedback/tsbuildinfo): `commit_all` is no longer used by
+   the merge; the task tree drops each changed path that is under the board home or a builder
+   write and that the task does not declare (`lane_git.tree_without`, a private index), so they
+   stay in the worktree only. Tests: `test_files_the_footprint_lets_through_are_not_merged`,
+   `test_a_task_that_only_wrote_exempt_files_merges_nothing`. Ignored files (htmlcov when the
+   project ignores it) were never in a snapshot.
+
+The second-conflict test planted its conflict by committing in the integration worktree, which is
+now a tamper (fix 2); it now gets a real second conflict from a third task that merges the same
+line while the retry runs.
+
+**Proof** (fresh, after the last edit)
+
+- `python -m pytest tests/dag_goals/test_task_proof_worktree.py -q -p no:cacheprovider`: 10 passed.
+- `python scripts/check_file_size.py`: "1094 source files checked; 16 known over 400 lines, none
+  new, none grown", exit 0.
+- `python -m pytest tests/dag_goals/test_lane_merge.py -q -p no:cacheprovider`: 16 passed (4 runs).
+- `python -m pytest tests/dag_goals tests/runner_supervisor tests/fsm_flows tests/consistency -q -p
+  no:cacheprovider`: 1718 passed, 9 skipped, exit 0.
+- `black --check src/ tests/`, mypy on the 7 changed modules, `lint-imports`, bandit on
+  `lane_merge`/`lane_git`/`lane_registry`, `gen_test_index.py --check`: clean.
+
+**Shortcuts taken**
+
+- A refresh-shaped forgery (a merge whose second parent an agent put on the base chain, with
+  `refs/tower/<goal>/base` moved too) passes `_moved`; closing it needs `worktree_isolation` to
+  report each refresh to `lane_registry` (outside `Touches:`).
+- The project-tree watch charges a worktree task with any undeclared change in the project tree
+  during its attempt, also one made by something that is not a lane task (another executor, a
+  shared task's check output), and a charged path is not carried to the next attempt the way
+  `task_footprint.carry` does for shared tasks.
+- The vouched heads, proven trees and shared log are in memory like the rest of `lane_registry`.
+
+**For later tickets**
+
+- Tickets 11 and 13: landing or removing an integration branch must call
+  `lane_registry.vouch(integrate_dir, new_head)` (or drop the entry) or the next merge parks as a
+  move outside the supervisor.
+- Ticket 17 (docs): also describe the vouched integration head and the project-tree watch.
 
 ## Review findings (round 1, single review)
 
