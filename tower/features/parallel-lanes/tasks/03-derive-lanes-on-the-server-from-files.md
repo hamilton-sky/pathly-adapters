@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -569,6 +569,28 @@ QUALITY
 5. minor worktree_isolation.py (acquire): os.path.isdir(path) treated as "worktree exists"; a leftover plain folder would be handed back. Check `worktree list --porcelain`, else recreate.
 6. minor studio/src/main/ipc/terminal.ts (terminal:register-runner): projectRoot goes into SKY_TOWER_PROJECT_ROOT without the isValidCwd check cwd gets. Validate or drop.
 7. minor lane_partition.py (max_concurrency): pre-existing LaneIsolation counting (ready lanes minus running) can make a new disjoint task wait; noted only.
+
+LEVEL: 3
+REVIEW: FAIL
+
+## Review findings (round 3, single review)
+
+Review round 2 of ticket 03 ($END = eb3e144 = HEAD). Worktree unchanged; probes in /tmp/rv03r3.
+
+SPEC
+- Part A (test_lane_groups, check_file_size, tests/runner_supervisor + tests/dag_goals): MET (conductor)
+- Part B (test_spawn_workspace, tests/db/test_run_history_identity): MET (conductor)
+- Part C (test_pty_host_project_root, vitest spawnEnv, studio typecheck, tsc node config): MET (conductor)
+- Part D (test_worktree_isolation, test_isolation): MET (conductor)
+- Part E (test_mixed_isolation, test_parallel_states_schema + test_fan_out): MET (conductor); re-ran 25 passed.
+- acceptance: Story 2 tests assuming goal-loop defaults to mixed are ticket 11's; Stories 5-7 later. Not charged.
+- round 1 floor finding: fixed. Round 2 findings 1-6: fixed (wait_turn; lazy __getattr__ imports verified in fresh interpreters; claim_shared under one lock; integration branch reused; worktree list --porcelain check; validProjectRoot). 7 noted only.
+- scope: OK. test first: OK (0748f6c, 94662da before eb3e144).
+
+QUALITY
+1. major supervisor/mixed_isolation.py + lane_registry.py (with scheduler.py abort path): an aborted drain leaves its placements in the process-wide lane_registry forever; a later overlapping task waits in wait_turn forever (non-git) or is pushed to a worktree as "overlaps a running task" (git). scheduler_loop breaks on abort (abort_check / _ABORT_SENTINEL) without isolation.release for in-flight workspaces. Probe /tmp/rv03r3/leak.py: goal1 task A files ["x.py"] placed shared, never released; new drain task B files ["x.py"] still blocked in wait_turn after 5 s. Fix: on abort release every lease still in workspaces (success=False), or have the mixed drain drop its own _leases at drain end; test: abort mid-drain, then shared_running(root) empty and a new overlapping task not blocked.
+2. minor worktree_isolation.py (_is_worktree / acquire): realpath compare lets a symlink at .sky-tower/lanes/<goal>/<task> pointing to another worktree pass and be handed back as cwd. Fix: refuse a symlink (os.path.islink) and move it aside.
+3. minor isolation.py: lazy __getattr__ instead of bottom import is a reasonable deviation; no change.
 
 LEVEL: 3
 REVIEW: FAIL
