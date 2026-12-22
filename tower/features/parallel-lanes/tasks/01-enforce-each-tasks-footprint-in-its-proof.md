@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -331,5 +331,25 @@ QUALITY
 4. minor (architect ruling, noted only): strays seen while windows overlapped are not carried; ticket 09's per-task worktrees close the gap.
 
 Level 3 probes: files entries; others; storage/board-home prefix; builder-writable paths; index bits (edit and non-sparse deletion caught); retry ordering/takeover (fixed, tested); the agent's own outcome (finding 1); writes between attempts (2); control-char path names (escaped, capped); overlap timing (as ruled).
+
+REVIEW: FAIL
+
+## Review findings (round 3, single review)
+
+Range reviewed 65c11fd..3469ecc ($END = HEAD). Read the ticket at base plus sections after the Answer heading; not the Answer. Worktree clean; /tmp/ffrev01 removed.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Each case has its own test through wrap on a real repo.
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py 399 lines.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Story 1 acceptance (one run): 3 passed; test 2's attempts check is the tester's per the po. gen_test_index --check up to date.
+- scope: OK. test first: OK (ceabe96; 9ca0aa2 then 3469ecc).
+
+QUALITY
+1. major src/sky_tower_orchestrator/supervisor/task_proof.py (`wrap`, the `_parked_on_question` return): a stray can still be laundered through an attempt that asks a question. An attempt that reports success and asked a question is parked and returned unproven, so neither charge nor remember runs; after the answer the next attempt's fresh before snapshot already holds the stray, and it passes. The agent decides whether to ask. Reproduced with wrap over a real repo (patching _parked_on_question to park only attempt 1): attempt 1 writes src/app.py and src/stray.py, returns success (parked); attempt 2 writes nothing, returns success; src/stray.py remains, no ## Footprint raised. Fix: in the parked branch, call remember (or charge) before returning so strays are carried without proving the attempt; add a park-then-retry test. (Consider recording on every exit path of a lone attempt, so no further route stays open.)
+2. minor task_footprint.py (`carry`): others_ran counts any window opened in the same root between attempts, including a task with no files or files not covering the path. Drop only when a task that opened in the gap declared a covering path.
+3. minor task_footprint.py (`remember`): runs only on a self-reported failure; if the spawn raises, nothing is recorded. Low risk.
+
+Level 3 probes: files entries (., /, dir, none); others/overlap (as ruled); storage/board-home/builder-writable; index bits (caught); own outcome (closed); asking a question to get parked (finding 1); writes between attempts (2); control chars (escaped, capped); carry record size (bounded 1000).
 
 REVIEW: FAIL
