@@ -4,7 +4,7 @@
 
 Adapter install/setup, stitch & compose, skill composition / round-trip / export, plugin manifests.
 
-28 test file(s).
+29 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Adapter install/setup, stitch & compose, skill composition / round-trip / export
 | `test_adopt.py` | Adopting untracked tower-* skill dirs into the manifest | 16 |
 | `test_board_search_fragment.py` | The board-search fragment — an agent's own query back to the board | 9 |
 | `test_cli_discovery.py` | Dual-root feature discovery for the tower-* CLI shortcuts (storage-restructure) | 6 |
+| `test_cli_help_flags.py` | `--help` on the small tower-* commands prints their usage and exits 0 | 2 |
 | `test_codex_plugin_config.py` | covers install codex plugin writes real marketplace and config; install codex plugin is idempotent; install codex plugin refreshes marketplace with codex cli; … | 8 |
 | `test_compose.py` | Tests for the skill-fragment composition resolver + validator | 62 |
 | `test_e2e_install.py` | End-to-end tests for the install_cli install/uninstall flow via subprocess | 9 |
