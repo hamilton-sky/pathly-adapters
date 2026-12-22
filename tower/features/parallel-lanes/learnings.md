@@ -15,3 +15,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (01) `git ls-files -o -i --directory` collapses the folders below a self-ignoring `.venv/.gitignore` (`*`) to `.venv/lib/`, so a rule that looks only at a `.gitignore`'s own parent folder does not charge an honest virtualenv's nested files.
 - (03) A drain test without network spends ~10 s in the first `build_task_prompt` of the process retrying the embedding model download (3 attempts, under a lock), which serialises the first spawns; stub `runner.embeddings.embed` (and `embed_async`) in a timing test.
 - (03) `fsm.state.validate_flow_dict` warns "Missing agent contract" in the lane worktree, so assert on the warnings you mean, not `== []`.
+- (03) Under the lane worktree, a plain `python -c 'import sky_tower_orchestrator...'` loads the editable install from the integrate folder; use `PYTHONPATH=src` (pytest already has `pythonpath = src`).

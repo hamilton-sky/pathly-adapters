@@ -13,7 +13,10 @@ The integration base is a commit of the project's working tree (``proof.tree.sna
 ``commit-tree -p HEAD``), so a worktree sees uncommitted and untracked work. Before each later new
 worktree the base is refreshed: a new snapshot commit whose parent is the previous base is merged
 (``--no-ff``) into the integration worktree, so a worktree task sees the project tree's work done
-since. A refresh that conflicts is aborted and raises :class:`LaneMergeConflict`. The project's
+since. A refresh that conflicts is aborted and raises :class:`LaneMergeConflict`. An integration
+branch that exists is never reset: when its folder is gone it is checked out again as it is, so
+merged work that has not landed survives. A folder at a lane path that git does not list as a
+worktree is moved aside (``<path>.stale-<n>``), never handed back or deleted. The project's
 ``HEAD``, index and branch are never touched. Every git command goes through ``lane_git``.
 """
 
@@ -89,6 +92,22 @@ class WorktreeIsolation:
             raise WorktreeUnavailable(f"{what} failed: {_stderr(done)}")
         return (done.stdout or b"").decode("utf-8", "surrogateescape").strip()
 
+    def _is_worktree(self, path: str) -> bool:
+        """True when ``path`` is a folder git lists as one of the repo's worktrees."""
+        real = os.path.realpath(path)
+        return os.path.isdir(path) and real in lane_git.worktree_paths(self._root)
+
+    def _clear_leftover(self, path: str) -> None:
+        """Move a folder at ``path`` that is not a worktree aside (``<path>.stale-<n>``), so a
+        worktree can be added there; its files are kept, never deleted."""
+        if not os.path.lexists(path):
+            return
+        n = 1
+        while os.path.lexists(f"{path}.stale-{n}"):
+            n += 1
+        logger.warning("worktree_isolation: %s is not a worktree; moved aside", path)
+        os.replace(path, f"{path}.stale-{n}")
+
     def _snapshot_commit(self, parent: str, message: str) -> str:
         snap = tree.snapshot(self._root)
         if snap is None:
@@ -97,9 +116,7 @@ class WorktreeIsolation:
         return self._git_ok(made, "git commit-tree")
 
     def _create_integration(self) -> None:
-        if os.path.isdir(self.integrate_dir):
-            lane_git.worktree_unlock(self._root, self.integrate_dir)
-            lane_git.worktree_remove(self._root, self.integrate_dir)
+        self._clear_leftover(self.integrate_dir)
         head = tree.head(self._root)
         if head is None:
             raise WorktreeUnavailable(f"{self._root} has no commit")
@@ -152,8 +169,21 @@ class WorktreeIsolation:
             )
         lane_git.ensure_excluded(self._root)
         previous = lane_git.out(lane_git.rev_parse(self._root, self.base_ref))
-        if previous and os.path.isdir(self.integrate_dir):
-            self._refresh_integration(previous)
+        branch = f"refs/heads/{self.integration_branch}"
+        has_branch = bool(lane_git.out(lane_git.rev_parse(self._root, branch)))
+        if not self._is_worktree(self.integrate_dir) and has_branch:
+            # The folder is gone but the branch may hold merged work that has not landed:
+            # check the branch out again as it is (never reset it), then refresh it.
+            self._clear_leftover(self.integrate_dir)
+            lane_git.worktree_prune(self._root)
+            self._git_ok(
+                lane_git.worktree_checkout(
+                    self._root, self.integrate_dir, self.integration_branch
+                ),
+                "git worktree add (integration)",
+            )
+        if self._is_worktree(self.integrate_dir):
+            self._refresh_integration(previous or str(tree.head(self._root)))
         else:
             self._create_integration()
         return self._git_ok(
@@ -176,9 +206,16 @@ class WorktreeIsolation:
         path = self.path_of(task_id)
         with self._lock:
             recut = task_id in self._recut
-            if not os.path.isdir(path) or recut:
+            exists = self._is_worktree(path)
+            if not exists or recut:
                 head = self._integration_head()
-                if recut and os.path.isdir(path):
+                if not exists:
+                    self._clear_leftover(path)
+                    lane_git.worktree_unlock(
+                        self._root, path
+                    )  # a missing, locked record
+                    lane_git.worktree_prune(self._root)
+                elif recut:
                     lane_git.worktree_unlock(self._root, path)
                     self._git_ok(
                         lane_git.worktree_remove(self._root, path),
@@ -205,7 +242,7 @@ class WorktreeIsolation:
         """Mark ``task_id`` so its next ``acquire`` cuts its worktree again from the current
         integration head. A task with no worktree is a no-op."""
         with self._lock:
-            if os.path.isdir(self.path_of(task_id)):
+            if self._is_worktree(self.path_of(task_id)):
                 self._recut.add(str(task_id))
 
     def release(self, ws: TaskWorkspace, *, success: bool) -> None:

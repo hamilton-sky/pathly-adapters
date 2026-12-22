@@ -172,6 +172,10 @@ def scheduler_loop(
         # The spawn reads the task's folder by run id (lane_workspace), not as an argument.
         _lane_workspace.bind(task_run_id, ws)
         try:
+            # An isolation may make a placed task wait for an overlapping one (mixed lanes).
+            wait_turn = getattr(isolation, "wait_turn", None)
+            if wait_turn is not None and not wait_turn(ws, abort_check):
+                raise RuntimeError("aborted while waiting for an overlapping task")
             outcome = spawn_fn(
                 state,
                 instructions,

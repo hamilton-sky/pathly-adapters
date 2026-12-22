@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -489,6 +489,56 @@ Work started at `b071a6c30f3345977e97489780f277d2ce92cc99`; test-only commit `07
 - Tests that run a drain should stub `runner.embeddings.embed` (see learnings): without network
   the first prompt build in a process spends ~10 s retrying the model download.
 
+
+**Review fixes (round 2)** (work started at `d3eac7c`; test-only commit `94662da`)
+
+1. blocker (runtime `WorktreeUnavailable` let an overlapping pair share the tree): a shared
+   placement that has no worktree to fall back on is still recorded, and waits on its worker
+   thread (`MixedIsolation.wait_turn` -> `lane_registry.wait_turn`, called by `scheduler._worker`
+   before the spawn when the isolation has it; stops on `abort_check`) until every overlapping
+   shared placement recorded before it is removed. After `_unavailable` is set the shared choice
+   still goes through the overlap check (`claim_shared`). Waiting cannot happen in `acquire`: the
+   earlier task's release runs on the same scheduler thread. Test:
+   `test_when_worktrees_fail_at_runtime_an_overlapping_pair_still_waits` (failed: the pair
+   overlapped; now they run one after the other, both in the root).
+2. major (circular import): the bottom-of-module imports in `isolation.py` became a module
+   `__getattr__` that imports `worktree_isolation`/`mixed_isolation` on first use, so
+   `from .isolation import WorktreeIsolation` still works. Test:
+   `test_each_module_imports_first_in_a_fresh_interpreter[worktree_isolation|mixed_isolation]`
+   (subprocess, `PYTHONPATH=src`).
+3. major (check-then-act across goals): `lane_registry.claim_shared(key, placement)` checks the
+   overlap and records under the one lock; `MixedIsolation.acquire` uses it for every shared
+   choice and goes to a worktree when it is refused. Test:
+   `test_two_goals_never_both_place_overlapping_tasks_in_the_shared_tree` (two goals, a barrier
+   and a slowed decision: before, both cwds were the root; now exactly one).
+4. minor (`add -B` dropped unlanded integration commits): when the integration folder is not a
+   worktree but `tower/<goal>/integration` exists, it is checked out again as it is
+   (`lane_git.worktree_checkout`, after `worktree prune`) and refreshed; `-B` is only used when the
+   branch does not exist. Test: `test_a_lost_integration_folder_keeps_the_branchs_unlanded_commits`.
+5. minor (a plain folder taken for a worktree): "exists" is now `git worktree list --porcelain`
+   (`lane_git.worktree_paths`) plus the folder; a leftover non-worktree folder is moved aside to
+   `<path>.stale-<n>` (kept, not deleted) and the worktree is added. `recut` uses the same check.
+   Test: `test_a_leftover_plain_folder_is_not_handed_back_as_a_worktree`.
+6. minor (unvalidated `projectRoot` in `terminal:register-runner`): new
+   `spawnEnv.validProjectRoot(value, isValidCwd)` keeps it only when it passes the cwd check, else
+   the env falls back to `cwd`. Test: `validProjectRoot` cases in `spawnEnv.test.ts`.
+7. minor (`LaneIsolation` counts ready lanes only): noted, not changed (pre-existing; the ticket
+   says `max_concurrency` counts the ready tasks' derived lanes).
+
+Proof (fresh, after the last edit, each exit 0): `test_lane_groups.py` 14 passed;
+`tests/runner_supervisor tests/dag_goals` 868 passed; `test_spawn_workspace.py`,
+`test_run_history_identity.py`, `test_pty_host_project_root.py`, `test_worktree_isolation.py`,
+`test_isolation.py`, `test_mixed_isolation.py`, `test_parallel_states_schema.py`, `test_fan_out.py`
+and `tests/consistency` 198 passed; `test_mixed_isolation.py` 3 more runs, 7 passed each;
+`npm --prefix studio run test -- spawnEnv` 12 passed; studio typecheck and the
+`tsconfig.node.json` tsc exit 0; `check_file_size.py` "none new, none grown" (`scheduler.py` 372,
+`terminal.py` untouched); black, mypy, lint-imports, bandit, `gen_test_index.py --check`
+(indexes regenerated), `check_no_mirror_reads.py` clean.
+
+Shortcuts: a waiting fallback task holds a worker slot while it waits (it was already claimed);
+`wait_turn` polls every 0.5 s besides the condition notify, so an abort is seen within that.
+For later tickets: `lane_registry` placements now carry a `seq` key; ticket 09 Part B's refused
+lease is still recorded as a shared placement (it waits its turn like any other before failing).
 
 ## Review findings (round 1, floor guard)
 

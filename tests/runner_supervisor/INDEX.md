@@ -44,4 +44,4 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_spawn_workspace.py` | A task spawns in its workspace's folder, with the main project root beside it (parallel-lanes) | 5 |
 | `test_supervisor.py` | Tests for sky_tower_orchestrator.supervisor (Conv 2 — Phases 5-7) | 28 |
 | `test_unfinished_task_outcome.py` | chief-autopilot 05: a single run that leaves its task unfinished is failed, and the task is freed | 7 |
-| `test_worktree_isolation.py` | `WorktreeIsolation` and `lane_git` on a real temporary git repo (parallel-lanes, Story 2) | 14 |
+| `test_worktree_isolation.py` | `WorktreeIsolation` and `lane_git` on a real temporary git repo (parallel-lanes, Story 2) | 17 |

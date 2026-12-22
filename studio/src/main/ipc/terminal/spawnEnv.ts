@@ -42,3 +42,9 @@ export function buildSpawnEnv(cwd: string, meta: SpawnEnvMeta | undefined, chief
   if (chiefHookSecret) env.SKY_TOWER_CHIEF_HOOK_SECRET = chiefHookSecret
   return env
 }
+
+/** A runner's `project_root` from the renderer, kept only when it passes the same check the
+ *  spawn `cwd` does (`isValid`, i.e. `isValidCwd`); anything else is dropped (→ cwd is used). */
+export function validProjectRoot(value: unknown, isValid: (dir: string) => boolean): string | undefined {
+  return typeof value === 'string' && value !== '' && isValid(value) ? value : undefined
+}

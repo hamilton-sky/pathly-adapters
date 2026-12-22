@@ -10,9 +10,13 @@ task of this goal that ran in a worktree and has not landed. Else it builds in t
 (``LaneIsolation``). Every placement is recorded in ``lane_registry``.
 
 Worktrees let overlapping tasks run at once, so :meth:`assign_lanes` gives every task its own lane.
-When the project cannot have worktrees (not a git repo with a commit: ``WorktreeUnavailable``),
-the reason is logged once and the overlap groups of ``lane_groups`` take over for the rest of the
-drain, so tasks that would have needed a worktree run in the shared tree one group at a time.
+When the project cannot have worktrees (not a git repo with a commit, or git failing to make one:
+``WorktreeUnavailable``), the reason is logged once and the overlap groups of ``lane_groups`` take
+over for the rest of the drain, so tasks that would have needed a worktree run in the shared tree
+one group at a time; a task already placed in the shared tree beside an overlapping one (the round
+the failure showed up, or another goal's task) waits in :meth:`wait_turn` until that one is done.
+The shared-tree decision is recorded atomically (``lane_registry.claim_shared``), so two goals'
+schedulers never both place overlapping tasks there.
 When the integration refresh conflicts (``LaneMergeConflict``), ``acquire`` does not raise into
 ``scheduler_loop``: it returns the project-root workspace and marks the lease refused in
 ``lane_registry`` with the reason.
@@ -148,43 +152,52 @@ class MixedIsolation:
         key = sched_run_id(task_id, int(task.get("attempts") or 0))
         if self._worktree is None:
             self._worktree = WorktreeIsolation(self._goal_id, root, self._max_workers)
+        placement = {
+            "run_id": getattr(state, "run_id", "") or "",
+            "project_root": root,
+            "goal_id": self._goal_id,
+            "task_id": task_id,
+            "text": str(task.get("text") or "")[:200],
+            "files": lane_groups.files_of(task),
+            "place": lane_registry.SHARED,
+            "path": root,
+            "branch": "",
+        }
         reason = "" if self._unavailable else self._worktree_reason(task, root)
-        place, ws = lane_registry.SHARED, None
-        if reason:
+        # Deciding "the shared tree" and recording it is one atomic step in the registry, so
+        # another goal's scheduler cannot place an overlapping task there in between.
+        if not reason and lane_registry.claim_shared(key, placement):
+            return self._lease(task_id, key, lane_registry.SHARED, task, state)
+        if self._unavailable is None:
             try:
                 ws = self._worktree.acquire(task, state)
-                place = lane_registry.WORKTREE
             except WorktreeUnavailable as exc:
                 self._note_unavailable(str(exc))
-                if self._overlaps_running(task_id, lane_groups.files_of(task), root):
-                    logger.warning(
-                        "mixed lanes: task %s runs in the shared tree beside an overlapping"
-                        " task (no worktree: %s)",
-                        task_id[:8],
-                        exc,
-                    )
             except LaneMergeConflict as exc:
                 lane_registry.refuse(key, str(exc))
-        if ws is None:
-            ws = self._shared.acquire(task, state)
-        worktree = place == lane_registry.WORKTREE and self._worktree is not None
-        branch = self._worktree.branch_of(task_id) if worktree else ""
-        lane_registry.add(
-            key,
-            {
-                "run_id": getattr(state, "run_id", "") or "",
-                "project_root": root,
-                "goal_id": self._goal_id,
-                "task_id": task_id,
-                "text": str(task.get("text") or "")[:200],
-                "files": lane_groups.files_of(task),
-                "place": place,
-                "path": ws.cwd,
-                "branch": branch,
-            },
-        )
+            else:
+                branch = self._worktree.branch_of(task_id)
+                placed = {**placement, "place": lane_registry.WORKTREE}
+                lane_registry.add(key, {**placed, "path": ws.cwd, "branch": branch})
+                self._leases[task_id] = (key, lane_registry.WORKTREE)
+                return ws
+        # The shared tree without a worktree to fall back on: the task waits in ``wait_turn``
+        # (on its worker thread) until every overlapping task placed there before it is done.
+        lane_registry.add(key, placement)
+        return self._lease(task_id, key, lane_registry.SHARED, task, state)
+
+    def _lease(
+        self, task_id: str, key: str, place: str, task: dict, state
+    ) -> TaskWorkspace:
         self._leases[task_id] = (key, place)
-        return ws
+        return self._shared.acquire(task, state)
+
+    def wait_turn(self, ws: TaskWorkspace, stop=None) -> bool:
+        """Called on the task's worker thread before the spawn: wait while an overlapping task
+        placed in the shared tree before it runs. False when ``stop()`` asked to stop.
+        """
+        key, _place = self._leases.get(ws.lease_id, ("", ""))
+        return lane_registry.wait_turn(key, stop) if key else True
 
     def release(self, ws: TaskWorkspace, *, success: bool) -> None:
         key, place = self._leases.pop(ws.lease_id, ("", lane_registry.SHARED))

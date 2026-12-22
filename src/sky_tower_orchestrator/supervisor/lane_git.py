@@ -51,6 +51,21 @@ def worktree_add(root: str, path: str, branch: str, commit: str) -> Done:
     return run(root, "worktree", "add", "-B", branch, path, commit)
 
 
+def worktree_checkout(root: str, path: str, branch: str) -> Done:
+    """``git worktree add <path> <branch>``: an existing branch, kept where it is."""
+    return run(root, "worktree", "add", path, branch)
+
+
+def worktree_paths(root: str) -> list[str]:
+    """The real paths of the worktrees ``git worktree list --porcelain`` names."""
+    prefix = "worktree "
+    return [
+        os.path.realpath(line[len(prefix) :])
+        for line in lines(worktree_list(root))
+        if line.startswith(prefix)
+    ]
+
+
 def worktree_remove(root: str, path: str) -> Done:
     """``git worktree remove --force <path>`` (an unlocked worktree, even with changes)."""
     return run(root, "worktree", "remove", "--force", path)

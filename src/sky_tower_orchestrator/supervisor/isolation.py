@@ -6,8 +6,9 @@ git worktree. The DB and the FSM server are shared by every isolation: a
 workspace carries the run's DB path and port, never a private one.
 
 ``WorktreeIsolation`` (``worktree_isolation.py``) and ``MixedIsolation``
-(``mixed_isolation.py``) live in their own modules and are imported at the
-bottom of this one, so ``isolation.<Name>Isolation`` names every strategy.
+(``mixed_isolation.py``) live in their own modules and are resolved lazily by
+this module's ``__getattr__``, so ``isolation.<Name>Isolation`` names every
+strategy without a circular import.
 
 See: tower/features/parallel-lanes/spec.md (Design, Interfaces)
 """
@@ -108,9 +109,23 @@ class SerialIsolation:
         return 1
 
 
-# Imported last: both modules import TaskWorkspace / LaneIsolation from this one.
-from .worktree_isolation import WorktreeIsolation
-from .mixed_isolation import MixedIsolation
+_LAZY = {
+    "WorktreeIsolation": "worktree_isolation",
+    "MixedIsolation": "mixed_isolation",
+}
+
+
+def __getattr__(name: str):
+    """Resolve ``WorktreeIsolation``/``MixedIsolation`` on first use: both modules import
+    ``TaskWorkspace``/``LaneIsolation`` from this one, so importing them here eagerly would
+    make whichever module is imported first fail on a circular import."""
+    module = _LAZY.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    from importlib import import_module
+
+    return getattr(import_module(f".{module}", __package__), name)
+
 
 __all__ = [
     "TaskWorkspace",
