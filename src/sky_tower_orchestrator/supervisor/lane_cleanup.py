@@ -3,7 +3,8 @@
 ``end_goal`` removes, for one goal: every worktree git lists under
 ``<root>/.sky-tower/lanes/<goal>/`` (unlocked first, then ``remove --force``), the branches
 ``tower/<goal>/*`` and the ref ``refs/tower/<goal>/base``, then the folder when it is empty, and
-prunes. ``keep_integration`` leaves ``tower/<goal>/integration`` (its worktree is still removed).
+prunes. ``keep_integration`` leaves ``tower/<goal>/integration`` and the base ref (its worktree
+is still removed), so a resume refreshes from the same pair.
 Nothing outside that folder and those names is touched: not the main worktree, not another
 goal's lanes, not a folder moved aside as ``<path>.stale-<n>``.
 
@@ -67,7 +68,8 @@ def _remove(root: str, goal: str, keep_integration: bool) -> list[str]:
             if _ok(lane_git.branch_delete(root, branch), f"deleting {branch}"):
                 removed.append(branch)
     ref = f"refs/tower/{goal}/base"
-    if lane_git.out(lane_git.rev_parse(root, ref)):
+    # A kept integration branch keeps its base too: a resume refreshes from that pair.
+    if not keep_integration and lane_git.out(lane_git.rev_parse(root, ref)):
         if _ok(lane_git.delete_ref(root, ref), f"deleting {ref}"):
             removed.append(ref)
     if os.path.isdir(goal_dir) and not os.path.islink(goal_dir):

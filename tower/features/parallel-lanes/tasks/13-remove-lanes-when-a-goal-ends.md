@@ -115,3 +115,9 @@ Follow-ups.
   cleanup; the sweep removes it at the next start.
 - `git worktree prune` (asked by the ticket) also drops the records of the person's own unlocked
   worktrees whose folder is missing.
+
+Review round 1 fix (direct, by the lead): when `keep_integration` keeps `tower/<goal>/integration`
+it now keeps `refs/tower/<goal>/base` too. Deleting it left the resume's refresh unvouched, so a
+resumed `lane_landing` run that cut new worktree tasks parked `lane_merge` on every resume (test
+`test_a_resume_after_a_lane_landing_park_runs_new_worktree_tasks_and_lands_them`). The start sweep
+keeps integration branches, so it keeps their base refs too.
