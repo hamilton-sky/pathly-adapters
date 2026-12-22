@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -606,3 +606,7 @@ Hardening (accepted per ruling):
 Level 3 probes: stdlib venv env passes; .venv/venv, cache names, CACHEDIR.TAG pass; htmlcov fails (1); own-folder-only rule works; root exempt only with pyvenv.cfg at root; forged marker body now charged; forged CACHEDIR.TAG/pyvenv.cfg hides (2, accepted).
 
 REVIEW: FAIL
+
+### Twelfth round (fixed directly by the conductor session)
+
+- Review finding 1 (coverage.py writes a self-ignoring `htmlcov/.gitignore`): `htmlcov` added to `_TOOL_NAMES` in `proof/tree.py`; new `coverage-html` case in `test_a_tool_cache_the_repo_does_not_ignore_writing_its_own_gitignore_passes` (failed at the test-only commit, passes now). `tests/dag_goals/test_task_footprint.py`: 62 passed; black, check_file_size and gen_test_index --check clean.

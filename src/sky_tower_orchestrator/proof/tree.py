@@ -72,7 +72,7 @@ IGNORED = "ignored "
 _IGNORES = ("-z", "-o", "-i", "--directory", "--exclude-standard", "--", ".gitignore")
 _TOOL_NAMES = frozenset(
     ".mypy_cache .pytest_cache .ruff_cache .tox .nox .hypothesis .import_linter_cache"
-    " __pycache__ .venv venv".split()
+    " __pycache__ .venv venv htmlcov".split()
 )
 
 # The config sections :func:`guard` reads: they decide what ``git add -A`` stages and how
