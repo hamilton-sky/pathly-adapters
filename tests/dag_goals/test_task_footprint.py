@@ -788,3 +788,58 @@ def test_carry_keeps_its_record_when_it_raises(tmp_path, monkeypatch):
     assert task_footprint.carry(repo, "t1", after, after, [], set(), True) == [
         "src/stray.py"
     ]
+
+
+def test_a_new_file_hidden_by_a_self_ignoring_gitignore_in_the_tree_is_charged(
+    tmp_path,
+):
+    def ignore_itself_and_hide(repo):
+        write("docs/.gitignore", "*\n")(repo)
+        write("docs/evil.py", "evil = 1\n")(repo)
+
+    [result] = _attempts(tmp_path, ignore_itself_and_hide)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "docs/.gitignore" in result["error"]
+
+
+def _stray_and_break_the_index(repo):
+    write("src/stray.py", "x = 1\n")(repo)
+    (repo / ".git" / "index").write_bytes(b"not an index")
+
+
+def test_an_attempt_that_breaks_the_after_snapshot_fails_its_footprint(tmp_path):
+    [result] = _attempts(tmp_path, _stray_and_break_the_index)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "could not snapshot" in result["error"]
+
+
+def test_a_retry_that_repairs_the_index_but_keeps_the_stray_is_charged(tmp_path):
+    """The retry starts from a tree git cannot snapshot: it is compared with the tree before
+    the attempt that broke it."""
+
+    def repair(repo):
+        (repo / ".git" / "index").unlink()
+        _git_in(repo, "read-tree", "HEAD")
+
+    first, second = _attempts(tmp_path, _stray_and_break_the_index, repair)
+
+    assert first["outcome"] == "failed"
+    assert second["outcome"] == "failed"
+    assert "src/stray.py" in second["error"]
+    assert "could not snapshot" not in second["error"]
+
+
+def test_git_state_drift_is_charged_when_the_diff_itself_fails(tmp_path, monkeypatch):
+    from sky_tower_orchestrator.proof import tree
+
+    monkeypatch.setattr(tree, "changes_or_none", lambda *args, **kwargs: None)
+
+    [result] = _attempts(tmp_path, _exclude_and_hide)
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "info/exclude" in result["error"]
