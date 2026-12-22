@@ -1,7 +1,7 @@
 # Story 3: Worktree tasks are proven in their worktree and merge one at a time behind the build gate
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 03
 Test first: yes
 Level: 3
@@ -505,6 +505,29 @@ QUALITY
 2. major supervisor/lane_git.py (run, used by merge/commit_merge): git hooks in the shared .git still run when the supervisor merges/commits. Probe test_hook: agent wrote executable <git-common-dir>/hooks/pre-commit running `git add src/evil.py` plus declared src/ok.py; merge commit after verify.build contains src/evil.py and is vouched. Fix: run lane git with hooks disabled for supervisor-made commits; consider agent-writable .git/config (merge drivers). Add a test.
 3. minor lane_merge.py: worktree lock held through verify.build (round 1 #4).
 4. minor lane_registry.py: _vouched never cleared, keyed by integrate path (goal short id); after ticket 13 removes lanes and the goal reruns, the stale vouch parks the run. Clear on integration worktree create/remove.
+
+LEVEL: 3
+REVIEW: FAIL
+
+## Review findings (round 3, single review)
+
+Review of ticket 09, round 3, over 40e10bb..54f2392 ($END = HEAD). Read ticket at 40e10bb and both Review findings sections, not the Answer. Nothing changed; probes /tmp/rv09r3/test_probe_r3.py.
+
+Round 2: #1 partly fixed (QUALITY 1). #2 fixed (NO_HOOKS, sealed, tests). #3 not fixed. #4 fixed.
+
+SPEC
+- Part A: pytest tests/dag_goals/test_task_proof_worktree.py passes: MET (conductor)
+- Part A: python scripts/check_file_size.py passes: MET (conductor); lane_merge.py 400
+- Part A/B: tests/dag_goals, tests/runner_supervisor, tests/fsm_flows pass: MET (conductor)
+- Part B: pytest tests/dag_goals/test_lane_merge.py passes: MET (conductor)
+- scope: OK. test first: OK (5082667, 066b69a, eac4696)
+
+QUALITY
+1. blocker supervisor/lane_merge.py (_Guarded.acquire / _look): any acquire that does not cut a worktree (a retry whose worktree exists, not marked for recut) still vouches for a forged refresh; _look checks only commit shape (lane_git.refreshes), not that this acquire made it. Probe test_probe_forged_refresh_vouched_by_a_non_cutting_acquire: task one merges; task two's agent commits src/evil.py on the base ref, update-ref moves base, `git merge --no-ff` in integrate; supervisor runs guard(wt).acquire for task one (worktree exists); agent writes declared src/two.py -> success, no park, integration holds src/evil.py. Fix: read integration head/base before inner.acquire; vouch a refresh only if the head before was the vouched head and the new head's first parent is it and this acquire actually refreshed; otherwise keep the vouch so the next merge parks. Add the probe as a test.
+2. major lane_merge.py (_moved/_merge_into): verify.build runs in the integrate worktree's working folder, which can hold uncommitted/untracked files an agent wrote there; _moved checks only index vs HEAD. Probe test_probe_untracked_file_in_integrate_greens_the_build: verify.build `import one`; agent's one.py imports helper; untracked src/helper.py written into integrate -> success, integration branch build red. Fix: refuse/park when status --porcelain shows anything, or run verify.build in a fresh checkout of the merged tree. Add the probe as a test.
+3. minor lane_merge.py: worktree lock held through verify.build (round 1 #4, round 2 #3).
+4. minor lane_git.py (sealed, switch_tree): integration checked out with no repo config; LFS/eol projects build against raw blobs. Document or allow-list safe settings.
+5. minor lane_merge.py (_merge_into): untracked build outputs left in integrate can make a later read-tree -m -u refuse, failing merges and parking for nothing. Clean after build or build in a scratch checkout.
 
 LEVEL: 3
 REVIEW: FAIL
