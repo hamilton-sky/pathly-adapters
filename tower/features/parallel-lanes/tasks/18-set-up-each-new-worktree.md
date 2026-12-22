@@ -135,3 +135,10 @@ Follow-ups:
 - A new drain (after resume) sets up an existing worktree again.
 - Ticket 17: document `lanes.setup`, that it also runs in the build checkout, and `error_kind`
   `lane_setup`.
+
+Review round 1 fixes (direct, by the lead, minors): the setup park text now says when setup failed
+in the temporary checkout of the merged tree (where `verify.build` runs) rather than in the named
+worktree, and for a setup that left committable files it tells the person to make the output
+git-ignored and restore or delete the listed files (fixing the command alone parks again). Test
+`test_the_park_text_says_where_setup_failed_and_how_to_clear_leftovers`. `lane_build.py` (new,
+outside Touches) holds the `verify.build` runner moved out of `lane_merge.py`, which was at 400 lines.

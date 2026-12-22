@@ -226,7 +226,7 @@ def _merge(state: Any, run_id: str, placement: dict, outcome: Any, isolation) ->
                 )
             except lane_setup.LaneSetupFailed as exc:
                 exc.folder = folder  # the build's own checkout is gone by now
-                refused = lane_setup.refusal(exc)
+                refused = lane_setup.refusal(exc, in_build=True)
                 return lane_setup.park(
                     _run_id_of(state, placement), task_id, refused, outcome
                 )

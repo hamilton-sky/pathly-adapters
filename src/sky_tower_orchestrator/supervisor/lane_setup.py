@@ -113,19 +113,24 @@ def run_setup(folder: str) -> None:
         raise LaneSetupFailed(
             folder,
             None,
-            f"`{SETTING}` left changes git would commit; setup output must be git-ignored:\n"
+            f"`{SETTING}` {_LEFT}; setup output must be git-ignored:\n"
             + "\n".join(_named([path for _, path in changed])),
             cmd or "",
         )
 
 
-def refusal(failure: LaneSetupFailed) -> dict:
-    """What ``lane_registry.refuse`` records for a task whose setup failed."""
+_LEFT = "left changes git would commit"
+
+
+def refusal(failure: LaneSetupFailed, in_build: bool = False) -> dict:
+    """What ``lane_registry.refuse`` records for a task whose setup failed; ``in_build``: it
+    failed in the temporary checkout of the merged tree where ``verify.build`` runs."""
     return {
         "kind": KIND,
         "reason": failure.output,
         "folder": failure.folder,
         "command": failure.command,
+        "in_build": in_build,
     }
 
 
@@ -142,10 +147,23 @@ def park(run_id: str, task_id: Any, refused: dict, outcome: Any = None) -> dict:
 def park_text(state: Any, park: dict) -> str:
     """The human escalation of a run parked by ``lanes.setup``."""
     resume = "POST /runner/resume-parked " + json.dumps({"topic": state.topic})
+    where = ""
+    if park.get("in_build"):
+        where = (
+            "It failed in the temporary checkout of the merged tree where `verify.build` "
+            "runs (now removed), not in the worktree below, so running the command there may "
+            "pass; the merged tree has the task's own changes.\n\n"
+        )
+    fix = f"Fix the command (or the setting `{SETTING}`)"
+    if _LEFT in str(park.get("reason") or ""):
+        fix = (
+            f"Make the command's output git-ignored, and restore or delete the files listed "
+            f"above in `{park.get('folder')}` (a later run still finds them there)"
+        )
     return (
         f"`{SETTING}` failed for task {park.get('task_id')}, so the run is parked.\n\n"
-        f"Worktree: `{park.get('folder')}` (kept)\n"
+        f"{where}Worktree: `{park.get('folder')}` (kept)\n"
         f"Command: `{park.get('command')}`\n\n"
         f"Output:\n{park.get('reason')}\n\n"
-        f"Fix the command (or the setting `{SETTING}`), then resume this run: `{resume}`."
+        f"{fix}, then resume this run: `{resume}`."
     )
