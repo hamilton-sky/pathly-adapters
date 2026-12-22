@@ -373,8 +373,8 @@ def merge_passed(goal_id: str, task_id: str) -> None:
 
 
 def park(run_id: str, record: dict) -> None:
-    """Park the FSM run ``run_id`` on ``record`` (``task_id``, ``branch``, ``reason``); the
-    first park of a run is kept."""
+    """Park the FSM run ``run_id`` on ``record`` (``branch``, ``reason``, ``kind``: the run's
+    ``error_kind``, ``lane_merge`` when absent); the first park of a run is kept."""
     with _park_lock:
         _parks.setdefault(str(run_id), dict(record))
 

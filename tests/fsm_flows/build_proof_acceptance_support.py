@@ -32,6 +32,7 @@ from sky_tower_orchestrator.db.queries.comms_tasks import (
 )
 from sky_tower_orchestrator.fsm_ops import next_action
 from sky_tower_orchestrator.fsm_ops_complete import complete_stage
+from sky_tower_orchestrator.supervisor import lane_workspace
 
 APP = "def add(a, b):\n    return a + b\n"
 APP_V2 = APP + "\n\ndef answer():\n    return 42\n"
@@ -156,6 +157,8 @@ class Harness:
     broadcasts: list[dict] = field(default_factory=list)
     goal_id: str = ""
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    # The folder the spawn running on this thread works in (a loop task's may be a worktree).
+    _here: threading.local = field(default_factory=threading.local)
 
     @property
     def storage(self) -> Path:
@@ -186,7 +189,13 @@ class Harness:
         spawn = Spawn(run_id, kind, state.current_state, instructions, session, pending)
         with self._lock:
             self.spawns.append(spawn)
-        summary = self.script(self, spawn) or "done %s" % run_id
+        # An agent works in the folder its spawn was started in: the project root, or a loop
+        # task's own worktree (lane_workspace, parallel-lanes).
+        self._here.folder = Path(lane_workspace.folder(run_id, str(self.root)))
+        try:
+            summary = self.script(self, spawn) or "done %s" % run_id
+        finally:
+            self._here.folder = None
         self.agent_done(spawn, summary)
         return {"cost_usd": 0.0, "session_id": spawn.returned_session}
 
@@ -204,13 +213,18 @@ class Harness:
         )
 
     # ── what an agent does to the project and the board ─────────────────────────────────────
+    @property
+    def folder(self) -> Path:
+        """Where the agent on this thread works (the project root outside a spawn)."""
+        return getattr(self._here, "folder", None) or self.root
+
     def write(self, rel: str, text: str) -> None:
-        path = self.root / rel
+        path = self.folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
     def read(self, rel: str) -> str:
-        return (self.root / rel).read_text(encoding="utf-8")
+        return (self.folder / rel).read_text(encoding="utf-8")
 
     def claim(self) -> list[str]:
         """Claim every ready task the way ``team/build`` does (run id ``build``)."""

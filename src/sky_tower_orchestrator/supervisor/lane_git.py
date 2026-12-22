@@ -345,9 +345,19 @@ def diff_names(folder: str, a: str, b: str) -> Done:
 
 
 def diff_binary(folder: str, a: str, b: str) -> Done:
-    """``git diff --binary <a> <b>``: a patch ``git apply`` can apply (stdout is bytes)."""
-    return run(
-        folder, "diff", "--binary", "--no-color", "--no-ext-diff", "--no-renames", a, b
+    """``git diff --binary <a> <b>`` of two commit ids (:func:`sealed`: no textconv, diff
+    driver or prefix setting from the repository's config): a patch ``git apply`` can apply
+    (stdout is bytes)."""
+    return sealed(
+        folder,
+        "diff",
+        "--binary",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        a,
+        b,
     )
 
 

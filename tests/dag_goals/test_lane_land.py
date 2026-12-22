@@ -283,7 +283,10 @@ def test_a_landing_that_does_not_apply_changes_nothing_and_parks_the_run(
     assert "v02 = 'PERSON'\n" in shared
     assert f"v18 = {D_VALUE}" not in shared
     assert not (root / "src" / "c_new.py").exists()
-    assert _git(root, "status", "--porcelain").strip() == "M src/shared.py"
+    # Only the person's edit: the board home (tower/) is the run's own, untracked.
+    assert _git(root, "status", "--porcelain", "--", "src", "studio").strip() == (
+        "M src/shared.py"
+    )
     branch = f"tower/{goal[:8]}/integration"
     assert branch in _git(root, "branch", "--list", branch)
     texts = [

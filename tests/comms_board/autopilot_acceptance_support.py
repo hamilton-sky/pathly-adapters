@@ -202,7 +202,7 @@ def completion_report(client, payload: dict, outcome: str, error: str = "") -> N
     body = {
         "type": "AGENT_DONE",
         "feature": _substituted(prompt, "feature"),
-        "project_root": payload["cwd"],
+        "project_root": payload["project_root"],
         "payload": event,
     }
     resp = client.post("/runner/event", json=body)

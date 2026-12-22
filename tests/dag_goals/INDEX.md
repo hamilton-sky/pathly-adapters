@@ -4,7 +4,7 @@
 
 Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals read-model, PRD import.
 
-30 test file(s).
+31 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_goal_verify.py` | Tests for supervisor/goal_verify.py — ground truth for the loop executor's DAG | 14 |
 | `test_goals_readmodel.py` | Goals read-model (GET /comms/goals): goals enriched with a task-DAG rollup | 5 |
 | `test_lane_groups.py` | supervisor/lane_groups.py — lanes derived on the server from the tasks' declared files | 14 |
+| `test_lane_land.py` | The goal lands in the person's tree when the drain ends (parallel-lanes, Story 4) | 3 |
 | `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 26 |
 | `test_lane_partition.py` | `lane` + `files` have a write path, and the partition is checkable (fan-out C.5) | 13 |
 | `test_loop_drains_goal_board.py` | chief-autopilot 14: a loop goal's tasks drain from the goal's own board | 2 |

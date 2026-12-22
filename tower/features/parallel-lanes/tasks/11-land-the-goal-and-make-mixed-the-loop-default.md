@@ -1,7 +1,7 @@
 # Land the goal in the project tree before the join, and make `goal-loop` use mixed lanes
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 03, 09
 Test first: yes
 Level: 3
@@ -80,3 +80,81 @@ exit 0
 - `tower/features/chief-autopilot/learnings.md` (12), `tests/dag_goals/test_loop_task_waits.py`
 
 ## Answer
+
+Built (base a189715, test d506914, code in the next commit):
+
+1. `supervisor/lane_land.py` (new). `land(state, goal_id) -> {"landed", "paths", "reason"}` (+
+   `branch`, `head`, `base` when there is a branch). It diffs the `(head, base)` pair
+   `lane_registry.vouched(integrate)` holds, never `refs/tower/<goal>/base` or the branch tip read
+   from disk: `lane_git.diff_binary` → `lane_git.apply_check` in the project root → `lane_git.apply`
+   (plain apply: `HEAD`, index and branch untouched). No goal, no integration worktree or no vouch:
+   landed with no paths. On success `lane_registry.landed(goal_id)` is called (handoff 03).
+   `park(state, goal_id, landing)` records `lane_registry.park` with `kind: "lane_landing"`,
+   the branch, the paths `git apply --check` refused (parsed from its `error:` lines, else every
+   path of the patch), head/base and git's output; `park_text` is the escalation (names the
+   branch, the paths, git's output, a `git diff --binary <base> <head> | git apply --3way` hint and
+   the resume call).
+2. `fan_out._drain` calls `lane_land.land` after the last drain when `_abort_check()` is false
+   (no park recorded, not aborted), and `lane_land.park` when it did not land (375 lines).
+   `orchestrator_stage` parks with the record's `kind` (default `lane_merge`) and picks
+   `lane_land.park_text` or `lane_merge.park_text` by it. `lane_registry.park`'s docstring names
+   `kind`.
+3. `goal-loop.flow.yaml`: `DRAINING: {isolation: mixed}`, comment rewritten (what mixed does,
+   landing, `max_workers` defaults to 4, non-git fallback). The two pinned tests now expect
+   `mixed` / `MixedIsolation`.
+4. `autopilot_acceptance_support.completion_report` posts `payload["project_root"]`.
+
+Decisions for the reviewer:
+- `lane_git.diff_binary` now runs `sealed` (commit ids only) with `--no-textconv`: porcelain
+  `git diff` applies a textconv driver by default and reads `diff.noprefix`/`diff.relative` from
+  the repo config, any of which would make the patch wrong or run an agent-planted program. It was
+  not called anywhere before. `lane_git.py` is at 400 lines.
+- The head landed is the vouched head, not the branch tip (an agent can move the branch; the
+  vouched commit id is the supervisor's own). Landing does not move the integration branch, so it
+  does not call `vouch` (handoff 09 asks for that after a move only).
+- A landing is remembered per integration worktree (`lane_land._landed`, in memory): a later
+  landing whose vouched base is the same starts from the head that landed last, so a resumed drain
+  of the same run never re-applies a patch (which would fail `--check` and park). A refresh after a
+  landing changes the base, and the diff starts there.
+- Landing is skipped on abort (spec Risks: abort drops unlanded work) and on a merge park.
+
+Files outside Touches (each needed for "every existing goal-loop test still passes"):
+- `tests/fsm_flows/build_proof_acceptance_support.py`: the fake agent's `write`/`read` wrote into
+  the project root whatever folder its spawn was started in; under `mixed` its tasks (no `files`)
+  run in worktrees, so `lane_merge` failed them `## Footprint`. The harness now works in
+  `lane_workspace.folder(run_id, root)` during a spawn (a helper, like `completion_report`; no
+  assertion changed). All 11 tests of `test_build_proof_acceptance.py` pass.
+- `tests/dag_goals/test_lane_merge.py::test_two_worktree_tasks_merge_one_at_a_time_and_both_reach_the_integration_branch`
+  asserted `src/one.py` is absent from the project tree after `fan_out.run_stage`; Story 4 now
+  lands it there. The assertion is replaced by: the file is in the tree with the task's text, the
+  person's branch still has only its first commit, and nothing is staged.
+
+Done when:
+- `python -m pytest tests/dag_goals/test_lane_land.py -q -p no:cacheprovider`: 3 passed (3 runs).
+- `python -m pytest tests/dag_goals tests/fsm_flows tests/comms_board -q -p no:cacheprovider`:
+  1 failed, 2741 passed, 9 skipped. NOT met because of one test that already fails at the base
+  commit a189715 (checked in a worktree of a189715, 2 of 2 runs):
+  `test_lane_merge.py::test_a_second_conflict_of_the_same_task_parks_the_run_for_a_human`.
+  Cause (ticket 09's `lane_registry.look`): its repo has no `.gitignore`, so the run's board home
+  (`tower/features/feat-merge/`: BOARD.json, EVENTS.jsonl mirrors) changes the project tree
+  between the refresh's snapshot and `look`'s second `tree.snapshot(root)`; the refresh is not
+  vouched and the next merge parks "moved outside the supervisor" instead of conflicting. With
+  `tower/` ignored in that test's repo it passes 3 of 3 at a189715. Any shared-tree write during a
+  worktree cut races the same way, so real runs can park on it: a follow-up for ticket 09's code
+  (compare the base with a snapshot that ignores the run's board home and paths shared-tree tasks
+  declare, or with the snapshot the refresh itself took), not changed here.
+- `python scripts/check_file_size.py`: OK.
+
+Acceptance (stories 2, 3, 4): 16 passed, 1 failed:
+`test_story_3...::test_a_red_build_in_the_integration_worktree_fails_the_attempt_and_reruns_it`
+(asserts `verify.build` ran with cwd = the integration worktree; ticket 09 runs it in a scratch
+checkout. Fails the same at the test commit without this code). All three Story 4 tests pass.
+
+Also run: tests/consistency (95 passed), tests/runner_supervisor + the other goal-loop tests in
+http_api/storage_paths/db (588 passed), black, mypy, lint-imports, bandit -ll, gen_test_index
+--check, check_no_mirror_reads: clean.
+
+Follow-ups: ticket 13 removes the lanes after a landing (`lane_land.land` keeps the branch and
+worktrees); ticket 16 can reuse `lane_land.land`/`park` for team-build; ticket 17 documents
+`lane_landing` and the `mixed` default (root and orchestrator CLAUDE.md still say goal-loop uses
+`lane`).

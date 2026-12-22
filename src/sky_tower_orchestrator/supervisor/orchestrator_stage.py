@@ -134,12 +134,16 @@ def _resolve_stage_supervised(
             )
             return None
 
-        # A worktree task that failed its merge twice parked the drain (lane_merge): park the run.
+        # A worktree task that failed its merge twice (lane_merge), or a goal whose integration
+        # branch did not apply to the project tree (lane_landing), parked the drain: park the run
+        # with the record's kind.
         if lane_park:
-            from .lane_merge import park_text
+            from . import lane_land, lane_merge
 
-            post_human_escalation(state, park_text(state, lane_park))
-            _park("lane_merge", str(lane_park.get("reason") or "")[:500])
+            kind = str(lane_park.get("kind") or "lane_merge")
+            texts = lane_land if kind == lane_land.KIND else lane_merge
+            post_human_escalation(state, texts.park_text(state, lane_park))
+            _park(kind, str(lane_park.get("reason") or "")[:500])
             return None
 
         try:

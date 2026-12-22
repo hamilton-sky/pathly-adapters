@@ -1,0 +1,165 @@
+"""Land a goal's integration branch in the person's working tree (parallel-lanes, Story 4).
+
+``fan_out._drain`` calls :func:`land` after the last drain of a stage, when no park is recorded
+and the run was not aborted. The worktree tasks' work sits on the goal's integration branch
+``tower/<goal>/integration``; the join gates read the project tree, so the branch's changes since
+its base are applied there first:
+
+    git diff --binary <base> <head>   (lane_git.diff_binary: sealed, no textconv or config)
+    git apply --check                 in the project root: would it apply?
+    git apply                         plain: the files change, ``HEAD``, the index and the
+                                      person's branch do not (spec Decisions, "How the goal lands")
+
+``<head>`` and ``<base>`` are the pair the supervisor last vouched for in the integration worktree
+(``lane_registry.vouched``), never ``refs/tower/<goal>/base`` or the branch tip read from disk: an
+agent can move a ref, not a vouched commit id. What landed is remembered per integration worktree
+(``_landed``), so a later landing of the same run (a resumed drain) applies only what was merged
+since, and never the same patch twice.
+
+When ``--check`` fails nothing is applied, the branch is kept, and :func:`park` parks the FSM run
+through ``lane_registry.park`` with ``kind`` ``lane_landing``; ``orchestrator_stage`` takes the
+park, posts :func:`park_text` as a human escalation and parks the run with that ``error_kind``.
+Every git command goes through ``lane_git``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import threading
+from typing import Any
+
+from sky_tower_orchestrator.proof.command import clip_to
+
+from . import lane_git, lane_registry
+from .worktree_isolation import WorktreeIsolation
+
+logger = logging.getLogger("tower.lane_land")
+
+KIND = "lane_landing"
+
+# The git output kept in a park reason (and so in the escalation).
+_REASON_LIMIT = 3000
+
+# ``git apply --check`` names each path it refuses in one of these lines.
+_REFUSED = re.compile(
+    r"^error: (?:patch failed: (.+):\d+|(.+): (?:patch does not apply|already exists in "
+    r"working directory|does not exist in (?:index|working tree)|No such file or directory"
+    r"|does not match index|wrong type))$"
+)
+
+_lock = threading.Lock()
+# realpath(integration worktree) -> (head, base) that landed last.
+_landed: dict[str, tuple[str, str]] = {}
+
+
+def _text(done) -> str:
+    if done is None:
+        return "git could not run"
+    raw = (done.stdout or b"") + b"\n" + (done.stderr or b"")
+    return raw.decode("utf-8", "surrogateescape").strip()
+
+
+def _result(landed: bool, paths: list[str], reason: str, **extra: Any) -> dict:
+    return {"landed": landed, "paths": list(paths), "reason": reason, **extra}
+
+
+def _refused_paths(done, patch_paths: list[str]) -> list[str]:
+    """The paths ``git apply --check`` refused (all of the patch's when it names none)."""
+    found: list[str] = []
+    for line in _text(done).splitlines():
+        match = _REFUSED.match(line.strip())
+        path = (match.group(1) or match.group(2)) if match else None
+        if path and path not in found:
+            found.append(path)
+    return found or list(patch_paths)
+
+
+def _start(integrate: str, head: str, base: str) -> str:
+    """Where this landing's diff starts: the vouched ``base``, or the head that landed last
+    when nothing refreshed the base since (its changes are in the project tree already).
+    """
+    with _lock:
+        before = _landed.get(os.path.realpath(integrate))
+    if before is not None and before[1] == base:
+        return before[0]
+    return base
+
+
+def land(state: Any, goal_id: str | None) -> dict:
+    """Apply the goal's integration branch's changes since its base to the project tree.
+
+    ``{"landed": True, "paths": [...], "reason": ...}`` when it applied (no paths: nothing to
+    land); ``{"landed": False, "paths": <the paths that did not apply>, "reason": <git's
+    output>, "branch": ..., "head": ..., "base": ...}`` when nothing was applied.
+    """
+    root = str(getattr(state, "project_root", "") or "")
+    if not goal_id or not root:
+        return _result(True, [], "the run has no goal")
+    names = WorktreeIsolation(goal_id, root)
+    integrate = names.integrate_dir
+    known = lane_registry.vouched(integrate) if os.path.isdir(integrate) else None
+    if known is None or not known[0] or not known[1]:
+        return _result(
+            True, [], "the supervisor merged nothing into an integration branch"
+        )
+    head, base = known
+    start = _start(integrate, head, base)
+    where = {"branch": names.integration_branch, "head": head, "base": start}
+    if head == start:
+        return _result(True, [], "nothing merged since the last landing", **where)
+    paths = lane_git.lines(
+        lane_git.sealed(root, "diff", "--name-only", "--no-renames", start, head)
+    )
+    made = lane_git.diff_binary(root, start, head)
+    if made is None or made.returncode != 0:
+        return _result(False, paths, f"git diff failed:\n{_text(made)}", **where)
+    patch = made.stdout or b""
+    if patch.strip():
+        checked = lane_git.apply_check(root, patch)
+        if checked is None or checked.returncode != 0:
+            return _result(
+                False, _refused_paths(checked, paths), _text(checked), **where
+            )
+        done = lane_git.apply(root, patch)
+        if done is None or done.returncode != 0:
+            return _result(False, paths, _text(done), **where)
+    with _lock:
+        _landed[os.path.realpath(integrate)] = (head, base)
+    lane_registry.landed(str(goal_id))
+    logger.info("lane_land: %s landed %d path(s) in %s", goal_id, len(paths), root)
+    return _result(True, paths if patch.strip() else [], "applied", **where)
+
+
+def park(state: Any, goal_id: str | None, landing: dict) -> None:
+    """Park the FSM run on a landing that did not apply (``kind`` ``lane_landing``)."""
+    branch = landing.get("branch") or f"tower/{str(goal_id or '')[:8]}/integration"
+    lane_registry.park(
+        str(getattr(state, "run_id", "") or ""),
+        {
+            "kind": KIND,
+            "goal_id": goal_id,
+            "branch": branch,
+            "paths": list(landing.get("paths") or []),
+            "head": landing.get("head"),
+            "base": landing.get("base"),
+            "reason": clip_to(str(landing.get("reason") or ""), _REASON_LIMIT),
+        },
+    )
+
+
+def park_text(state: Any, record: dict) -> str:
+    """The human escalation of a run parked because its goal did not land."""
+    resume = "POST /runner/resume-parked " + json.dumps({"topic": state.topic})
+    paths = "\n".join(f"- `{p}`" for p in record.get("paths") or []) or "- (unknown)"
+    base, head = record.get("base") or "<base>", record.get("head") or "<head>"
+    return (
+        f"The goal's work could not be applied to the project tree, so nothing was applied "
+        f"and the run is parked.\n\nBranch: `{record.get('branch')}` (kept, with every merged "
+        f"task)\n\nPaths that did not apply (the project tree changed them meanwhile):\n"
+        f"{paths}\n\nGit said:\n{record.get('reason') or ''}\n\nPut those paths back, or apply "
+        f"the work by hand (`git diff --binary {base} {head} | git apply --3way`), then resume "
+        f"this run: `{resume}`."
+    )

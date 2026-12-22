@@ -237,10 +237,12 @@ def _drain(
     When the drain ends with tasks parked on a question whose consult is still pending, it waits
     for the consults (``consult_wait``) and drains again while that releases tasks; the results
     are concatenated, the cost is the one tracker's total, and ``waiting`` keeps only the tasks
-    that still wait (``task_waits.still_waiting``).
+    that still wait (``task_waits.still_waiting``). Then, unless the run was aborted or parked,
+    the goal's integration branch lands in the project tree (``lane_land.land``); a landing that
+    does not apply parks the run ``lane_landing`` (``lane_land.park``).
     """
     import sky_tower_orchestrator.supervisor as _sup
-    from sky_tower_orchestrator.supervisor import consult_wait, lane_registry
+    from sky_tower_orchestrator.supervisor import consult_wait, lane_land, lane_registry
     from sky_tower_orchestrator.supervisor.drain import drain_frontier
     from sky_tower_orchestrator.supervisor.task_wait_outcome import note_run_waits
 
@@ -312,6 +314,11 @@ def _drain(
         restored = _restore_freed(more, waited, board, scope)
         drained = _concat_drains(drained, more)
     drained["waiting"] = _still_waiting(drained.get("waiting") or [])
+    if not _abort_check():
+        # The worktree tasks' work lands in the project tree before the join (lane_land).
+        landing = lane_land.land(state, goal_id)
+        if not landing["landed"]:
+            lane_land.park(state, goal_id, landing)
     merged = _merge_drain_result(drained, tracker.total)
     note_run_waits(state, merged["result"]["waiting"])
     tracker.report(merged)  # stamps error/cost_cap_exceeded when the cap was breached

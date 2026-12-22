@@ -219,7 +219,11 @@ def test_two_worktree_tasks_merge_one_at_a_time_and_both_reach_the_integration_b
     assert sorted(_merges(root, goal)) == sorted(
         [f"tower: merge task {one}", f"tower: merge task {two}"]
     )
-    assert not (root / "src" / "one.py").exists()
+    # The drain's end lands the branch in the project tree as uncommitted changes (ticket 11):
+    # the files are there, nothing of them is committed or staged on the person's branch.
+    assert (root / "src" / "one.py").read_text(encoding="utf-8") == "one = 1\n"
+    assert _git(root, "log", "--format=%s") == "first\n"
+    assert _git(root, "diff", "--cached", "--name-only") == ""
 
 
 def test_a_red_verify_build_leaves_the_integration_head_and_fails_with_a_merge_section(

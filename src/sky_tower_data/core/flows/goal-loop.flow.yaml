@@ -30,15 +30,20 @@ transitions:
     - DONE
   DONE: []
 
-# The fan-out. `isolation: lane` resolves to AuditedLaneIsolation (Phase D): real lane
-# parallelism, but only while the frontier's lane partition actually audits safe, re-checked
-# every scheduling round. On a DAG whose tasks declare no file footprints — every DAG today
-# — that audits unsafe and the drain stays serial, which is exactly what `_run_loop` did.
-# So this cannot behave worse than the engine it replaces; it gets faster once a planner
-# declares lanes and footprints.
+# The fan-out. `isolation: mixed` resolves to MixedIsolation (parallel-lanes): each ready
+# task whose `files` are disjoint from every other ready or running task's runs in the
+# project tree; a task that overlaps another, declares no `files` or says `Isolation:
+# worktree` runs in its own git worktree (.sky-tower/lanes/<goal>/<task>), cut from the
+# goal's integration branch. The supervisor proves each task in its own folder, merges a
+# proven worktree task into `tower/<goal>/integration` one at a time behind `verify.build`,
+# and when the drain ends applies that branch's changes to the project tree as uncommitted
+# changes (supervisor/lane_land.py) before the join gates below run; a landing that does not
+# apply parks the run (`lane_landing`). `max_workers` defaults to 4. On a project that is not
+# a git repository with a commit, tasks that would need a worktree run in the shared tree one
+# overlap group at a time instead.
 parallel_states:
   DRAINING:
-    isolation: lane
+    isolation: mixed
 
 # `fan_out._drain` never uses the stage's own `instructions` — each task's prompt is built
 # per task by `supervisor/task_prompt.py` (the composed `development/execute-task`). These
