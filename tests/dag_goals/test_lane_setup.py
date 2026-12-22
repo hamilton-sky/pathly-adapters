@@ -320,3 +320,29 @@ def test_a_refresh_made_by_an_acquire_refused_for_setup_is_still_vouched_for(
     assert lane_registry.vouched(integrate)[0] == head
     for key in ("sched-aaaaaaaa-1#0", "sched-bbbbbbbb-2#0"):
         lane_registry.remove(key)
+
+
+def test_the_park_text_says_where_setup_failed_and_how_to_clear_leftovers():
+    """Review round 1: a build-checkout failure names the temporary checkout, and a leftover
+    park tells the person to restore or delete the files (fixing the command is not enough).
+    """
+    from types import SimpleNamespace
+
+    from sky_tower_orchestrator.supervisor import lane_setup
+
+    state = SimpleNamespace(topic="feat")
+    built = lane_setup.LaneSetupFailed("/w/task", 1, "boom", "make deps")
+    built_park = {**lane_setup.refusal(built, in_build=True), "task_id": "t1"}
+    text = lane_setup.park_text(state, built_park)
+    assert "temporary checkout of the merged tree" in text, text
+
+    left = lane_setup.LaneSetupFailed(
+        "/w/task",
+        None,
+        f"`{lane_setup.SETTING}` left changes git would commit; setup output must be "
+        "git-ignored:\nsrc/shared.py",
+        "make deps",
+    )
+    text = lane_setup.park_text(state, {**lane_setup.refusal(left), "task_id": "t1"})
+    assert "restore or delete" in text, text
+    assert "temporary checkout" not in text, text
