@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -493,5 +493,30 @@ Hardening a later ticket can take:
 5. minor (ruled, noted only): overlap strays, memory-only carry record, docs are ticket 17's.
 
 Level 3 probes: files entries handled; overlap as ruled; storage/board home/builder-writable exact prefix; index bits and sparse caught; info/exclude, core.excludesFile, config caught; self-ignoring in-tree .gitignore caught (with finding 1's false positive); broken index and pruned snapshot charged UNREADABLE; self-reported failure/park/raise recorded; writes between attempts and non-declaring takeover charged; control chars escaped, capped 20; `git worktree add -b` does not change the config digest; ignored-path writes invisible (4).
+
+REVIEW: FAIL
+
+## Review findings (round 7, single review)
+
+Reviewed 65c11fd..bbfb08e ($END = HEAD). Read the ticket at base and sections after the Answer heading; not the Answer. Worktree unchanged.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Round-6 cases added.
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py 392, task_footprint.py 385, tree.py 397.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Story 1 acceptance: one run, 3 passed (test 2 timing; po ruling). gen_test_index --check up to date.
+- scope: OK. test first: OK (ceabe96; 145640c then bbfb08e).
+
+QUALITY
+Breaks Story 1's promise:
+1. blocker src/sky_tower_orchestrator/proof/tree.py (`guard`), used by task_footprint._drift: false positive failing an honest attempt. `--directory` only collapses cache folders the repo already ignores; a tool cache the repo does not ignore writes its own self-ignoring .gitignore, which is charged. This repo ignores .pytest_cache/ and .venv/ but not .mypy_cache/, and CI lint runs `mypy src/`. Reproduced with wrap: an attempt writing only src/app.py plus .mypy_cache/.gitignore (`*`) and a cache file fails with `## Footprint ... ignored .mypy_cache/.gitignore`; lone task keeps base, attempts 2 and 3 also fail -> escalation. Same for pytest, ruff, uv, virtualenv in projects not ignoring them. Fix: do not charge a new self-ignoring .gitignore in a known tool-cache folder at any depth (.mypy_cache, .pytest_cache, .ruff_cache, .venv, .tox, ...) or decide by the marker line the tool writes. Add a wrap test where the repo does not ignore the cache folder.
+2. major src/sky_tower_orchestrator/proof/tree.py (`_SEEN`, `changes_or_none`): this round reopened a hiding route. Narrowing the config digest to core./filter./index./extensions. leaves out diff.ignoreSubmodules, which `git diff` honours. Reproduced with wrap: `git config diff.ignoreSubmodules all` plus an embedded repo vendor/x/ with a commit containing evil.py returns success with no ## Footprint. Fix: pass `--ignore-submodules=none` to the `git diff --name-status` call in changes_or_none (checked: prints `A v/x` despite the config) and to diff_text_or_none; or add diff. and submodule. to _SEEN. Making the plumbing ignore config is sturdier. Add a test.
+
+Hardening a later ticket can take:
+3. minor task_footprint.py (`outside`/`_drift`): a task that declares a tracked .gitignore (or its folder) can add ignore rules hiding new undeclared files under that folder; declared, so not charged.
+4. minor tree.py (`_SEEN`): implied settings (feature.manyFiles -> core.untrackedCache) not in config --list; speculative, untested.
+5. Not findings (ruled): overlap strays, memory-only carry, docs are ticket 17's.
+
+Level 3 probes: files entries handled; overlap as ruled; prefixes handled; index bits and sparse caught; info/exclude, excludesFile, filter config caught; branch/user config not charged (intended); self-ignoring .gitignore in new folder caught; cache .gitignore the repo does not ignore charged (1); inside already-ignored folder passes; inside declared folder passes; diff.ignoreSubmodules plus embedded repo hidden (2); add.ignoreErrors -> UNREADABLE; gc prune -> UNREADABLE; declared .gitignore widening hidden (3); control chars escaped, capped 20.
 
 REVIEW: FAIL
