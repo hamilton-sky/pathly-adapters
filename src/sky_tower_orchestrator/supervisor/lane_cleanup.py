@@ -126,9 +126,33 @@ def _live_goals() -> set[str]:
         }
 
 
+def _parked_goals(root: str) -> set[str]:
+    """The short names of the goals whose run in ``root`` is parked in the DB (``runner_state``).
+
+    A parked run keeps every lane through a restart: a ``lane_merge`` escalation sends the
+    person to the task branches, and a resume continues from them.
+    """
+    import json
+
+    from sky_tower_orchestrator.db.connection import get_db
+
+    rows = get_db().execute(
+        "SELECT runner_json FROM runner_state WHERE project_root=?", (root,)
+    )
+    goals: set[str] = set()
+    for row in rows.fetchall():
+        try:
+            runner = json.loads(row[0] or "{}")
+        except ValueError:
+            continue
+        if runner.get("status") == "parked" and runner.get("goal_id"):
+            goals.add(short(runner["goal_id"]))
+    return goals
+
+
 def sweep_lanes() -> list[str]:
-    """Remove the lanes of every goal without a live run, in every project with an FSM state
-    row, keeping the integration branches. Return what was removed."""
+    """Remove the lanes of every goal without a live or parked run, in every project with an
+    FSM state row, keeping the integration branches. Return what was removed."""
     removed: list[str] = []
     try:
         from sky_tower_orchestrator.db.connection import get_db
@@ -143,7 +167,10 @@ def sweep_lanes() -> list[str]:
             lanes = _lanes_dir(root)
             if not os.path.isabs(root) or not os.path.isdir(lanes):
                 continue
+            parked = _parked_goals(root)
             for goal in sorted(os.listdir(lanes)):
+                if goal in parked:
+                    continue
                 if goal not in _live_goals() and os.path.isdir(
                     os.path.join(lanes, goal)
                 ):

@@ -3604,8 +3604,10 @@ lane worktrees, `tower/<goal>/*` branches and base ref (a run resumed with `POST
 the next server start); a `lane_landing` park keeps the
 integration branch and base ref; other parks keep everything. An integration branch this process
 never merged into is kept too. A failed task's worktree stays until the run ends. `sweep_lanes()`
-at server start cleans every goal without a live run and keeps only integration branches, so after
-a restart a parked `lane_merge` run's task branches are gone. To delete a branch left for you:
+at server start cleans every goal without a live or parked run (a parked run's `runner_state` row
+names its goal) and keeps only integration branches; a parked run, such as one parked on
+`lane_merge`, keeps every lane through a restart, since the escalation sends you to its task
+branches and a resume continues from them. To delete a branch left for you:
 `git worktree remove --force .sky-tower/lanes/<goal>/integrate` (if it exists), then
 `git branch -D tower/<goal>/integration` and `git update-ref -d refs/tower/<goal>/base`.
 

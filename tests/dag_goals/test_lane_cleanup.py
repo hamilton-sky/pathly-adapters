@@ -440,3 +440,20 @@ def test_sweep_keeps_every_lane_of_a_run_parked_in_the_db(tmp_path):
 
     assert (_worktrees(root), _branches(root)) == before
     assert _goal_dir(root, "ffffffff-goal").exists()
+
+
+def test_the_persisted_runner_state_names_its_goal():
+    """The sweep reads a parked run's goal from runner_state, so the row must carry it."""
+    from sky_tower_orchestrator.supervisor.state import RunnerState
+
+    state = RunnerState(
+        topic="t",
+        flow="goal-loop",
+        project_root="/p",
+        model="m",
+        timeout=1,
+        run_id="r",
+        goal_id="ffffffff-goal",
+        status="parked",
+    )
+    assert state.public_dict()["goal_id"] == "ffffffff-goal"

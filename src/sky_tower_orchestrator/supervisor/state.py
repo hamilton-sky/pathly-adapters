@@ -162,6 +162,7 @@ class RunnerState:
             "model": self.model,
             "timeout": self.timeout,
             "run_id": self.run_id,
+            "goal_id": self.goal_id,  # lane_cleanup.sweep_lanes keeps a parked goal's lanes
             "status": self.status,
             "current_state": self.current_state,
             "current_adapter": self.current_adapter,
