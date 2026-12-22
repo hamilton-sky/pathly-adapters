@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -403,5 +403,29 @@ QUALITY
 4. minor (as ruled, noted only): overlap strays not carried, carry record in memory only, docs are ticket 17's.
 
 Level 3 probes: files entries; others/overlap (as ruled); storage/board home/builder-writable; index bits (edits and non-sparse deletions caught; repo config can switch sparse on: 1a); agent-controlled ignore rules (1b); failed outcome / park / raise (all recorded via remember in finally); writes between attempts and non-declaring takeover (charged as intended); control chars (escaped, capped 20); carry record (bounded 1000).
+
+REVIEW: FAIL
+
+## Review findings (round 5, single review)
+
+Range reviewed 65c11fd..a2d819d ($END = HEAD). Read the ticket at base and the sections after the Answer heading; not the Answer. Worktree unchanged; /tmp/ffrev01r5 removed.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Each case has its own test via wrap over a real repo; earlier-round routes all tested.
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py now 392 lines.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Story 1 acceptance: only failure is test 2's attempts == 1 (po ruling). gen_test_index --check up to date.
+- scope: OK. test first: OK (ceabe96; 80d3b0e then a2d819d).
+
+QUALITY
+Blocks the story's promise (Story 1 bullet 1):
+1. major src/sky_tower_orchestrator/proof/tree.py (`guard`, `snapshot`), relied on by task_footprint.charge: a .gitignore inside the tree that ignores itself still hides new undeclared files. Reproduced with wrap: an attempt that writes docs/.gitignore containing `*` plus docs/evil.py (or lib/.gitignore plus lib/x.py) returns success with no ## Footprint; the floor scan misses them too. They stay in the shared tree (a hidden tests/conftest.py could change later check results: inference, not tested). Fix: add to guard a digest of the ignored untracked .gitignore files from `git ls-files -z -o -i --exclude-standard -- '.gitignore' ':(glob)**/.gitignore'` (checked: lists docs/.gitignore); a new self-ignoring .gitignore then shows as drift and is charged. Add a test.
+
+Hardening a later ticket can take:
+2. major src/sky_tower_orchestrator/supervisor/task_footprint.py (`charge`, `outside`): the agent can make the check fail open at will: write src/stray.py then garbage over .git/index; the after snapshot is None, outside returns None, charge returns before comparing guard state; warning `footprint: off`. Follows the ticket's own fail-open rule (and the floor scan's). Suggested: fail the attempt when the before snapshot was taken but the after cannot be, or at least compare guard state when the diff is None.
+3. minor task_footprint.py (`charge`): guard drift not charged when before/after is None (same gap as 2).
+4. minor (ruled, noted only): overlap strays not carried, carry record in memory, docs are ticket 17's.
+
+Level 3 probes: files entries; overlap (as ruled); storage/board-home/builder-writable; index bits; sparse checkout; info/exclude, core.excludesFile, effective excludes file (caught); in-tree .gitignore (1); broken index (2); self-reported failure/park/raise (recorded); writes between attempts and non-declaring takeover (charged); control chars (escaped, capped 20); carry record (bounded 1000).
 
 REVIEW: FAIL
