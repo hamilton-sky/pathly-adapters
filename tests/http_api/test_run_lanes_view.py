@@ -218,3 +218,16 @@ def test_mixed_isolation_records_its_worker_cap_for_the_run(client, make_run, tm
 
     assert view["max_workers"] == 2
     assert [e["task_id"] for e in view["running"]] == ["solo"]
+
+
+def test_two_goal_less_runs_never_show_each_others_merge_queue(client, make_run):
+    """Review round 1: goal-less runs share the merge queue keyed ``""``; each run shows only
+    its own tasks there."""
+    one, two = make_run(), make_run()
+    one.goal = two.goal = ""
+    one.place("a111", worktree=True)
+    two.place("b222", worktree=True)
+    two.queue("b222", merging=True)
+
+    assert _lanes(client, one)["merge_queue"] == []
+    assert _lanes(client, two)["merge_queue"] == [{"task_id": "b222", "state": "merging"}]
