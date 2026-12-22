@@ -3381,8 +3381,7 @@ TASKS inside one drain. The fan-out SPEC's audit table lists the file-collision 
   the disjoint-files-per-lane assumption instead of trusting it. Two distinct failures:
   **undeclared** (a ready task with no `files` — the `file_claims` WILDCARD, overlaps
   everything) and **conflicts** (two ready tasks in DIFFERENT lanes whose footprints overlap,
-  reusing `file_claims.overlaps` so directory containment counts). `safe` is the predicate
-  Phase D gates activation on. Audits the READY frontier only — a task still behind
+  reusing `file_claims.overlaps` so directory containment counts). Audits the READY frontier only — a task still behind
   `depends_on` cannot run concurrently, so counting it would report conflicts the DAG already
   prevents. Read-only, never raises. No longer a gate: a report only.
 
@@ -3410,7 +3409,8 @@ into an isolation:
 grows mid-drain. In `lane` the answer is `lane_groups.derive_exclusive`: connected components of
 tasks whose `files` overlap or that share a client `lane` (`lane_groups.derive`), one worker per
 group; a task with no `files` joins none of them and runs alone (it starts when it is the first
-ready task and nothing runs, and nothing starts while it runs). A derivation that raises puts
+ready task and nothing runs, and nothing starts while it runs; until then, disjoint tasks listed
+after it may start ahead of it, so it can wait for them). A derivation that raises puts
 every ready task in one lane (fail closed). `audit_lane_partition` stays as a read-only report.
 `max_concurrency` counts the lanes of the ready and the running tasks.
 
@@ -3557,7 +3557,7 @@ then run in the shared tree one group at a time.
 | `task_footprint.py` | the paths an attempt changed outside its `files` (the `## Footprint` failure) |
 | `lane_groups.py` | overlap groups over ready and running tasks (server-derived lanes) |
 | `lane_workspace.py` | `run_id` -> workspace; the spawn's `cwd` and the `## Your working folder` prompt note |
-| `lane_git.py` | every git command lanes run: argv lists, hooks off (`core.hooksPath`), `sealed` for the supervisor's own trees and commits (no repo config, merge drivers or filters) |
+| `lane_git.py` | every git command lanes run: argv lists, hooks off (`core.hooksPath`), `sealed` for the supervisor's own trees and commits (no repo config, merge drivers or filters); the exception is `WorktreeIsolation`'s integration refresh merge, which uses plain `merge` |
 | `worktree_isolation.py` | a worktree `<root>/.sky-tower/lanes/<goal>/<task>` on `tower/<goal>/<task>` (first 8 characters of the ids), cut from the integration worktree `.../<goal>/integrate` (`tower/<goal>/integration`, base in `refs/tower/<goal>/base`); `.sky-tower/lanes/` goes in the repository's `info/exclude` |
 | `mixed_isolation.py`, `lane_registry.py` | per-task placement; the in-memory record of placements, merge queue, vouched heads and parks |
 | `lane_merge.py`, `lane_build.py` | fan-in (below) and the `verify.build` run |
@@ -3599,7 +3599,9 @@ are never refused for overlap (their tasks go to worktrees instead), and may sta
 goal's running `single` board run.
 
 **Cleanup.** A clean landing, and a run that ends `done`, `error` or `aborted`, removes the goal's
-lane worktrees, `tower/<goal>/*` branches and base ref; a `lane_landing` park keeps the
+lane worktrees, `tower/<goal>/*` branches and base ref (a run resumed with `POST
+/runner/resume-parked` has no end hook, so if it ends `error` or `aborted` its lanes stay until
+the next server start); a `lane_landing` park keeps the
 integration branch and base ref; other parks keep everything. An integration branch this process
 never merged into is kept too. A failed task's worktree stays until the run ends. `sweep_lanes()`
 at server start cleans every goal without a live run and keeps only integration branches, so after

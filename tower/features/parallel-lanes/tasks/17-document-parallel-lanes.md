@@ -209,3 +209,10 @@ Part B's check block) was not run: the build's caller limited the runs. CI runs 
 
 Follow-up: `mixed`, when the project cannot have worktrees, still groups with `derive`, so there a
 task with no `files` makes the ready tasks wait in one group.
+
+Review round 1 fixes (direct, by the lead, minors): Part A, the orchestrator CLAUDE.md now names the
+unsealed integration refresh merge, says a resumed run ending `error`/`aborted` keeps its lanes
+until the next server start, says a no-files task in `lane` isolation can be overtaken by later
+disjoint tasks, and drops the stale "`safe` gates Phase D" sentence. Part B, the acceptance folder
+is not on CI's `testpaths`, so `tests/dag_goals/test_lane_groups.py` gained CI cases for
+`derive_exclusive` and running-lane concurrency.

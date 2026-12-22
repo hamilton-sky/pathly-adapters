@@ -20,7 +20,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_goals_readmodel.py` | Goals read-model (GET /comms/goals): goals enriched with a task-DAG rollup | 5 |
 | `test_goals_share_no_tree.py` | Goals of one feature never share files in the shared tree (parallel-lanes Story 6, Part B) | 5 |
 | `test_lane_cleanup.py` | A goal's lane worktrees and branches are removed when it ends (parallel-lanes, Story 5) | 9 |
-| `test_lane_groups.py` | supervisor/lane_groups.py — lanes derived on the server from the tasks' declared files | 14 |
+| `test_lane_groups.py` | supervisor/lane_groups.py — lanes derived on the server from the tasks' declared files | 16 |
 | `test_lane_land.py` | The goal lands in the person's tree when the drain ends (parallel-lanes, Story 4) | 4 |
 | `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 26 |
 | `test_lane_partition.py` | `lane` + `files` have a write path, and the partition is checkable (fan-out C.5) | 13 |

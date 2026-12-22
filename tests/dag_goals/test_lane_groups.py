@@ -125,6 +125,35 @@ def test_a_task_overlapping_two_running_lanes_waits_for_both():
     assert lane_groups.derive(ready, [])["x"] == "x"
 
 
+def test_lane_isolation_runs_a_task_without_files_alone_and_keeps_the_rest_apart():
+    """A no-files task does not join the declared tasks into one group (ticket 17 bug 2)."""
+    a, b, none = _t("a", ["src/api.py"]), _t("b", ["web/app.tsx"]), _t("n")
+    lanes = lane_groups.derive_exclusive([a, b, none], [])
+    assert lanes["a"] != lanes["b"]
+    assert lanes["n"] in (
+        lanes["a"],
+        lanes["b"],
+    )  # it waits; it starts no lane of its own
+
+    first = lane_groups.derive_exclusive([none, a, b], [])
+    assert (
+        first["n"] == first["a"] == first["b"]
+    )  # first and nothing runs: only it starts
+
+    beside = lane_groups.derive_exclusive([a, b], [dict(none, lane="n")])
+    assert beside["a"] == beside["b"] == beside["n"]  # while it runs, everything waits
+
+
+def test_lane_isolation_counts_running_lanes_in_its_concurrency():
+    """A new ready lane is granted a worker beside two running lanes (ticket 17 bug 3)."""
+    from sky_tower_orchestrator.supervisor.lane_partition import AuditedLaneIsolation
+
+    iso = AuditedLaneIsolation("feature", "featX", max_workers=4)
+    running = [_t("p", ["src/p.py"], lane="p"), _t("q", ["src/q.py"], lane="q")]
+    lanes = iso.assign_lanes([_t("r", ["src/r.py"])], running)
+    assert iso.max_concurrency({lanes["r"]}) == 3
+
+
 def test_empty_input_gives_no_lanes():
     assert lane_groups.derive([], []) == {}
 
