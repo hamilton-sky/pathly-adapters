@@ -62,11 +62,9 @@ DENY = [
     "WebSearch",
     "Read(~/.sky-tower/**)",
     "Grep(~/.sky-tower/**)",
-    "Glob(~/.sky-tower/**)",
     # The rollback copy also contains the server secret.
     "Read(~/.pathly/**)",
     "Grep(~/.pathly/**)",
-    "Glob(~/.pathly/**)",
     "Bash(curl *)",
     "Bash(wget *)",
     "Bash(env*)",
@@ -74,7 +72,6 @@ DENY = [
     "Read(/proc/**)",
     "Read(//proc/**)",
     "Grep(//proc/**)",
-    "Glob(//proc/**)",
 ]
 
 
@@ -179,11 +176,22 @@ def test_codex_argv_is_read_only_and_asks_before_every_command():
     argv = chief_argv("codex", "", "s", "m", None)
     assert argv == [
         "codex",
-        "--sandbox",
-        "read-only",
+        "-c",
+        'default_permissions="sky-tower-chief"',
+        "-c",
+        'permissions.sky-tower-chief.extends=":read-only"',
+        "-c",
+        "permissions.sky-tower-chief.network.enabled=true",
+        "-c",
+        "permissions.sky-tower-chief.network.allow_local_binding=true",
+        "-c",
+        "features.network_proxy=true",
         "--ask-for-approval",
         "on-request",
     ]
+    # A permission profile and --sandbox may not be mixed, and --sandbox read-only cuts the
+    # network the chief needs to reach the server on 127.0.0.1.
+    assert "--sandbox" not in argv
     assert chief_argv("codex", "gpt-5", "s", "m", None)[-2:] == ["--model", "gpt-5"]
     assert "--session-id" not in argv
 
@@ -298,7 +306,8 @@ def test_codex_argv_is_read_only_with_no_session_id_and_no_claude_files(
     run_id = _open(project, host, engine="codex", preset="status")["run_id"]
     argv = host.payload["argv"]
     assert argv[0] == "codex"
-    assert _value(argv, "--sandbox") == "read-only"
+    assert 'permissions.sky-tower-chief.extends=":read-only"' in argv
+    assert "--sandbox" not in argv
     assert "--session-id" not in argv
     assert "--dangerously-bypass-approvals-and-sandbox" not in argv
     assert chief_queries.get_session(get_db(), run_id)["cli_session_id"] is None

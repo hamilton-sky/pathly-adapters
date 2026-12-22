@@ -293,9 +293,9 @@ def validate_flow_dict(flow: dict) -> tuple[list[str], list[str]]:
 
 
 def validate_flow_cli() -> None:
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print("Usage: tower-validate-flow <path>")
-        sys.exit(1)
+        sys.exit(0 if len(sys.argv) >= 2 else 1)
     path = sys.argv[1]
     try:
         flow = load_flow(path)

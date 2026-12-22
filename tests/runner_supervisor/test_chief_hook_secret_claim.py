@@ -177,7 +177,7 @@ def test_the_settings_deny_printing_the_environment():
     for rule in ("Bash(env*)", "Bash(printenv*)", "Read(/proc/**)"):
         assert rule in deny
     # A single leading slash anchors at the settings source; `//` is the filesystem root.
-    for tool in ("Read", "Grep", "Glob"):
+    for tool in ("Read", "Grep"):
         assert f"{tool}(//proc/**)" in deny
 
 

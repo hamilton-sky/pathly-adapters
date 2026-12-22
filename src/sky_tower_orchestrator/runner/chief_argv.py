@@ -26,11 +26,9 @@ _CLAUDE_DENY = [
     "WebSearch",
     "Read(~/.sky-tower/**)",
     "Grep(~/.sky-tower/**)",
-    "Glob(~/.sky-tower/**)",
     # The rollback copy also contains the server secret.
     "Read(~/.pathly/**)",
     "Grep(~/.pathly/**)",
-    "Glob(~/.pathly/**)",
     "Bash(curl *)",
     "Bash(wget *)",
     # The hook secret is in the chief claude's environment (SKY_TOWER_CHIEF_HOOK_SECRET), so the
@@ -43,7 +41,6 @@ _CLAUDE_DENY = [
     "Read(/proc/**)",
     "Read(//proc/**)",
     "Grep(//proc/**)",
-    "Glob(//proc/**)",
 ]
 # claude 2.1.304 (measured): the first stops the ``<task-notification>`` prompts of background
 # tasks, the second stops the scheduler that fires ``.claude/scheduled_tasks.json`` as a bare prompt.
@@ -52,6 +49,28 @@ _CLAUDE_ENV = {
     "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
     "CLAUDE_CODE_DISABLE_CRON": "1",
 }
+
+
+# codex's ``--sandbox read-only`` also cuts the network, so ``tower api`` could not reach the
+# server on 127.0.0.1 ("Operation not permitted", codex-cli 0.172). The chief runs instead under
+# a permission profile that extends the built-in ``:read-only`` one (no writes on disk), turns
+# the network on and sends commands through codex's network proxy with only loopback allowed
+# (``allow_local_binding``) and no outside domain. A permission profile and ``--sandbox`` may not
+# be mixed, so ``--sandbox`` is left out. Measured with ``codex sandbox`` on codex-cli 0.172: the
+# server answers, a write is refused and https://example.com is blocked.
+CODEX_PROFILE = "sky-tower-chief"
+CODEX_PERMISSION_ARGS = [
+    "-c",
+    f'default_permissions="{CODEX_PROFILE}"',
+    "-c",
+    f'permissions.{CODEX_PROFILE}.extends=":read-only"',
+    "-c",
+    f"permissions.{CODEX_PROFILE}.network.enabled=true",
+    "-c",
+    f"permissions.{CODEX_PROFILE}.network.allow_local_binding=true",
+    "-c",
+    "features.network_proxy=true",
+]
 
 
 def chief_argv(
@@ -68,8 +87,8 @@ def chief_argv(
     leaves it Bash (for ``tower``), Read, Glob and Grep. ``--permission-mode dontAsk``
     (``CLAUDE_PERMISSION_MODE``) denies every call that would otherwise prompt, instead of claude's
     auto mode, which approved arbitrary commands (spike 19, claude 2.1.310). ``--strict-mcp-config`` with an empty
-    config file keeps every MCP server away from it. codex runs in a read-only sandbox and asks
-    before every command; it has no session id to choose, so ``session_id`` is ignored.
+    config file keeps every MCP server away from it. codex runs under ``CODEX_PERMISSION_ARGS``
+    (read-only on disk, loopback network only) and asks before every command; it has no session id to choose, so ``session_id`` is ignored.
     """
     if engine == "claude":
         if not session_id:
@@ -90,7 +109,7 @@ def chief_argv(
             session_id,
         ]
     elif engine == "codex":
-        argv = ["codex", "--sandbox", "read-only", "--ask-for-approval", "on-request"]
+        argv = ["codex", *CODEX_PERMISSION_ARGS, "--ask-for-approval", "on-request"]
     else:
         raise ValueError(f"the chief runs on claude or codex, not {engine!r}")
     if model:
@@ -115,10 +134,11 @@ def claude_settings(hook_command: str) -> dict:
 
     No file holds the hook secret: the hook reads it from claude's environment
     (``SKY_TOWER_CHIEF_HOOK_SECRET``), so ``Bash(env*)`` and ``Bash(printenv*)`` are denied, and
-    ``Read``, ``Grep`` and ``Glob`` on ``/proc`` (``//proc/**``, the filesystem root;
-    ``Read(/proc/**)`` too, which claude anchors at the settings source). ``Read``, ``Grep`` and
-    ``Glob`` stay denied on ``~/.sky-tower/**`` (the database; claude applies a ``Read`` rule to
-    Grep, Glob, Bash file commands and ``< file`` redirects too; the explicit rules cost nothing)
+    ``Read`` and ``Grep`` on ``/proc`` (``//proc/**``, the filesystem root;
+    ``Read(/proc/**)`` too, which claude anchors at the settings source). ``Read`` and ``Grep``
+    stay denied on ``~/.sky-tower/**`` (the database; claude applies a ``Read`` rule to
+    Grep, Glob, Bash file commands and ``< file`` redirects too, and claude 2.1.355 warns at startup
+    that a ``Glob(path)`` rule is ignored, so there is none)
     and ``blockReadsOutsideWorkingDirectories`` is set. There is no redirect rule:
     ``Bash(tower *<*)`` would deny an ordinary body holding ``<``.
     """
