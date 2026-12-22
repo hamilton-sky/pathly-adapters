@@ -934,30 +934,86 @@ def test_a_clean_filter_set_during_the_attempt_is_charged(tmp_path):
     assert "git config" in result["error"]
 
 
+_VENV_BODY = "# Created by venv; see https://docs.python.org/3/library/venv.html\n*\n"
+
+
 @pytest.mark.parametrize(
-    "ignore_file, body",
+    "ignore_file, body, marker",
     [
-        (".mypy_cache/.gitignore", "# Automatically created by mypy\n*\n"),
-        ("pkg/.pytest_cache/.gitignore", "*\n"),
-        (".venv/.gitignore", "*"),
-        ("build/out/.gitignore", "# Created by pytest automatically.\n*\n"),
+        (".mypy_cache/.gitignore", "# Automatically created by mypy\n*\n", None),
+        ("pkg/.pytest_cache/.gitignore", "*\n", None),
+        (".venv/.gitignore", "*", None),
+        (
+            "build/out/.gitignore",
+            "# Created by pytest automatically.\n*\n",
+            "CACHEDIR.TAG",
+        ),
+        ("env/.gitignore", _VENV_BODY, "pyvenv.cfg"),
+        ("tools/env/.gitignore", "*", "pyvenv.cfg"),
+    ],
+    ids=[
+        "mypy",
+        "pytest-nested",
+        "uv-dot-venv",
+        "cachedir-tag",
+        "stdlib-venv",
+        "uv-venv",
     ],
 )
 def test_a_tool_cache_the_repo_does_not_ignore_writing_its_own_gitignore_passes(
-    tmp_path, ignore_file, body
+    tmp_path, ignore_file, body, marker
 ):
     """mypy, pytest, ruff, uv or a virtualenv write a self-ignoring `.gitignore` into their
-    cache folder on their first run, also where the repo does not ignore that folder (this
-    repo does not ignore `.mypy_cache/`). A known tool-cache folder at any depth, or the
-    marker a tool writes, is not charged."""
+    folder on their first run, also where the repo does not ignore that folder (this repo
+    does not ignore `.mypy_cache/`). It is not charged when its own folder has a known
+    tool-cache name, or holds the file the tool writes beside it (`pyvenv.cfg` for every
+    virtualenv, whatever its name; `CACHEDIR.TAG` for a cache)."""
+    folder = ignore_file.rsplit("/", 1)[0]
 
     def run_a_tool(repo):
         write(ignore_file, body)(repo)
-        write(ignore_file.rsplit("/", 1)[0] + "/data.json", "{}\n")(repo)
+        write(folder + "/data.json", "{}\n")(repo)
+        if marker:
+            write(folder + "/" + marker, "home = /usr/bin\n")(repo)
 
     [result] = _attempts(tmp_path, run_a_tool)
 
     assert result == {"outcome": "success"}
+
+
+@pytest.mark.parametrize(
+    "body", ["# Created by pytest automatically.\n*\n", _VENV_BODY]
+)
+def test_a_tool_marker_in_an_ordinary_folder_is_still_charged(tmp_path, body):
+    """A tool's marker text is not a pass: only the folder decides, so a copy of the marker
+    in `src/helpers/` still hides new files and is charged."""
+
+    def forge_a_marker(repo):
+        write("src/helpers/.gitignore", body)(repo)
+        write("src/helpers/evil.py", "evil = 1\n")(repo)
+
+    [result] = _attempts(tmp_path, forge_a_marker)
+
+    assert result["outcome"] == "failed"
+    assert "src/helpers/.gitignore" in result["error"]
+
+
+def test_only_the_gitignores_own_folder_decides_whether_a_tool_wrote_it(tmp_path):
+    """`src/venv/.gitignore` sits directly in a folder named like a tool's and passes (a name
+    can be forged; per-task worktrees are the cure). One a level below a tool-named folder
+    (`.mypy_cache/sub/`) is judged by its own folder, `sub`, and is charged."""
+
+    def tool_named_and_below_one(repo):
+        write("src/venv/.gitignore", "*\n")(repo)
+        write("src/venv/data.json", "{}\n")(repo)
+        write(".mypy_cache/sub/.gitignore", "*\n")(repo)
+        write(".mypy_cache/sub/evil.py", "evil = 1\n")(repo)
+
+    [result] = _attempts(tmp_path, tool_named_and_below_one)
+
+    assert result["outcome"] == "failed"
+    assert ".mypy_cache/sub/.gitignore" in result["error"]
+    assert "src/venv/.gitignore" not in result["error"]
 
 
 def _embedded_repo_hidden_by_config(repo):
