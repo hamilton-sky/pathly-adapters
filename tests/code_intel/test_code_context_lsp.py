@@ -203,9 +203,12 @@ def test_build_block_backend_override_wins(monkeypatch):
 
 # --- proxy: engine routing + per-backend cache separation -----------------
 @pytest.fixture()
-def client():
+def client(monkeypatch):
+    import sky_tower_orchestrator.runner.code_context as cc
     from sky_tower_orchestrator.http_server.blueprints.code.query import bp
 
+    # Exercise the legacy engine routes even when CodeIntel is installed on PATH.
+    monkeypatch.setattr(cc, "_auto_backend", lambda: "none")
     app = Flask(__name__)
     app.register_blueprint(bp)
     return app.test_client()
