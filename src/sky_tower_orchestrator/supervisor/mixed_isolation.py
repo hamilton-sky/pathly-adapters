@@ -152,11 +152,14 @@ class MixedIsolation:
         root = str(state.project_root)
         self._root = self._root or root
         task_id = str(task["id"])
+        run_id = getattr(state, "run_id", "") or ""
+        if run_id:
+            lane_registry.set_max_workers(run_id, self._max_workers)
         key = sched_run_id(task_id, int(task.get("attempts") or 0))
         if self._worktree is None:
             self._worktree = WorktreeIsolation(self._goal_id, root, self._max_workers)
         placement = {
-            "run_id": getattr(state, "run_id", "") or "",
+            "run_id": run_id,
             "project_root": root,
             "goal_id": self._goal_id,
             "task_id": task_id,

@@ -41,14 +41,17 @@ def list_runs_route():
 @bp.route("/runs/<run_id>", methods=["GET"])
 def get_run_route(run_id: str):
     """Full RunDetail for ``run_id`` (ARCHITECTURE §4.2): 200 with the detail, or 404
-    ``{'error': 'unknown run_id'}`` when no ``run_history`` row matches."""
+    ``{'error': 'unknown run_id'}`` when no ``run_history`` row matches. ``lanes`` is
+    ``lane_view.view``: null unless the run has live lanes."""
     try:
         from sky_tower_orchestrator.db.connection import get_db
         from sky_tower_orchestrator.db.queries.run_history_read import get_run_detail
+        from sky_tower_orchestrator.supervisor import lane_view
 
         detail = get_run_detail(get_db(), run_id)
         if not detail.get("run"):
             return jsonify({"error": "unknown run_id"}), 404
+        detail["lanes"] = lane_view.view(run_id)
         return jsonify(detail), 200
     except Exception as exc:
         logging.exception("control get_run error")

@@ -129,7 +129,16 @@ def test_get_run_detail_200_and_shape(client):
     resp = c.get("/runs/run-detail-0007")
     assert resp.status_code == 200
     d = resp.get_json()
-    assert set(d) == {"run", "stages", "logs", "board", "artifacts", "cost"}
+    assert set(d) == {
+        "run",
+        "stages",
+        "logs",
+        "board",
+        "artifacts",
+        "cost",
+        "lanes",
+    }
+    assert d["lanes"] is None
     assert d["run"]["run_id"] == "run-detail-0007"
     assert d["cost"]["cost_usd"] == pytest.approx(0.05)
 

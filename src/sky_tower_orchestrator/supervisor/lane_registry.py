@@ -33,6 +33,7 @@ from . import file_claims, lane_git
 _lock = threading.Lock()
 _turn = threading.Condition(_lock)  # notified whenever a placement is added or removed
 _placements: dict[str, dict] = {}
+workers: dict[str, int] = {}  # FSM run -> its drain's max_workers
 _seq = [0]
 _refused: dict[str, str] = {}
 _unlanded: dict[str, set[str]] = {}
@@ -62,7 +63,7 @@ WORKTREE = "worktree"
 def _store(key: str, placement: dict) -> None:
     """Record ``placement`` (``_lock`` held), stamped with its place in line (``seq``)."""
     _seq[0] += 1
-    _placements[key] = {**placement, "seq": _seq[0]}
+    _placements[key] = {**placement, "key": key, "seq": _seq[0]}
     if placement.get("place") == SHARED:
         _shared_log.append(
             (
@@ -90,6 +91,19 @@ def _shared_overlaps(placement: dict, before: Optional[int] = None) -> bool:
         and file_claims.overlaps(files, list(p.get("files") or []))
         for p in _placements.values()
     )
+
+
+def set_max_workers(run_id: str, n: int) -> None:
+    """Record the worker cap of the FSM run ``run_id``'s drain."""
+    workers[run_id] = n
+
+
+def held(key: str) -> bool:
+    """True when ``key``'s task is placed but not running: refused, or waiting its turn."""
+    with _lock:
+        p = _placements.get(key) or {}
+        waits = p.get("place") == SHARED and _shared_overlaps(p, before=p["seq"])
+        return key in _refused or waits
 
 
 def add(key: str, placement: dict) -> None:
