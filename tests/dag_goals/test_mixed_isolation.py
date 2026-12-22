@@ -286,3 +286,41 @@ def test_two_goals_never_both_place_overlapping_tasks_in_the_shared_tree(
     assert len(cwds) == 2
     assert cwds.count(str(root)) == 1, cwds
     assert shared == 1
+
+
+def test_an_aborted_drain_leaves_no_placement_behind(tmp_path: Path):
+    from sky_tower_orchestrator.supervisor import mixed_isolation as mixed
+    from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
+
+    root = _repo(tmp_path, git=False)
+    held = _task("held", ["src/shared.py"])
+    _task("quick", ["src/api.py"])
+    hold, aborted, workers = threading.Event(), threading.Event(), []
+
+    def spawn(_state, _instr, _adapter, _model, run_id, _bcast):
+        workers.append(threading.current_thread())
+        if held in run_id:
+            hold.wait(10)
+        else:
+            aborted.set()  # the run is stopped while ``held`` still runs
+        return {}
+
+    iso = mixed.MixedIsolation("feature", SCOPE, GOAL, project_root=str(root))
+    scheduler_loop(
+        _state(root), "feature", SCOPE, isolation=iso, spawn_fn=spawn,
+        abort_check=aborted.is_set, goal_id=GOAL,
+    )
+    leaked = lane_registry.shared_running(str(root))
+    hold.set()
+    for t in workers:
+        t.join(5)
+
+    assert leaked == [], "an aborted drain releases the leases still in flight"
+    later = mixed.MixedIsolation("feature", SCOPE, "goal2222", project_root=str(root))
+    task = {"id": "later-1", "text": "t", "files": ["src/shared.py"]}
+    later.assign_lanes([task], [])
+    ws = later.acquire(task, _state(root))
+    try:
+        assert later.wait_turn(ws, stop=lambda: True), "nothing left to wait for"
+    finally:
+        later.release(ws, success=True)

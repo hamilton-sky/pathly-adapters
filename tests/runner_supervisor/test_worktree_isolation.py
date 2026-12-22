@@ -378,3 +378,19 @@ def test_a_leftover_plain_folder_is_not_handed_back_as_a_worktree(tmp_path: Path
     assert f"worktree {ws.cwd}\n" in listing
     kept = [p for p in leftover.parent.rglob("left.txt") if p.parent != leftover]
     assert kept, "the leftover folder's files are kept aside, not deleted"
+
+
+def test_a_symlink_at_a_lane_path_is_not_handed_back_as_a_worktree(tmp_path: Path):
+    root = _repo(tmp_path)
+    iso = WorktreeIsolation(GOAL, str(root))
+    other = iso.acquire(_task("task0008-xyz"), _State(root))
+    link = Path(iso.path_of("task0009-xyz"))
+    link.symlink_to(other.cwd, target_is_directory=True)
+
+    ws = iso.acquire(_task("task0009-xyz"), _State(root))
+
+    assert not Path(ws.cwd).is_symlink()
+    assert _git(Path(ws.cwd), "rev-parse", "--abbrev-ref", "HEAD").strip() == (
+        f"tower/{G}/task0009"
+    )
+    assert Path(other.cwd).is_dir(), "the worktree the link pointed at is untouched"
