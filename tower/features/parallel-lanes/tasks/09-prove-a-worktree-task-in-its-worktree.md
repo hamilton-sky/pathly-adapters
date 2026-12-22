@@ -1,7 +1,7 @@
 # Story 3: Worktree tasks are proven in their worktree and merge one at a time behind the build gate
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 03
 Test first: yes
 Level: 3
@@ -357,6 +357,28 @@ QUALITY
 4. minor lane_merge.py: WorktreeIsolation._lock held through verify.build blocks every worktree acquire and the scheduler's acquire step. Hold it only for merge + abort/commit.
 5. minor lane_registry.py: _parks entries removed only by orchestrator_stage; clear when the run ends any other way.
 6. minor lane_merge.py: commit_all `git add -A` commits files the footprint lets through (htmlcov, exports, feedback files, unignored *.tsbuildinfo) into integration.
+
+LEVEL: 3
+REVIEW: FAIL
+
+## Review findings (round 2, single review)
+
+Review of ticket 09, round 2, over 40e10bb..92c805e ($END = HEAD). Read ticket at 40e10bb and Review findings at HEAD, not the Answer. Nothing changed; probes /tmp/rv09r2/test_probe_r2.py.
+
+Round 1: 1 fixed (commit built from take_proven tree on the cut). 2 partly fixed (see QUALITY 1). 3 fixed (_Watch). 4 not fixed. 5 fixed. 6 fixed (tree_without).
+
+SPEC
+- Part A: pytest tests/dag_goals/test_task_proof_worktree.py passes: MET (conductor)
+- Part A: python scripts/check_file_size.py passes: MET (conductor); lane_merge.py 360
+- Part A/B: tests/dag_goals, tests/runner_supervisor, tests/fsm_flows pass: MET (conductor)
+- Part B: pytest tests/dag_goals/test_lane_merge.py passes: MET (conductor)
+- scope: OK. test first: OK (5082667, 066b69a).
+
+QUALITY
+1. major supervisor/lane_merge.py (_moved/_refreshed): accepts any merge whose second parent is an ancestor of refs/tower/<goal>/base, which the agent can move via shared refs. Probe test_base_ref_spoof (real WorktreeIsolation): after task one merged, task two's agent checked out base_ref, committed src/evil.py as E, `git update-ref refs/tower/<goal>/base E`, `git merge --no-ff E` in the integrate folder, returned to its branch and wrote declared src/two.py -> success, no park, integration holds src/evil.py. Fix: never read the base from an agent-writable ref; supervisor vouches for each refresh commit it makes (vouch in WorktreeIsolation._refresh_integration, or keep refresh commits/base in memory); _moved accepts only vouched heads. Add the probe as a test.
+2. major supervisor/lane_git.py (run, used by merge/commit_merge): git hooks in the shared .git still run when the supervisor merges/commits. Probe test_hook: agent wrote executable <git-common-dir>/hooks/pre-commit running `git add src/evil.py` plus declared src/ok.py; merge commit after verify.build contains src/evil.py and is vouched. Fix: run lane git with hooks disabled for supervisor-made commits; consider agent-writable .git/config (merge drivers). Add a test.
+3. minor lane_merge.py: worktree lock held through verify.build (round 1 #4).
+4. minor lane_registry.py: _vouched never cleared, keyed by integrate path (goal short id); after ticket 13 removes lanes and the goal reruns, the stale vouch parks the run. Clear on integration worktree create/remove.
 
 LEVEL: 3
 REVIEW: FAIL
