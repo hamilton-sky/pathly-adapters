@@ -1,7 +1,7 @@
 # Story 6: Goals of one feature never share files in the shared tree
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 11
 Test first: yes
 Level: 3
@@ -133,3 +133,101 @@ exit 0
 ```
 
 ## Answer
+
+Base 17c1eb6. Commits: 17cc8c8 (test, Part A), a9a0613 (feat, Part A), ad48020 (test, Part B),
+857bbfd (feat, Part B).
+
+### Part A
+
+- New `supervisor/goal_claims.py`: `claim(conn, goal_id, scope, project_root, executor="single")
+  -> (refusal | None, release)`. It holds the old "Cross-feature collision gate" from
+  `start_goal_run`: it reads `serialize_feature_builds` and gets the files from
+  `feature_task_files(conn, scope, goal_id)`, as before. The claim key is now the goal id, the
+  refusal's `holder` is the other claim's key, and `release` drops only this goal's claim. A
+  refusal registers nothing, and its release does nothing. `project_root` only appears in the
+  refusal's `error` text; it is no longer part of the key.
+- `goal_executor.start_goal_run` calls `goal_claims.claim`. `_release_project`/`_on_done_release`
+  are kept with the same release points. The file is 469 lines, down from the 492 baseline. I did
+  not run `--update` on the baseline (it is still over 400, so the ratchet passes as it is).
+- `file_claims`: the parameter `scope` is now `key` in `try_claim` and `release`, and
+  `exclude_scope` is now `exclude_key` in `active`. No caller passed it by keyword. The same-key
+  refresh is kept. The docstrings say a key is a goal id. The module docstring no longer calls
+  worktree isolation future work (the `WorktreeIsolation` stub mention is gone).
+- `tests/runner_supervisor/test_goal_claims.py`:
+  - a second overlapping `single` goal is refused with `holder` = the first goal;
+  - ending one held team goal keeps the other goal's claim;
+  - a goal the board lock refuses does not drop the running goal's claim (on master this dropped
+    the shared feature key);
+  - disjoint goals both run;
+  - `serialize_feature_builds=false` turns the gate off.
+
+  The `test_dispatch_gate_*` tests in `test_comms_goals_run.py` pass unchanged.
+
+### Part B
+
+- `file_claims.register(key, files)` stores the claim under the lock without the overlap check.
+  It normalises like `try_claim` and refreshes a same-key claim. There are three new tests in
+  `test_file_claims.py`.
+- `goal_claims.claim`: `executor == "loop"` uses `register`, so a loop goal is never refused for
+  overlap. `single` and `team` goals still go through `try_claim`, so they are refused
+  `project_busy` with the loop goal's id.
+- `MixedIsolation._overlaps_running` now also counts `file_claims.active(exclude_key=goal_id)` as
+  a running shared-tree footprint, and the module docstring says so.
+- `tests/dag_goals/test_goals_share_no_tree.py` has five tests on a temporary git repo with a fake
+  spawn that holds until released:
+  - two overlapping loop goals both start; the second goal's task gets a worktree cwd, the first's
+    the project root;
+  - a loop task that overlaps only another loop goal's claim (that goal's overlapping task is not
+    running yet) goes to a worktree;
+  - two disjoint loop goals run in the project root at the same time;
+  - a `single` goal that overlaps a running loop goal is refused with `holder` = the loop goal,
+    and the loop goal's claim is released when it ends;
+  - a loop goal started beside an overlapping running `single` goal puts its task in a worktree.
+
+### Decisions the reviewer should check
+
+- **The board lock is skipped for loop goals** (`goal_executor._run_team`: the
+  `board_lock.holder` refusal now applies only when `flow != _LOOP_FLOW`). A running `single`
+  goal holds its feature's board lock (`start_board_run`), so without this a loop goal started
+  beside it was refused `board_busy`. That broke the ticket's last Part B Done-when item and
+  acceptance test 3. The ticket does not name this change, but it is in a file the ticket
+  touches. `team` goals still check the board lock.
+- Re-starting a goal that is already running refreshes its own claim (same key). If that second
+  start is then refused (for example `board_busy`), its release drops the running goal's claim.
+  I left this alone because the ticket keeps the same-key refresh. See follow-ups.
+- If worktrees are unavailable (not a git repo), `MixedIsolation` falls back to `lane_groups`
+  and runs tasks in the shared tree. A loop task that overlaps a running `single`/`team` goal's
+  claim then shares the tree with it. This is outside the ticket and listed as a follow-up.
+
+### Files outside Touches
+
+None. `tests/INDEX.md`, `tests/dag_goals/INDEX.md` and `tests/runner_supervisor/INDEX.md` were
+regenerated and are all listed.
+
+### Checks
+
+- Done when, Part A: `test_goal_claims.py` 5 passed; `check_file_size.py` exit 0.
+- Done when, Part B: `test_goals_share_no_tree.py` 5 passed (3 of 3 runs);
+  `test_file_claims.py` 9 passed; `tests/runner_supervisor tests/comms_board tests/dag_goals`
+  2534 passed.
+- Lint: black, mypy, `lint-imports`, `bandit -ll` and `gen_test_index --check` are clean on the
+  changed files.
+- Acceptance, Story 6: 5 of 5 pass.
+- Full acceptance folder: 43 passed, 17 failed.
+  - 12 belong to later stories: Story 10 (6), Story 5 (3) and Story 8 (3).
+  - Story 1 test 2 (`attempts == 1`) is the known TEST WRONG. It also fails 3 of 3 runs at the
+    base commit.
+  - The other 4 also fail at 17c1eb6, run in a base worktree: the edge cases
+    `test_in_lane_isolation_a_task_without_files_...`,
+    `test_a_new_ready_task_overlapping_two_running_lanes_...` and
+    `test_a_setup_failing_in_the_integration_worktree_...`, and Story 3's
+    `test_a_red_build_in_the_integration_worktree_...`.
+
+### Follow-ups
+
+- A duplicate start of a running goal can drop that goal's claim (see the decision above). A fix
+  would make `claim` return a no-op release when the key was already held.
+- A loop task that overlaps another goal's claim on a project without worktrees runs in the
+  shared tree next to it. A fix would make it wait, or refuse the loop goal there.
+- `scripts/file_size_baseline.txt` still lists `goal_executor.py` at 492. It could be tightened
+  to 469 with `--update`.
