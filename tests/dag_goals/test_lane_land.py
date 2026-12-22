@@ -314,3 +314,24 @@ def test_land_with_no_integration_branch_lands_nothing(tmp_path):
     out = lane_land.land(state, "0123abcd-0000-4000-8000-000000000000")
     assert out["landed"] is True and out["paths"] == []
     assert _git(root, "status", "--porcelain").strip() == ""
+
+
+def test_the_landing_escalation_never_offers_a_resume_after_a_hand_apply():
+    """A hand-applied landing must not be resumed (the resume lands the same work again and
+    parks again), so the escalation pairs the hand apply with an abort, not a resume."""
+    from types import SimpleNamespace
+
+    from sky_tower_orchestrator.supervisor import lane_land
+
+    record = {
+        "branch": "tower/g/integration",
+        "paths": ["src/shared.py"],
+        "base": "b" * 40,
+        "head": "h" * 40,
+        "reason": "patch failed",
+    }
+    text = lane_land.park_text(SimpleNamespace(topic="feat"), record)
+    hand = text.index("git apply --3way")
+    assert "abort this run" in text[hand:]
+    assert "resume-parked" in text[:hand]
+    assert "src/shared.py" in text and "tower/g/integration" in text
