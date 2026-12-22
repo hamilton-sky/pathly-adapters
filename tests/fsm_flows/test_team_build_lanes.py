@@ -231,7 +231,7 @@ def _storage(state, root: Path) -> Path:
     return Path(stored) if stored else root / "tower" / state.topic
 
 
-def test_an_opted_in_goal_builds_in_lanes_and_a_failed_review_gets_one_builder(
+def test_an_opted_in_goal_builds_in_lanes_and_building_again_runs_one_builder(
     tmp_path, monkeypatch
 ):
     from sky_tower_orchestrator.db.queries.app_settings import set_setting
@@ -248,19 +248,20 @@ def test_an_opted_in_goal_builds_in_lanes_and_a_failed_review_gets_one_builder(
     seen: dict = {}
 
     def stage(state, agents):
-        if state.current_state != "REVIEWING":
-            return
-        if "first" not in seen:
+        storage = _storage(state, root)
+        feedback = storage / "feedback" / "REVIEW_FAILURES.md"
+        spawned = agents.kinds()[3:]
+        if len(spawned) == 1:  # the first review: it fails
             seen["first"] = [
                 (root / rel).read_text(encoding="utf-8")
                 for rel in ("src/api.py", "studio/src/app.tsx", "src/other.py")
             ]
             seen["gates"] = log.read_text(encoding="utf-8")
-            feedback = _storage(state, root) / "feedback"
-            feedback.mkdir(parents=True, exist_ok=True)
-            (feedback / "REVIEW_FAILURES.md").write_text(
-                "RESULT: FAIL\n\n- REVIEW-MARKER: rename it\n", encoding="utf-8"
-            )
+            feedback.parent.mkdir(parents=True, exist_ok=True)
+            feedback.write_text("RESULT: FAIL\n\n- rename it\n", encoding="utf-8")
+        elif len(spawned) == 2:  # the builder resolving the review
+            seen["fix_prompt"] = agents.log[-1][2]
+            feedback.unlink()
         else:
             _stop(state)
 
@@ -268,10 +269,11 @@ def test_an_opted_in_goal_builds_in_lanes_and_a_failed_review_gets_one_builder(
     _run_goal(root, goal, agents, monkeypatch)
 
     kinds = agents.kinds()
-    # Three tasks at once, then one reviewer, one builder for the failures, the reviewer again.
+    # Three tasks at once, then one reviewer; the failed review gets one builder spawn and
+    # the reviewer again.
     assert sorted(kinds[:3]) == ["A", "B", "C"], kinds
     assert agents.peak == 3
-    assert kinds[3:] == ["REVIEWING", "BUILDING", "REVIEWING"], kinds
+    assert kinds[3:] == ["REVIEWING", "REVIEWING", "REVIEWING"], kinds
     folders = {kind: folder for kind, folder, _ in agents.log[:3]}
     assert folders["A"] == folders["B"] == str(root)
     assert folders["C"] == str(root / ".sky-tower" / "lanes" / goal[:8] / ids["C"][:8])
@@ -279,9 +281,29 @@ def test_an_opted_in_goal_builds_in_lanes_and_a_failed_review_gets_one_builder(
     api, app, other = seen["first"]
     assert A_LINE in api and B_LINE in app and C_LINE in other
     assert f"{root.resolve()}\tABC" in seen["gates"].splitlines(), seen["gates"]
-    builder = agents.log[4]
-    assert builder[1] == str(root)
-    assert "REVIEW_FAILURES" in builder[2]
+    assert "builder role" in seen["fix_prompt"]
+    assert "REVIEW_FAILURES" in seen["fix_prompt"]
+
+
+def test_building_with_no_ready_task_runs_one_builder(tmp_path, monkeypatch):
+    """A `BUILDING` entered with the goal's tasks already done (a fix round): the one builder,
+    not a drain of nothing that hands the unchanged tree to the reviewer."""
+    root = _project(tmp_path)
+    _opt_in(root)
+    goal, ids = _goal_with_three_tasks()
+    conn = _conn()
+    conn.execute("UPDATE comms_messages SET task_status='done' WHERE type='task'")
+    conn.commit()
+
+    def stage(state, agents):
+        if state.current_state == "REVIEWING":
+            _stop(state)
+
+    agents = _Agents(ids, stage)
+    _run_goal(root, goal, agents, monkeypatch)
+
+    assert agents.kinds() == ["BUILDING", "REVIEWING"], agents.kinds()
+    assert agents.log[0][1] == str(root)
 
 
 def test_the_packaged_team_build_runs_one_builder_for_building(tmp_path, monkeypatch):
