@@ -1,7 +1,7 @@
 # Docs and acceptance: document parallel lanes, then prove the whole bar
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 09, 11, 13, 14, 16, 18
 Test first: no
 Level: 1
@@ -161,7 +161,7 @@ Commits: base `7670be0`, tests `a5acf5e`, docs `f748f10`.
 differ, the docs follow the code (a failed review is fixed while the state stays `REVIEWING`;
 `max_concurrency` can hold a newly ready disjoint task).
 
-**Part B (not done).** `tests/dag_goals/test_parallel_lanes_acceptance.py` and
+**Part B (not done in attempt 1; see "Bug fixes").** `tests/dag_goals/test_parallel_lanes_acceptance.py` and
 `parallel_lanes_support.py`: 6 pass, 1 fails. Acceptance folder: 58 pass, 2 fail. The full suite
 was not run (the build's caller limited the runs).
 
@@ -188,3 +188,24 @@ Bugs for a fix ticket (no test was weakened for them):
    tasks' lanes only, and the running ones are taken from that number (follow-up 03). Fails
    `test_edge_cases.py::test_a_new_ready_task_overlapping_two_running_lanes_waits_for_both`
    (`assert s_two.overlaps(sp) and s_two.overlaps(sq)`).
+
+### Bug fixes (2026-12-22): the three bugs above, Part B passes
+
+The tests named under each bug failed before the fix and pass after it. No test was changed.
+
+1. `drain.drain_frontier` writes the `info/exclude` line (`lane_git.ensure_excluded`) before any
+   task's window opens, in every drain whose root can have worktrees (`worktree_isolation.usable`).
+   The footprint guard is unchanged.
+2. New `lane_groups.derive_exclusive`, used by `AuditedLaneIsolation`: a task with no `files` joins
+   no group and runs alone. `derive` is unchanged.
+3. `AuditedLaneIsolation.max_concurrency` counts the lanes of the running tasks too.
+
+Files outside Touches: `src/sky_tower_orchestrator/supervisor/drain.py`,
+`supervisor/lane_groups.py`, `supervisor/lane_partition.py`.
+
+Results: the acceptance folder, 60 passed; `test_parallel_lanes_acceptance.py` and the test files
+that import the changed modules, 746 passed. The full suite (`pytest tests/`, the third command of
+Part B's check block) was not run: the build's caller limited the runs. CI runs it on the PR.
+
+Follow-up: `mixed`, when the project cannot have worktrees, still groups with `derive`, so there a
+task with no `files` makes the ready tasks wait in one group.

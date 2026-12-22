@@ -3407,11 +3407,15 @@ into an isolation:
 | `max_workers: N` | caps the workers; `mixed` and `worktree` default to 4, `lane` to one per lane |
 
 `scheduler_loop` asks `isolation.assign_lanes(ready, running)` every round, because the frontier
-grows mid-drain. In `lane` the answer is `lane_groups.derive`: connected components of tasks whose
-`files` overlap (no `files` overlaps everything) or that share a client `lane`, one worker per
-group. A derivation that raises puts every ready task in one lane (fail closed).
-`audit_lane_partition` stays as a read-only report. `max_concurrency` counts the lanes of the
-READY tasks only, so a newly ready disjoint task can wait while as many tasks run.
+grows mid-drain. In `lane` the answer is `lane_groups.derive_exclusive`: connected components of
+tasks whose `files` overlap or that share a client `lane` (`lane_groups.derive`), one worker per
+group; a task with no `files` joins none of them and runs alone (it starts when it is the first
+ready task and nothing runs, and nothing starts while it runs). A derivation that raises puts
+every ready task in one lane (fail closed). `audit_lane_partition` stays as a read-only report.
+`max_concurrency` counts the lanes of the ready and the running tasks.
+
+`drain.drain_frontier` writes the `.sky-tower/lanes/` line to `info/exclude` before any task starts,
+in every drain of a git work tree, so the footprint check never charges that write to a task.
 
 Opting a flow in is still deliberate. `team-build`'s `REVIEWING` carries `on_board_count:
 {metric: ready, op: gt, next: BUILDING}`, so without the entry BUILDING drains one task per FSM

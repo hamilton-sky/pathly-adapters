@@ -67,7 +67,14 @@ def drain_frontier(
     from sky_tower_orchestrator.supervisor.cost_cap import init_cost_tracker
     from sky_tower_orchestrator.supervisor import lane_merge, task_proof
     from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
+    from sky_tower_orchestrator.supervisor import lane_git, worktree_isolation
 
+    # The supervisor's own ``info/exclude`` line is written before any task's footprint window
+    # opens, in every drain: written later (by the first lane worktree, of this goal or
+    # another) it would be charged to whichever shared-tree task was running.
+    root = str(getattr(state, "project_root", "") or "")
+    if root and worktree_isolation.usable(root):
+        lane_git.ensure_excluded(root)
     if tracker is None:
         tracker = init_cost_tracker()
     # Each worktree acquire is watched, so only refreshes the supervisor made are trusted.

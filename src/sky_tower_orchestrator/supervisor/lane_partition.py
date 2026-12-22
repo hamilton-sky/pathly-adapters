@@ -128,15 +128,16 @@ class AuditedLaneIsolation:
 
     ``LaneIsolation`` grants one worker per ready lane on the premise that lanes have disjoint
     file sets; it sees lane NAMES only. This wrapper names the lanes itself:
-    :meth:`assign_lanes` is ``lane_groups.derive``, so tasks whose ``files`` overlap (or that
-    declare none, or share a client ``lane``) fall into one lane and wait for each other, while
-    every other task still runs beside them. ``scheduler_loop`` asks for the lanes every
+    :meth:`assign_lanes` is ``lane_groups.derive_exclusive``, so tasks whose ``files`` overlap
+    (or that share a client ``lane``) fall into one lane and wait for each other, a task that
+    declares none runs alone, and every other task still runs beside them. ``scheduler_loop`` asks for the lanes every
     scheduling round, with the running tasks, so a task that becomes ready later and overlaps a
     running one waits for it.
 
-    :meth:`max_concurrency` is the number of distinct derived lanes among the ready tasks, capped
-    by ``max_workers``. There is no whole-drain gate any more: one undeclared task or one
-    overlapping pair makes only those tasks wait. When the derivation raises, every ready task
+    :meth:`max_concurrency` is the number of distinct derived lanes among the ready and running
+    tasks (``scheduler_loop`` takes the running ones off it), capped by ``max_workers``. There is
+    no whole-drain gate any more: an undeclared task waits for its turn alone, and an
+    overlapping pair makes only those two wait. When the derivation raises, every ready task
     is put in one lane and the concurrency is 1 (fail closed). ``audit_lane_partition`` stays as
     a read-only report.
     """
@@ -155,6 +156,7 @@ class AuditedLaneIsolation:
         self._goal_id = goal_id
         self._inner = LaneIsolation(max_workers)
         self._failed = False
+        self._running_lanes: set = set()
 
     def acquire(self, task: dict, state):
         return self._inner.acquire(task, state)
@@ -166,7 +168,8 @@ class AuditedLaneIsolation:
         from . import lane_groups
 
         try:
-            lanes = lane_groups.derive(ready, running)
+            lanes = lane_groups.derive_exclusive(ready, running)
+            self._running_lanes = {lanes[t["id"]] for t in running}
         except Exception:
             # Never let a failed derivation widen concurrency: one lane, one worker.
             logger.warning(
@@ -183,4 +186,4 @@ class AuditedLaneIsolation:
     def max_concurrency(self, ready_lanes: set) -> int:
         if self._failed:
             return 1
-        return self._inner.max_concurrency(ready_lanes)
+        return self._inner.max_concurrency(ready_lanes | self._running_lanes)

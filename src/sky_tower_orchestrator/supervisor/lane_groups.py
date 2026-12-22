@@ -87,6 +87,37 @@ def derive(ready: Iterable[dict], running: Iterable[dict] = ()) -> dict[str, str
     return lanes
 
 
+def derive_exclusive(
+    ready: Iterable[dict], running: Iterable[dict] = ()
+) -> dict[str, str]:
+    """:func:`derive` for a shared tree where a task with no ``files`` runs alone, without
+    joining the tasks it waits for into one group.
+
+    The tasks that declare files are grouped among themselves. A task with none is held back
+    by giving it the lane of a running task, else of the first ready task; when it is itself
+    that first task and nothing runs, every ready task gets its lane, so only it starts. While
+    it runs, every ready task gets its lane.
+    """
+    run_rows = [t for t in running if t and t.get("id")]
+    ready_rows = [t for t in ready if t and t.get("id")]
+    declared = [t for t in ready_rows if files_of(t)]
+    lanes = derive(declared, [t for t in run_rows if files_of(t)])
+    lanes.update({t["id"]: _running_name(t) for t in run_rows})
+    alone = next((t for t in run_rows if not files_of(t)), None)
+    if alone is None and ready_rows and not run_rows:
+        head = ready_rows[0]
+        if not files_of(head):
+            alone = head
+    if alone is not None:
+        name = lanes.get(alone["id"], str(alone["id"]))
+        lanes.update({t["id"]: name for t in ready_rows})
+    elif len(declared) < len(ready_rows):
+        first = run_rows[0] if run_rows else ready_rows[0]
+        held = lanes[first["id"]]
+        lanes.update({t["id"]: held for t in ready_rows if not files_of(t)})
+    return lanes
+
+
 def assign(isolation, ready: list[dict], running: list[dict]) -> dict[str, str]:
     """The isolation's ``assign_lanes`` when it has one, else each task's ``lane or id``."""
     pick = getattr(isolation, "assign_lanes", None)
