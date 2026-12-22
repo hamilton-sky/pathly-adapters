@@ -14,14 +14,15 @@ proven) the supervisor, not an agent:
    ``tower/<goal>/<task>`` at it (nothing changed: nothing to merge, the task succeeds);
 3. joins the goal's merge queue (``waiting``) and takes the goal's merge lock (``merging``), so
    one task of a goal merges at a time;
-4. checks that the integration head is the one it vouched for after its last merge, or moved
-   from it only by refreshes from the project tree; else the run parks at once;
-5. in the integration worktree runs ``git merge --no-ff --no-commit <that commit>``, then
-   ``verify.build`` when it is set; clean and green (or unset): commits
-   ``tower: merge task <task id>`` and vouches for the new head.
+4. checks that the integration head is the one it last vouched for (else the run parks at
+   once): after its own merge, or after an ``acquire`` (:func:`guard`) that made it;
+5. merges with plumbing (``lane_git.sealed``: no hook or merge driver an agent planted runs):
+   ``merge-tree`` of the head and that commit, the integration worktree switched to the result,
+   ``verify.build`` there when it is set; clean and green (or unset): ``commit-tree``
+   ``tower: merge task <task id>``, the branch moved from the checked head, the new head vouched.
 
-A conflict or a red build aborts the merge (``git merge --abort``: the integration worktree is as
-it was) and fails the attempt with an ``error`` holding a ``## Merge`` section (the conflicting
+A conflict or a red build leaves the branch where it was and the integration worktree's files as
+they were, and fails the attempt with an ``error`` holding a ``## Merge`` section (the conflicting
 paths, or the clipped build output). The first time for a task its worktree is recut from the new
 integration head for the next attempt (``WorktreeIsolation.recut``); the second time the FSM run
 is parked (``lane_registry.park``): ``fan_out``'s abort predicate stops claiming tasks and
@@ -47,14 +48,12 @@ from .file_claims import WILDCARD
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
 from .task_footprint import _named, unexplained
-from .worktree_isolation import short
+from .worktree_isolation import WorktreeIsolation, short
 
 logger = logging.getLogger("tower.lane_merge")
 
 # The ``## Merge`` section's length (task_retry keeps 4000 characters of an error).
 _MERGE_LIMIT = 3000
-# How many refresh commits a moved integration head may be ahead of the vouched one.
-_REFRESH_LIMIT = 1000
 
 MOVED = "moved outside the supervisor"
 
@@ -79,6 +78,7 @@ def _failed(outcome: Any, body: str) -> dict:
 
 def _worktree_of(isolation: Any) -> Any:
     """The drain's ``WorktreeIsolation`` (a ``MixedIsolation`` keeps it in ``_worktree``)."""
+    isolation = getattr(isolation, "_inner", isolation)
     if isolation is not None and hasattr(isolation, "recut"):
         return isolation
     return getattr(isolation, "_worktree", None)
@@ -122,75 +122,61 @@ def _build(folder: str) -> Optional[str]:
 
 
 def _merge_into(
-    integrate: str, commit: str, branch: str, task_id: str
-) -> Optional[str]:
-    """Merge ``commit`` (``branch``'s tip) in ``integrate``; None when it committed, else why
-    it was undone."""
-    merged = lane_git.merge(
-        integrate, commit, f"tower: merge task {task_id}", commit=False
-    )
-    if merged is None or merged.returncode != 0:
-        paths = lane_git.lines(lane_git.conflicts(integrate))
-        lane_git.merge_abort(integrate)
+    integrate: str, target: str, head: str, commit: str, branch: str, task_id: str
+) -> tuple[Optional[str], Optional[str]]:
+    """Merge ``commit`` (``branch``'s tip) onto ``head`` of the integration branch ``target``
+    (module docstring, step 5): ``(new head, None)``, or ``(None, why it was undone)``.
+    """
+    merged, paths, done = lane_git.merge_trees(integrate, head, commit)
+    if merged is None:
         if paths:
-            return (
+            return None, (
                 f"Merging `{branch}` into the goal's integration branch conflicted on:\n"
                 + "\n".join(paths)
                 + "\nAnother task of this goal changed the same lines first; the merge was "
                 "undone. Redo your change on top of that task's work."
             )
-        return f"Merging `{branch}` failed, so it was undone:\n{_stderr(merged)}"
+        return None, f"Merging `{branch}` failed, so it was undone:\n{_stderr(done)}"
+    switched = lane_git.switch_tree(integrate, head, merged)
+    if switched is None or switched.returncode != 0:
+        return (
+            None,
+            f"Checking out the merge of `{branch}` failed:\n{_stderr(switched)}",
+        )
     red = _build(integrate)
     if red is None:
-        done = lane_git.commit_merge(integrate, f"tower: merge task {task_id}")
-        if done is not None and done.returncode == 0:
-            return None
-        red = f"Committing the merge of `{branch}` failed:\n{_stderr(done)}"
-    lane_git.merge_abort(integrate)
-    return red
+        made = lane_git.commit_tree(
+            integrate, merged, [head, commit], f"tower: merge task {task_id}"
+        )
+        new = lane_git.out(made)
+        moved = lane_git.move_branch(integrate, target, new, head) if new else made
+        if new and moved is not None and moved.returncode == 0:
+            return new, None
+        red = f"Committing the merge of `{branch}` failed:\n{_stderr(moved)}"
+    back = lane_git.switch_tree(integrate, merged, head)
+    if back is None or back.returncode != 0:
+        red += f"\nPutting the integration worktree back failed:\n{_stderr(back)}"
+    return None, red
 
 
-def _refreshed(integrate: str, commit: str, base_ref: str) -> bool:
-    """True when ``commit`` is a refresh from the project tree: a merge whose second parent
-    is on the goal's base chain and whose tree is what merging its two parents makes."""
-    parents = lane_git.parents(integrate, commit)
-    if len(parents) != 2 or not lane_git.is_ancestor(integrate, parents[1], base_ref):
-        return False
-    merged = lane_git.merge_tree(integrate, parents[0], parents[1])
-    return merged is not None and merged == lane_git.tree_of(integrate, commit)
-
-
-def _moved(integrate: str, worktree: Any) -> Optional[str]:
-    """None when the integration head is the vouched one or ahead of it only by refreshes
-    (it is vouched for now; the first look vouches for it); else what moved it."""
-    branch = str(getattr(worktree, "integration_branch", "") or "")
+def _moved(integrate: str, target: str, base_ref: str) -> Optional[str]:
+    """None when the integration worktree is on ``target``, at the head the supervisor last
+    vouched for, with nothing staged (the first look vouches for it); else what moved it.
+    """
     head = lane_git.out(lane_git.rev_parse(integrate, "HEAD"))
-    tip = lane_git.out(lane_git.rev_parse(integrate, f"refs/heads/{branch}"))
-    staged = lane_git.run(integrate, "diff", "--cached", "--quiet")
-    if not head or (branch and head != tip):
-        return f"its integration worktree is not on `{branch}` any more"
-    if staged is None or staged.returncode != 0:
+    tip = lane_git.out(lane_git.rev_parse(integrate, f"refs/heads/{target}"))
+    if not head or head != tip:
+        return f"its integration worktree is not on `{target}` any more"
+    if lane_git.index_tree(integrate) != lane_git.tree_of(integrate, head):
         return "its integration worktree has staged changes nobody committed"
-    vouched = lane_registry.vouched(integrate) or head
-    at, base_ref = head, str(getattr(worktree, "base_ref", "") or "")
-    for _ in range(_REFRESH_LIMIT):
-        if at == vouched:
-            lane_registry.vouch(integrate, head)
-            return None
-        if not base_ref or not _refreshed(integrate, at, base_ref):
-            break
-        at = lane_git.parents(integrate, at)[0]
-    return f"`{branch}` is at {head[:12]}, not at {vouched[:12]} where the last merge left it"
-
-
-def _cut(folder: str, integrate: str) -> Optional[str]:
-    """The integration commit the worktree ``folder`` builds on: its ``HEAD`` when that is on
-    the integration branch, else where the two meet."""
-    head = lane_git.out(lane_git.rev_parse(folder, "HEAD"))
-    target = lane_git.out(lane_git.rev_parse(integrate, "HEAD"))
-    if not head or not target or lane_git.is_ancestor(folder, head, target):
-        return head
-    return lane_git.merge_base(folder, head, target)
+    known = lane_registry.vouched(integrate)
+    if known is None:
+        base = lane_git.out(lane_git.rev_parse(integrate, base_ref)) or ""
+        lane_registry.vouch(integrate, head, base)
+        return None
+    if head == known[0]:
+        return None
+    return f"`{target}` is at {head[:12]}, not at {known[0][:12]} where the supervisor left it"
 
 
 def _task_commit(
@@ -238,31 +224,38 @@ def _merge(state: Any, run_id: str, placement: dict, outcome: Any, isolation) ->
     integrate = getattr(worktree, "integrate_dir", "") or os.path.join(
         os.path.dirname(folder), "integrate"
     )
-    cut = _cut(folder, integrate) or ""
+    cut = lane_git.cut_of(folder, integrate) or ""
     commit, why = _task_commit(state, run_id, placement, cut, branch)
     if commit is None and why is None:
         return outcome
     moved: Optional[str] = None
+    target = str(getattr(worktree, "integration_branch", "") or "") or (
+        f"tower/{short(goal_id)}/integration"
+    )
+    base_ref = str(
+        getattr(worktree, "base_ref", "") or f"refs/tower/{short(goal_id)}/base"
+    )
     if commit is not None:
         why = "the merge did not finish"
         # The drain's worktree lock also guards the integration worktree's refresh.
-        guard = getattr(worktree, "_lock", None) or nullcontext()
+        lock = getattr(worktree, "_lock", None) or nullcontext()
         with lane_registry.join_merge_queue(goal_id, task_id):
             lane_registry.merging(goal_id, task_id)
             try:
-                with guard:
-                    moved = _moved(integrate, worktree)
-                    why = (
-                        f"The goal's integration branch {MOVED}: {moved}. Nothing was "
-                        "merged; the run is parked for a person to look at it."
-                        if moved
-                        else _merge_into(integrate, commit, branch, task_id)
-                    )
-                    if why is None:
-                        lane_registry.vouch(
-                            integrate,
-                            lane_git.out(lane_git.rev_parse(integrate, "HEAD")) or "",
+                with lock:
+                    moved = _moved(integrate, target, base_ref)
+                    known = lane_registry.vouched(integrate)
+                    if moved or known is None:
+                        why = (
+                            f"The goal's integration branch {MOVED}: {moved}. Nothing was "
+                            "merged; the run is parked for a person to look at it."
                         )
+                    else:
+                        new, why = _merge_into(
+                            integrate, target, known[0], commit, branch, task_id
+                        )
+                        if new:
+                            lane_registry.vouch(integrate, new, known[1])
             finally:
                 result = "merged" if why is None else "failed"
                 lane_registry.leave_merge_queue(goal_id, task_id, result)
@@ -332,11 +325,6 @@ def wrap(spawn_fn: Callable, isolation: Any = None) -> Callable:
         placement = lane_registry.placement(run_id) if run_id else None
         if not placement or placement.get("place") != lane_registry.WORKTREE:
             return spawn_fn(state, instructions, adapter, model, run_id, broadcast_fn)
-        worktree = _worktree_of(isolation)
-        integrate = str(getattr(worktree, "integrate_dir", "") or "")
-        if integrate and lane_registry.vouched(integrate) is None:
-            with getattr(worktree, "_lock", None) or nullcontext():
-                _moved(integrate, worktree)  # the first look vouches for the head
         watch = _Watch(placement)
         outcome = spawn_fn(state, instructions, adapter, model, run_id, broadcast_fn)
         if _outcome_is_failure(outcome):
@@ -347,6 +335,58 @@ def wrap(spawn_fn: Callable, isolation: Any = None) -> Callable:
         return _merge(state, run_id, placement, outcome, isolation)
 
     return _spawn
+
+
+def _look(names: Any, existed: Optional[str]) -> None:
+    """After an acquire (worktree lock held), vouch for the integration head and base it left
+    only when the supervisor made them: a branch that did not exist before (``existed`` None),
+    the first look, or a refresh of the vouched ones (``lane_git.refreshes``)."""
+    integrate = str(names.integrate_dir)
+    head = lane_git.out(lane_git.rev_parse(integrate, "HEAD"))
+    base = lane_git.out(lane_git.rev_parse(integrate, names.base_ref)) or ""
+    known = lane_registry.vouched(integrate)
+    fresh = existed is None or known is None
+    if head and (fresh or lane_git.refreshes(integrate, known or (), head, base)):
+        lane_registry.vouch(integrate, head, base)
+
+
+class _Guarded:
+    """The drain's isolation, each ``acquire`` followed by :func:`_look` (see :func:`guard`)."""
+
+    def __init__(self, inner: Any) -> None:
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def acquire(self, task: dict, state: Any) -> Any:
+        worktree = _worktree_of(self._inner)
+        names = worktree or WorktreeIsolation(
+            getattr(self._inner, "_goal_id", "") or getattr(state, "goal_id", ""),
+            str(state.project_root),
+        )
+        tip = f"refs/heads/{names.integration_branch}"
+        with getattr(worktree, "_lock", None) or nullcontext():
+            existed = lane_git.out(lane_git.rev_parse(str(state.project_root), tip))
+            ws = self._inner.acquire(task, state)
+            names = _worktree_of(self._inner) or names
+            with getattr(names, "_lock", None) or nullcontext():
+                if os.path.isdir(names.integrate_dir):
+                    _look(names, existed)
+        return ws
+
+
+def guard(isolation: Any) -> Any:
+    """``isolation`` with each ``acquire`` watched, the worktree lock held throughout, so a
+    refresh is vouched for only when the supervisor's own acquire made it (``drain`` hands it
+    to the scheduler and :func:`wrap`); one that makes no worktree is returned as it is.
+    """
+    makes = hasattr(isolation, "recut") or hasattr(isolation, "_worktree")
+    return (
+        _Guarded(isolation)
+        if makes and not isinstance(isolation, _Guarded)
+        else isolation
+    )
 
 
 def park_text(state: Any, park: dict) -> str:

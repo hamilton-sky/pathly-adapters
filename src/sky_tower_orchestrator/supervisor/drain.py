@@ -70,6 +70,8 @@ def drain_frontier(
 
     if tracker is None:
         tracker = init_cost_tracker()
+    # Each worktree acquire is watched, so only refreshes the supervisor made are trusted.
+    isolation = lane_merge.guard(isolation)
 
     def _abort() -> bool:
         if abort_check is not None:

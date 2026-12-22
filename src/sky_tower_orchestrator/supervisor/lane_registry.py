@@ -15,7 +15,7 @@ restart like ``file_claims``.
 merge lock ``merging`` and leaves it ``merged``, ``failed`` (``merge_history`` keeps the order,
 bounded), with the count of failed merges per task; and the park of an FSM run whose task failed
 its merge twice, which ``fan_out``'s abort predicate reads and ``orchestrator_stage`` takes;
-the integration head the supervisor last vouched for, per integration worktree; the tree each worktree task
+the integration head and base the supervisor last vouched for, per integration worktree; the tree each worktree task
 was proven on (``task_proof`` records it, ``lane_merge`` merges it); and the latest shared
 placements, so ``lane_merge`` knows every shared task that ran during a worktree task's attempt.
 """
@@ -45,7 +45,7 @@ _parks: dict[str, dict] = {}
 # Parks have a lock of their own: ``parked`` is read by an abort predicate, which ``wait_turn``
 # calls while it holds ``_lock``.
 _park_lock = threading.Lock()
-_vouched: dict[str, str] = {}
+_vouched: dict[str, tuple[str, str]] = {}
 _proven: dict[str, str] = {}
 # (seq, project_root, files) of the latest shared placements.
 _shared_log: deque[tuple[int, str, list]] = deque(maxlen=1000)
@@ -242,14 +242,15 @@ def take_proven(key: str) -> str | None:
         return _proven.pop(key, None)
 
 
-def vouch(integrate: str, head: str) -> None:
-    """The supervisor left the integration worktree ``integrate`` at ``head``."""
+def vouch(integrate: str, head: str, base: str) -> None:
+    """The supervisor left the integration worktree ``integrate`` at ``head``, with the goal's
+    base commit ``base`` (replaces what was vouched for there before)."""
     with _lock:
-        _vouched[os.path.realpath(integrate)] = head
+        _vouched[os.path.realpath(integrate)] = (head, base)
 
 
-def vouched(integrate: str) -> str | None:
-    """The head the supervisor last vouched for in ``integrate``, or None."""
+def vouched(integrate: str) -> tuple[str, str] | None:
+    """``(head, base)`` the supervisor last vouched for in ``integrate``, or None."""
     with _lock:
         return _vouched.get(os.path.realpath(integrate))
 

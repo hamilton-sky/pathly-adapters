@@ -1,7 +1,7 @@
 # Story 3: Worktree tasks are proven in their worktree and merge one at a time behind the build gate
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 03
 Test first: yes
 Level: 3
@@ -335,6 +335,132 @@ line while the retry runs.
   `lane_registry.vouch(integrate_dir, new_head)` (or drop the entry) or the next merge parks as a
   move outside the supervisor.
 - Ticket 17 (docs): also describe the vouched integration head and the project-tree watch.
+
+### Round 2 rework (review findings, round 2)
+
+Work started at `a56c61b`; test-only commit `eac4696` (`tests/dag_goals/test_lane_merge.py`: 6 new
+tests, and `_attempt` acquires through `lane_merge.guard`. At it every `_attempt` test failed on
+the missing `lane_merge.guard`; with a stand-in `guard` that returns its argument the new tests
+failed for their real reasons: the forged refresh and the moved base ref were merged as
+success, the lanes made again after removal parked on the stale vouch, an agent's pre-commit
+hook put `src/evil.py` in the merge, an agent's merge driver wrote `evil = 1` into the merge).
+
+**Built**
+
+- `supervisor/lane_git.py` (393 lines): `run` passes `-c core.hooksPath=<os.devnull>` to every
+  lane git command (`NO_HOOKS`); `sealed(folder, *args, index=, work_tree=)` runs git through a
+  scratch git dir (`GIT_DIR` a temp folder with only our `HEAD`/config, `GIT_OBJECT_DIRECTORY` the
+  repository's objects, `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, inherited
+  `GIT_CONFIG*` dropped), so no repository config, hook or `info/attributes` is read; new
+  `git_path`, `merge_trees` (`merge-tree --write-tree --name-only --no-messages`: tree or the
+  conflicting paths), `index_tree`, `switch_tree` (`read-tree -m -u`), `move_branch`
+  (`update-ref <ref> <new> <old>`), `cut_of` and `refreshes` (moved from `lane_merge`);
+  `commit_tree`, `merge_tree`, `tree_without` and `point_branch`'s index read are sealed.
+- `supervisor/lane_merge.py` (400 lines): `guard(isolation)` / `_Guarded` / `_look`; `_moved`
+  accepts only the vouched head; `_merge_into` builds the merge with plumbing.
+- `supervisor/lane_registry.py`: `vouch(integrate, head, base)`, `vouched` returns `(head, base)`.
+- `supervisor/drain.py`: `isolation = lane_merge.guard(isolation)` before `scheduler_loop`.
+- `tests/dag_goals/test_lane_merge.py` (22 tests), `tests/dag_goals/INDEX.md` regenerated.
+
+**Review fixes**
+
+1. major (base ref spoof): `refs/tower/<goal>/base` is never trusted. `lane_registry` keeps the
+   integration head and the base commit the supervisor vouched for. They change only (a) after
+   the supervisor's own merge (the commit it made, moved onto the branch with an old-value
+   `update-ref`), and (b) after an `acquire`, checked by `_look` under the drain's worktree lock,
+   held from before the acquire to after the check (`_Guarded.acquire`, installed by
+   `drain.drain_frontier`): the integration branch did not exist before the acquire (made now);
+   nothing vouched yet (first look); or a refresh of the vouched pair, which means the head's
+   parents are `[vouched head, new base]`, the new base's only parent is the vouched base, and the
+   head's tree is the sealed `merge-tree` of the two. `_moved` accepts only the vouched head
+   (the old walk over "refresh-shaped" commits is gone). A forged refresh made between acquires,
+   a base ref moved before the next real refresh, and a branch moved while its folder was gone
+   are not vouched, so the next merge fails with `## Merge` and parks the run, merging nothing.
+   Tests: `test_a_refresh_forged_on_a_moved_base_ref_parks_and_merges_nothing` (the reviewer's
+   probe), `test_a_moved_base_ref_is_not_trusted_by_the_next_refresh`,
+   `test_an_integration_branch_moved_while_its_folder_was_gone_parks`; the real refresh test
+   (`test_a_refresh_of_the_integration_branch_between_merges_does_not_park`) still passes.
+   The probe's last line (`src/evil.py` not on the integration branch) cannot hold. The agent's
+   own `git merge` in the integrate folder put it there, and the supervisor does not rewrite the
+   branch. It does not trust it: it merges nothing and parks the run for a person (as
+   `reviewer_unchanged` does). My test asserts that instead.
+2. major (hooks / agent-writable git config): the merge is plumbing. It runs `merge-tree --write-tree`,
+   `read-tree -m -u` of the integration worktree from the head to the merged tree (and back on a
+   red build or a failed commit), `verify.build`, `commit-tree` with both parents, then
+   `update-ref <branch> <new> <head>`. `git merge`, `git commit` and `--no-verify` are not used.
+   Everything except the two ref updates runs `sealed`, so no hook, merge driver, filter,
+   fsmonitor or signing program from the repository's config or `info/attributes` runs. The ref
+   updates (`move_branch`, `point_branch`'s `update-ref`/`symbolic-ref`) run with
+   `core.hooksPath` pointed at nothing (the `reference-transaction` hook). Tests:
+   `test_the_supervisor_runs_no_git_hook_an_agent_planted` (8 hooks incl. the probe's
+   pre-commit, and `verify.build` set: none runs, `src/evil.py` is not merged) and
+   `test_the_supervisor_runs_no_merge_driver_an_agent_configured` (a real three-way merge of one
+   file: the text merge keeps both edits, and the driver did not run).
+3. minor (worktree lock held through `verify.build`): **not fixed**, same reason as round 1 #4.
+   During the build the integration worktree's files are the merged tree while its `HEAD` is
+   not, and a refresh (`git merge` in `worktree_isolation.py`, outside `Touches:`) at that moment
+   would fail. Also, `_Guarded.acquire` now holds the worktree lock around every acquire once the
+   drain has a worktree, so a shared-tree acquire also waits for a running build.
+4. minor (stale vouches): `_look` replaces what was vouched for an integration folder when the
+   acquire made its integration branch (it did not exist before), so lanes removed and made
+   again start clean. Test: `test_lanes_made_again_after_they_were_removed_do_not_park`.
+
+**Proof** (fresh, after the last edit)
+
+- `python -m pytest tests/dag_goals/test_task_proof_worktree.py -q -p no:cacheprovider`: 10 passed
+  (with `test_lane_merge.py`, 3 runs: 32 passed each).
+- `python scripts/check_file_size.py`: "1094 source files checked; 16 known over 400 lines, none
+  new, none grown", exit 0 (`lane_merge.py` 400, `lane_git.py` 393, `lane_registry.py` 335).
+- `python -m pytest tests/dag_goals/test_lane_merge.py -q -p no:cacheprovider`: 22 passed.
+- `python -m pytest tests/dag_goals tests/runner_supervisor tests/fsm_flows tests/consistency -q
+  -p no:cacheprovider`: 1724 passed, 9 skipped, exit 0.
+- The reviewer's probes (`/tmp/rv09r2/test_probe_r2.py`, copied in for one run and deleted):
+  `test_hook` passes. `test_base_ref_spoof` fails only on its last assertion (see fix 1); its
+  output shows the park "moved outside the supervisor ... Nothing was merged".
+- `black --check` on the changed folders, mypy on the 4 changed modules, `lint-imports`,
+  `bandit -ll` on the changed modules, `gen_test_index.py --check`: clean.
+
+**Decisions**
+
+- The ticket text and map.md say `git merge --no-ff --no-commit` / `--abort`. Round 2 replaces
+  that with the plumbing equivalent (same result: a two-parent `tower: merge task <id>` commit,
+  the integration worktree untouched on a conflict or a red build), because a porcelain merge
+  runs hooks and merge drivers. `lane_git.merge`/`commit_merge`/`merge_abort`/`conflicts` stay
+  because `worktree_isolation`'s refresh and the tests use them.
+- No hooks for any lane git command (`NO_HOOKS` in `lane_git.run`). This also applies to
+  `worktree_isolation`'s `worktree add` and refresh merge, which go through `lane_git`. A person's
+  own hooks no longer run on lane commits either: an agent can write the same hooks folder, so
+  the two cannot be told apart.
+
+**Shortcuts taken**
+
+- What is outside `Touches:` and still runs an agent's repository config: `proof/tree.snapshot`
+  (`git add -A` into a temp index: clean filters, `post-index-change`), used by `task_proof`
+  and by `worktree_isolation`'s base and refresh snapshots; and the refresh's `git merge` in
+  `worktree_isolation.py` (merge drivers; hooks are now off). A refresh that a driver changed does
+  not get vouched: its tree is not the sealed `merge-tree` result, so the next merge parks. A
+  filter that changes a snapshot is not caught.
+- `sealed` drops the repository's own settings (for example `core.autocrlf` and LFS filters), so
+  in a repo that depends on them, the merged files checked out for `verify.build` can differ from
+  what a porcelain checkout would give.
+- A first look (an integration branch that already existed when the process first sees it, or
+  one checked out again after its folder was gone with nothing vouched yet) is trusted as it is.
+  An integration branch that is deleted and then made again starts fresh: merged work that was
+  not landed is gone. A person sees the loss, but it does not park.
+- Right after an acquire there is a short window, under the worktree lock, before `_look` reads
+  the head. An agent that forges a refresh of exactly the vouched pair in that window would be
+  vouched.
+- `_Guarded` reads `MixedIsolation._goal_id` for the lane names before the drain's first
+  worktree exists, and makes a `WorktreeIsolation` only to read its names (no git).
+
+**For later tickets**
+
+- Tickets 11 and 13: move the integration branch only with `lane_registry.vouch(integrate,
+  new_head, base)` afterwards, or the next merge parks. A branch that ticket 13 removes is
+  re-vouched when it is made again. Use `lane_git.sealed` for any tree or commit the supervisor
+  builds, and `lane_git.run` (no hooks) for ref updates.
+- Ticket 17 (docs): describe `lane_merge.guard`, the sealed plumbing merge and "lane git runs
+  no hooks".
 
 ## Review findings (round 1, single review)
 

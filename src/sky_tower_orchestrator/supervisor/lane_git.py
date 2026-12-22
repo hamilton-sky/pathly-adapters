@@ -6,6 +6,11 @@ folder through ``proof.tree._git_run``, which scrubs the variables that would po
 repo or index and forces English messages, and returns the completed process (any exit code) or
 None when git cannot run. Commands that make a commit pass a fixed identity, so a repo with no
 ``user.name``/``user.email`` still works.
+
+An agent can write the repository's hooks and config, so no lane git command runs a hook
+(``core.hooksPath`` is pointed at nothing), and the commands that build the supervisor's own
+trees and commits (:func:`sealed`) read no repository config at all: no merge driver, filter,
+fsmonitor or signing program an agent configured runs or changes their result.
 """
 
 from __future__ import annotations
@@ -25,10 +30,60 @@ IDENTITY = ("-c", "user.name=Sky-Tower", "-c", "user.email=tower@localhost")
 # The line ``ensure_excluded`` keeps in the repository's ``info/exclude``.
 EXCLUDE_LINE = ".sky-tower/lanes/"
 
+# Every lane git command runs with this: no hook runs, whatever the repository's hooks folder
+# or ``core.hooksPath`` holds (the command line's config wins over the repository's).
+NO_HOOKS = ("-c", "core.hooksPath=" + os.devnull)
+
 
 def run(folder: str, *args: str, stdin: bytes | None = None) -> Done:
-    """``git <args>`` in ``folder``."""
-    return tree._git_run(folder, *args, stdin=stdin)
+    """``git <args>`` in ``folder``, running no hook."""
+    return tree._git_run(folder, *NO_HOOKS, *args, stdin=stdin)
+
+
+def git_path(folder: str, name: str) -> str | None:
+    """The absolute path of ``name`` in ``folder``'s git dir (``rev-parse --git-path``)."""
+    path = out(run(folder, "rev-parse", "--git-path", name))
+    return os.path.join(folder, path) if path else None
+
+
+def sealed(
+    folder: str, *args: str, index: str | None = None, work_tree: str | None = None
+) -> Done:
+    """``git <args>`` on ``folder``'s objects through a scratch git dir: no repository, global
+    or system config, hooks or ``info/attributes`` is read, so nothing an agent wrote there
+    runs or changes the result. It names no refs: pass commit and tree ids."""
+    objects = git_path(folder, "objects")
+    form = out(run(folder, "rev-parse", "--show-object-format")) or "sha1"
+    if not objects:
+        return None
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in tree._REPO_ENV and not key.startswith("GIT_CONFIG")
+    }
+    config = f"[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = {form}\n"
+    with tempfile.TemporaryDirectory(prefix="tower-git-") as scratch:
+        os.mkdir(os.path.join(scratch, "objects"))
+        os.mkdir(os.path.join(scratch, "refs"))
+        for name, text in (("HEAD", "ref: refs/heads/tower\n"), ("config", config)):
+            with open(os.path.join(scratch, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        env.update(GIT_DIR=scratch, GIT_OBJECT_DIRECTORY=objects, LC_ALL="C")
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        if index:
+            env["GIT_INDEX_FILE"] = index
+        if work_tree:
+            env["GIT_WORK_TREE"] = work_tree
+        try:
+            return subprocess.run(
+                ["git", "-c", "core.quotepath=off", *args],
+                cwd=work_tree or scratch,
+                capture_output=True,
+                timeout=tree.TIMEOUT_SECONDS,
+                env=env,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
 
 
 def out(done: Done) -> str | None:
@@ -117,11 +172,48 @@ def merge_base(folder: str, a: str, b: str) -> str | None:
     return out(run(folder, "merge-base", a, b))
 
 
+def cut_of(folder: str, integrate: str) -> str | None:
+    """The integration commit the worktree ``folder`` builds on: its ``HEAD`` when that is on
+    the integration worktree's ``HEAD``, else where the two meet."""
+    head = out(rev_parse(folder, "HEAD"))
+    target = out(rev_parse(integrate, "HEAD"))
+    if not head or not target or is_ancestor(folder, head, target):
+        return head
+    return merge_base(folder, head, target)
+
+
+def refreshes(folder: str, known: Sequence[str], head: str, base: str) -> bool:
+    """True when ``head`` and ``base`` are ``known`` (head, base), or a refresh of them: a merge
+    of that head and a new base commit cut on that base, with the tree merging them makes.
+    """
+    if head == known[0]:
+        return base == known[1]
+    return (
+        parents(folder, head) == [known[0], base]
+        and parents(folder, base) == [known[1]]
+        and merge_tree(folder, known[0], base) == tree_of(folder, head)
+    )
+
+
+def merge_trees(folder: str, a: str, b: str) -> tuple[str | None, list[str], Done]:
+    """``(tree, [], run)``: the tree merging the commits ``a`` and ``b`` makes
+    (``merge-tree --write-tree``, :func:`sealed`); ``(None, conflicting paths, run)`` when they
+    conflict; ``(None, [], run)`` when git fails."""
+    done = sealed(
+        folder, "merge-tree", "--write-tree", "--name-only", "--no-messages", a, b
+    )
+    text = (done.stdout or b"").decode("utf-8", "surrogateescape") if done else ""
+    found = [line for line in text.splitlines() if line.strip()]
+    if done is not None and done.returncode == 0 and found:
+        return found[0], [], done
+    if done is not None and done.returncode == 1 and found:
+        return None, sorted(set(found[1:])), done
+    return None, [], done
+
+
 def merge_tree(folder: str, a: str, b: str) -> str | None:
-    """The tree ``git merge`` of ``a`` and ``b`` makes (``merge-tree --write-tree``), or None
-    when they conflict or git cannot tell."""
-    text = out(run(folder, "merge-tree", "--write-tree", a, b))
-    return text.splitlines()[0] if text else None
+    """The tree merging ``a`` and ``b`` makes, or None when they conflict or git cannot tell."""
+    return merge_trees(folder, a, b)[0]
 
 
 def update_ref(root: str, ref: str, oid: str) -> Done:
@@ -163,11 +255,12 @@ def nothing_to_commit(done: Done) -> bool:
 
 
 def commit_tree(root: str, tree_id: str, parents: Sequence[str], message: str) -> Done:
-    """``git commit-tree <tree> -p <parent>... -m <message>``; prints the new commit id."""
+    """``git commit-tree <tree> -p <parent>... -m <message>`` (:func:`sealed`: never signed
+    by a program the repository's config names); prints the new commit id."""
     args = ["commit-tree", tree_id]
     for parent in parents:
         args += ["-p", parent]
-    return run(root, *IDENTITY, *args, "-m", message)
+    return sealed(root, *IDENTITY, *args, "-m", message)
 
 
 def tree_without(
@@ -179,12 +272,20 @@ def tree_without(
         return tree_id
     with tempfile.TemporaryDirectory(prefix="tower-lane-") as scratch:
         index = os.path.join(scratch, "index")
-        read = tree._git_run(folder, "read-tree", tree_id, index=index)
+        read = sealed(folder, "read-tree", tree_id, index=index)
         specs = [":(literal)" + path for path in paths]
-        reset = tree._git_run(folder, "reset", "-q", base, "--", *specs, index=index)
+        reset = sealed(
+            folder, "reset", "-q", base, "--", *specs, index=index, work_tree=folder
+        )
         if read is None or read.returncode or reset is None or reset.returncode:
             return None
-        return out(tree._git_run(folder, "write-tree", index=index))
+        return out(sealed(folder, "write-tree", index=index))
+
+
+def index_tree(folder: str) -> str | None:
+    """The tree the index of the worktree ``folder`` holds (None when it has unmerged paths)."""
+    index = git_path(folder, "index")
+    return out(sealed(folder, "write-tree", index=index)) if index else None
 
 
 def point_branch(folder: str, branch: str, commit: str) -> Done:
@@ -195,7 +296,21 @@ def point_branch(folder: str, branch: str, commit: str) -> Done:
         done = run(folder, *args)
         if done is None or done.returncode != 0:
             return done
-    return run(folder, "reset", "-q")
+    return sealed(folder, "read-tree", commit, index=git_path(folder, "index"))
+
+
+def switch_tree(folder: str, old: str, new: str) -> Done:
+    """Make the index and files of the worktree ``folder`` go from the commit or tree ``old``
+    to ``new`` (``read-tree -m -u``, :func:`sealed`); its ``HEAD`` is not moved."""
+    index = git_path(folder, "index")
+    return sealed(
+        folder, "read-tree", "-m", "-u", old, new, index=index, work_tree=folder
+    )
+
+
+def move_branch(folder: str, branch: str, new: str, old: str) -> Done:
+    """``update-ref refs/heads/<branch> <new> <old>``: fails when the branch is not at ``old``."""
+    return run(folder, "update-ref", f"refs/heads/{branch}", new, old)
 
 
 # ── merges ───────────────────────────────────────────────────────────────────
