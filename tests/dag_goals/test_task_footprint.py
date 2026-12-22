@@ -843,3 +843,18 @@ def test_git_state_drift_is_charged_when_the_diff_itself_fails(tmp_path, monkeyp
     assert result["outcome"] == "failed"
     assert "## Footprint" in result["error"]
     assert "info/exclude" in result["error"]
+
+
+def test_an_attempt_that_prunes_the_before_snapshot_fails_its_footprint(tmp_path):
+    def stray_and_prune(repo):
+        write("src/stray.py", "x = 1\n")(repo)
+        _git_in(repo, "gc", "--quiet", "--prune=now")
+
+    # An untracked file makes the before snapshot a tree no commit reaches, so gc prunes it.
+    [result] = _attempts(
+        tmp_path, stray_and_prune, prepare=write("notes.txt", "local notes\n")
+    )
+
+    assert result["outcome"] == "failed"
+    assert "## Footprint" in result["error"]
+    assert "could not" in result["error"]
