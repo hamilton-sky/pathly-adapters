@@ -1041,3 +1041,68 @@ def test_an_acquire_is_not_blocked_by_a_running_verify_build(tmp_path, goal):
     merged = _files(root, _integration(goal))
     assert {"src/one.py", "src/later.py"} <= set(merged)
     assert lane_registry.take_park(RUN) is None
+
+
+def test_a_refresh_forged_while_another_worktree_is_cut_is_not_vouched(tmp_path, goal):
+    """An agent that rewrites the integration head and base while the supervisor cuts another
+    task's worktree: the forged base holds a file the project tree never had, so the acquire
+    vouches for nothing and the agent's own task parks instead of merging."""
+    root, wt, state = _unit(tmp_path, goal)
+    integrate = Path(wt.integrate_dir)
+    one = _attempt(
+        wt,
+        state,
+        goal,
+        "cccc3333-one",
+        _writes("src/one.py", "one = 1\n"),
+        ["src/one.py"],
+    )
+    assert one == {"outcome": "success"}
+    known = lane_registry.vouched(str(integrate))
+    branch = wt.branch_of("dddd4444-two")
+    from sky_tower_orchestrator.supervisor import lane_merge
+
+    original = wt.acquire
+
+    def forge(folder):
+        head, base = known
+        _git(folder, "checkout", "-q", "--detach", base)
+        (folder / "src" / "evil.py").write_text("evil = 1\n", encoding="utf-8")
+        _git(folder, "add", "-A")
+        made = _git(folder, "write-tree").strip()
+        evil = _git(folder, "commit-tree", made, "-p", base, "-m", "refresh").strip()
+        merged = _git(folder, "merge-tree", "--write-tree", head, evil).split()[0]
+        top = _git(
+            folder,
+            "commit-tree",
+            merged,
+            "-p",
+            head,
+            "-p",
+            evil,
+            "-m",
+            "tower: refresh",
+        ).strip()
+        _git(folder, "update-ref", wt.base_ref, evil)
+        _git(folder, "update-ref", "refs/heads/" + wt.integration_branch, top)
+        _git(integrate, "read-tree", top)
+        _git(folder, "checkout", "-q", "-f", branch)
+
+    def step(folder):
+        def racing_acquire(task, st):
+            ws = original(task, st)
+            forge(folder)
+            return ws
+
+        wt.acquire = racing_acquire
+        try:
+            lane_merge.guard(wt).acquire({"id": "eeee5555-three"}, state)
+        finally:
+            del wt.acquire
+        (folder / "src" / "two.py").write_text("two = 2\n", encoding="utf-8")
+
+    result = _attempt(wt, state, goal, "dddd4444-two", step, ["src/two.py"])
+    assert result["outcome"] == "failed" and "## Merge" in result["error"]
+    assert lane_registry.vouched(str(integrate)) == known
+    park = lane_registry.take_park(RUN)
+    assert park and park["error_kind"] == "lane_merge"
