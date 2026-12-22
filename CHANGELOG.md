@@ -7,6 +7,24 @@ Renamed Pathly across the desktop app, CLI, Python packages, and agent integrati
 
 ## Unreleased
 
+### Board — several builders at once, in shared and own trees (parallel-lanes)
+
+A goal's tasks now build side by side. `goal-loop` runs with `isolation: mixed`: tasks whose `files`
+are disjoint share the project tree; a task that overlaps another, declares no `files` or says
+`Isolation: worktree` builds in its own git worktree under `.sky-tower/lanes/`. The supervisor proves
+each task in its own folder, merges worktree tasks one at a time behind `verify.build`, and lands the
+result in the person's tree as uncommitted changes. Design: `tower/features/parallel-lanes/spec.md`.
+
+- A loop task that changes a file outside its `files` is sent back with a `## Footprint` section, and
+  a planner's task post without `files` is refused (422).
+- A merge conflict or red build rebuilds the task once, then parks the run (`lane_merge`); a result
+  that does not apply to the tree parks it (`lane_landing`), with the branch kept.
+- New setting `lanes.setup`: a command run in each new worktree before anything else runs there
+  (`lane_setup` park on failure).
+- Goal file claims are per goal; overlapping `loop` goals use worktrees instead of being refused.
+- `GET /runs/<run_id>` and Studio's run page show the lanes; a project can opt `team-build`'s
+  `BUILDING` into them.
+
 ### Board — a chief agent that works the board through a gated API (chief-agent)
 
 A person can now open a **chief** for a project: a long-lived interactive agent tab that reads the
