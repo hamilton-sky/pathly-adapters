@@ -195,7 +195,7 @@ def test_the_goal_loop_flow_validates_and_declares_its_fan_out():
     flow = yaml.safe_load(_FLOW.read_text(encoding="utf-8"))
     errors, _ = validate_flow_dict(flow)
     assert errors == [], errors
-    assert flow["parallel_states"]["DRAINING"]["isolation"] == "lane"
+    assert flow["parallel_states"]["DRAINING"]["isolation"] == "mixed"
 
 
 def test_the_flow_name_matches_what_the_read_model_calls_a_loop_parent():
