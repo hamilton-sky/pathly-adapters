@@ -231,7 +231,7 @@ def _storage(state, root: Path) -> Path:
     return Path(stored) if stored else root / "tower" / state.topic
 
 
-def test_an_opted_in_goal_builds_in_lanes_and_building_again_runs_one_builder(
+def test_an_opted_in_goal_builds_in_lanes_and_a_failed_review_gets_one_fix_builder(
     tmp_path, monkeypatch
 ):
     from sky_tower_orchestrator.db.queries.app_settings import set_setting
