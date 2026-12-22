@@ -10,6 +10,8 @@ check-block refusal.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from sky_tower_orchestrator.http_server.blueprints.comms._task_post_lint import (
@@ -101,7 +103,9 @@ def _post(client, text, role=None, files=ABSENT):
 
 
 @pytest.mark.parametrize(
-    "files", [ABSENT, None, [], [" "]], ids=["absent", "null", "empty", "blank"]
+    "files",
+    [ABSENT, None, [], [" "], ["*"], [" * "], ["*", "src/a.py"]],
+    ids=["absent", "null", "empty", "blank", "wildcard", "padded", "with-wildcard"],
 )
 def test_a_planner_task_without_files_is_refused_and_not_stored(client, files):
     marker = "marker-nofiles-%s" % (
@@ -168,5 +172,28 @@ def test_the_lint_function_refuses_only_a_planner_task_without_files():
     assert decompose_refusal(planner, "task", text, None)["error"] == NO_FILES
     assert decompose_refusal(planner, "task", text, ["", "  "])["error"] == NO_FILES
     assert decompose_refusal(planner, "task", text, ["src/a.py"]) is None
+    assert decompose_refusal(planner, "task", text, ["*/"])["error"] == NO_FILES
+    assert decompose_refusal(planner, "task", text, ["src/*.py"]) is None
     assert decompose_refusal(planner, "status", text, None) is None
     assert decompose_refusal(builder, "task", text, None) is None
+
+
+def test_a_planner_task_is_stored_without_its_blank_files(client):
+    from sky_tower_orchestrator.db.connection import get_db
+
+    r = _post(
+        client,
+        "T6 marker-blankfiles\n\n" + CHECK_BLOCK,
+        role="planner",
+        files=[" ", "src/a.py", ""],
+    )
+    assert r.status_code == 200, r.get_json()
+    row = (
+        get_db()
+        .execute(
+            "SELECT files FROM comms_messages WHERE type='task' AND text LIKE ?",
+            ("%marker-blankfiles%",),
+        )
+        .fetchone()
+    )
+    assert json.loads(row["files"]) == ["src/a.py"]
