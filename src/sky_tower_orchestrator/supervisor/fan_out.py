@@ -23,7 +23,9 @@ vocabulary, so ``write_state``'s legality check, the ``STATE.json`` export, the 
 CLI and Studio's flow editor are all untouched.
 
 Phase C moved the fan-out here with ``SerialIsolation`` pinned; Phase D unpinned it behind
-``AuditedLaneIsolation`` (parallel only while the frontier's lane partition audits safe);
+``AuditedLaneIsolation`` (now: lanes derived on the server from the tasks' files, so only
+overlapping tasks wait; ``mixed`` puts overlapping tasks in their own git worktrees —
+``fan_out_isolation._resolve_isolation``);
 **Phase E made this the ONLY drain** — ``executor: loop`` is now the ``goal-loop`` flow,
 whose single ``DRAINING`` state comes through here like any other fan-out state.
 
@@ -34,6 +36,11 @@ from __future__ import annotations
 
 import logging
 from typing import Callable, Optional
+
+from .fan_out_frontier import _frontier_scope, _goal_board, nothing_to_drain
+from .fan_out_isolation import (
+    _resolve_isolation,
+)  # re-exported: tests import it from here
 
 logger = logging.getLogger("tower.fan_out")
 
@@ -68,98 +75,6 @@ def parallel_config(flow_config: dict, state_name: str) -> Optional[dict]:
         return None
     entry = states[state_name]
     return dict(entry) if isinstance(entry, dict) else {}
-
-
-def _resolve_isolation(
-    config: dict, state_name: str, board: str, scope: str, goal_id: Optional[str]
-):
-    """The isolation this state drains with (Phase D — parallelism is on, but gated).
-
-    ``serial`` is obeyed literally. ``worktree`` is legal vocabulary whose implementation
-    is still a stub (``WorktreeIsolation`` raises ``NotImplementedError``), so it degrades
-    to serial with a warning rather than crashing a run.
-
-    ``lane`` — the default — returns ``AuditedLaneIsolation``: real lane parallelism, but
-    only for as long as the frontier's lane partition actually audits safe, re-checked
-    every scheduling round. On today's DAGs (no declared footprints) that audits UNSAFE
-    and the drain stays serial, which is the correct answer, not a failure: the swap can
-    never be worse than Phase C's behaviour, and becomes parallel exactly when a planner
-    has declared lanes and footprints that hold up.
-    """
-    from sky_tower_orchestrator.supervisor.isolation import SerialIsolation
-
-    requested = config.get("isolation") or "lane"
-    if requested == "serial":
-        return SerialIsolation()
-    if requested == "worktree":
-        logger.warning(
-            "fan_out: state %s asks for isolation='worktree', which is still a stub — "
-            "draining serially instead.",
-            state_name,
-        )
-        return SerialIsolation()
-
-    from sky_tower_orchestrator.supervisor.lane_partition import AuditedLaneIsolation
-
-    max_workers = config.get("max_workers")
-    return AuditedLaneIsolation(
-        board,
-        scope,
-        goal_id,
-        max_workers=max_workers if isinstance(max_workers, int) else None,
-    )
-
-
-def _frontier_scope(state) -> str:
-    """The board scope whose ready tasks this stage drains.
-
-    NOT ``state.topic``. For a plain feature pipeline the two are the same string, but a
-    GOAL-scoped run's FSM topic is the run's own storage slug —
-    ``features/<feature>/goals/<slug>`` — while its tasks live on the parent board at
-    ``scope=<feature>``. ``get_ready_tasks`` ANDs ``scope IN (…)`` with ``goal_id``, so
-    draining by the topic returns an EMPTY frontier: measured 0 ready tasks against 3 for
-    the same goal. That made every goal run through a parallel flow a silent no-op — the
-    stage would "drain" nothing and advance.
-
-    ``_run_board_scope`` is the SAME derivation the spawn chokepoint stamps telemetry with
-    (prefer the identity issued at spawn, else ``resolve_board_scope``), so the frontier, the
-    prompt's ``<feature>`` and the run's ``board_scope`` column can never disagree about which
-    board this run belongs to. It degrades to ``state.topic`` — today's exact behaviour — when
-    nothing better resolves.
-
-    The join still agrees: ``require_tasks_done`` counts by ``goal_id`` when a run has one and
-    by ``(board, scope)`` otherwise, which is precisely the pair used here.
-    """
-    try:
-        from sky_tower_orchestrator.supervisor.terminal_identity import _run_board_scope
-
-        return _run_board_scope(state, None) or state.topic
-    except Exception:
-        logger.debug("fan_out: board-scope resolution failed", exc_info=True)
-        return state.topic
-
-
-def _goal_board(goal_id: str | None) -> str:
-    """The board whose ready tasks this stage drains: the goal's own, else ``"feature"``.
-
-    A chief posts its goals and tasks on the project board, where ``_frontier_scope``
-    resolves the project root; asking for ``("feature", <root>)`` found nothing, so a
-    project-board loop goal drained no task. ``"feature"`` stays the answer for a run with no
-    goal, or a goal row with no board.
-    """
-    if not goal_id:
-        return "feature"
-    try:
-        from sky_tower_orchestrator.db.connection import get_db
-        from sky_tower_orchestrator.db.queries.comms_goal_fields import (
-            get_goal_board_scope,
-        )
-
-        found = get_goal_board_scope(get_db(), goal_id)
-        return found[0] if found else "feature"
-    except Exception:
-        logger.debug("fan_out: goal board lookup failed", exc_info=True)
-        return "feature"
 
 
 def _merge_drain_result(drained: dict, cost_usd: float) -> dict:
@@ -271,10 +186,14 @@ def _drain(
     When the drain ends with tasks parked on a question whose consult is still pending, it waits
     for the consults (``consult_wait``) and drains again while that releases tasks; the results
     are concatenated, the cost is the one tracker's total, and ``waiting`` keeps only the tasks
-    that still wait (``task_waits.still_waiting``).
+    that still wait (``task_waits.still_waiting``). Then, unless the run was aborted or parked,
+    the goal's integration branch lands in the project tree (``lane_land.land``); a landing that
+    does not apply parks the run ``lane_landing`` (``lane_land.park``). After a clean landing
+    with no failed, deadlocked or waiting task the goal's lanes are removed (``lane_cleanup``).
     """
     import sky_tower_orchestrator.supervisor as _sup
-    from sky_tower_orchestrator.supervisor import consult_wait
+    from sky_tower_orchestrator.supervisor import consult_wait, lane_land, lane_registry
+    from sky_tower_orchestrator.supervisor import lane_cleanup
     from sky_tower_orchestrator.supervisor.drain import drain_frontier
     from sky_tower_orchestrator.supervisor.task_wait_outcome import note_run_waits
 
@@ -297,16 +216,23 @@ def _drain(
         )
 
     def _abort_check() -> bool:
-        # ONLY the FSM's own abort — drain_frontier folds the cost cap in, so neither
-        # caller can forget it.
+        # The FSM's own abort, or a lane merge that parked the run — drain_frontier folds
+        # the cost cap in, so neither caller can forget it.
+        if lane_registry.parked(getattr(state, "run_id", "") or ""):
+            return True
         return bool(getattr(state, "_abort_flag", False))
+
+    # A park an earlier drain of this run left behind (the run ended another way) is stale.
+    lane_registry.take_park(getattr(state, "run_id", "") or "")
 
     def _drain_once(tracker=None):
         return drain_frontier(
             state,
             board,
             scope,
-            isolation=_resolve_isolation(config, state_name, board, scope, goal_id),
+            isolation=_resolve_isolation(
+                config, state_name, board, scope, goal_id, state.project_root
+            ),
             spawn_fn=_spawn,
             abort_check=_abort_check,
             broadcast_fn=broadcast_fn,
@@ -339,6 +265,14 @@ def _drain(
         restored = _restore_freed(more, waited, board, scope)
         drained = _concat_drains(drained, more)
     drained["waiting"] = _still_waiting(drained.get("waiting") or [])
+    if not _abort_check():
+        # The worktree tasks' work lands in the project tree before the join (lane_land).
+        landing = lane_land.land(state, goal_id)
+        if not landing["landed"]:
+            lane_land.park(state, goal_id, landing)
+        elif not any(drained.get(k) for k in ("failed", "deadlocked", "waiting")):
+            # A failed task's worktree stays until the run ends (the run's end hook).
+            lane_cleanup.finish_run(state.project_root, goal_id)
     merged = _merge_drain_result(drained, tracker.total)
     note_run_waits(state, merged["result"]["waiting"])
     tracker.report(merged)  # stamps error/cost_cap_exceeded when the cap was breached
@@ -365,7 +299,8 @@ def run_stage(
     goes through ``spawn_window.observe`` with the flow's ``role_map`` role for the state,
     which records a ``SPAWN_WINDOW`` when the flow has a gate that reads one.
     Entry present -> drains the state's ready tasks and returns a merged result in the
-    SAME shape, so ``_loop``'s downstream handling is untouched.
+    SAME shape, so ``_loop``'s downstream handling is untouched. With nothing to drain
+    (``fan_out_frontier.nothing_to_drain``: a team-build fix round) it is the single spawn.
 
     Gates are NOT run here — ``_loop`` already runs them at the transition, and that is
     the join.
@@ -374,7 +309,7 @@ def run_stage(
     from sky_tower_orchestrator.supervisor.spawn_window import observe
 
     config = parallel_config(flow_config, state_name)
-    if config is None:
+    if config is None or nothing_to_drain(state):
         role = ((flow_config or {}).get("role_map") or {}).get(state_name) or ""
         return observe(
             state,

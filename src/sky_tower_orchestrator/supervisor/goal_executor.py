@@ -155,42 +155,18 @@ def start_goal_run(
             "error": f"unknown executor {executor!r} (expected single|loop|team)",
         }
 
-    # ── Cross-feature collision gate (overlap-aware, pre-isolation) ───────────
-    # Features whose file sets are DISJOINT (e.g. a backend feature vs a frontend
-    # feature) run in PARALLEL; a feature that would touch files an ACTIVE feature is
-    # already claiming is serialized (reason=project_busy). A feature that declared
-    # no files claims "*" → overlaps everything → conservative serialize. Flip the
-    # `serialize_feature_builds` setting to false to drop the gate entirely (full
-    # parallel — you accept the risk). Superseded by worktree isolation later.
-    from sky_tower_orchestrator.db.queries.app_settings import get_setting
-    from sky_tower_orchestrator.db.queries.comms_tasks import feature_task_files
-    from sky_tower_orchestrator.supervisor import file_claims
+    # Goals whose files overlap a running goal's build one at a time (goal_claims.py).
+    from sky_tower_orchestrator.supervisor import goal_claims
 
-    _serialize = (
-        get_setting(conn, "serialize_feature_builds", "true") or "true"
-    ).strip().lower() not in ("false", "0", "off", "no")
-    _claimed_scope = scope or (project_root or "project")
-    if _serialize:
-        _my_files = feature_task_files(conn, scope, goal_id) if scope else set()
-        _conflict = file_claims.try_claim(_claimed_scope, _my_files)
-        if _conflict is not None:
-            return {
-                "ok": False,
-                "reason": "project_busy",
-                "error": (
-                    f"feature {scope!r} overlaps files an active feature "
-                    f"({_conflict!r}) is editing — overlapping features build one at a time"
-                ),
-                "holder": _conflict,
-            }
-
-    def _release_project() -> None:
-        if _serialize:
-            file_claims.release(_claimed_scope)
+    refusal, _release_project = goal_claims.claim(
+        conn, goal_id, scope, project_root, executor
+    )
+    if refusal is not None:
+        return refusal
 
     def _on_done_release(*args) -> None:
         try:
-            _release_project()
+            _release_project(*args)
         finally:
             _safe_call(on_done, *args)
 
@@ -276,6 +252,7 @@ def _run_single(
     block: bool,
 ) -> dict:
     """ONE agent drains the whole goal via start_board_run + drain-dag skill."""
+    from sky_tower_orchestrator.supervisor import goal_claims
     from sky_tower_orchestrator.supervisor.board_run import start_board_run
 
     instructions = (
@@ -303,6 +280,8 @@ def _run_single(
         block=block,
     )
     if isinstance(result, dict) and result.get("ok"):
+        if not block:  # a loop goal may share this goal's board lock (goal_claims.py)
+            goal_claims.record_board_run(goal_id, result.get("run_id") or "")
         result["executor"] = "single"
         result["goal_id"] = goal_id
     return result
@@ -387,10 +366,15 @@ def _run_team(
     event_broadcast_fn=None,
 ) -> dict:
     """Run an FSM flow (default team-build) on the goal's scope via start_run."""
-    from sky_tower_orchestrator.supervisor import board_lock
+    from sky_tower_orchestrator.supervisor import board_lock, goal_claims
     from sky_tower_orchestrator.supervisor.registry import get_state
 
-    if board_lock.holder(board, scope) is not None:
+    # A loop goal may share its board only with a goal run whose file claim mixed lanes can see.
+    lock_holder = board_lock.holder(board, scope)
+    if lock_holder is not None and not (
+        flow == _LOOP_FLOW
+        and goal_claims.is_claimed_goal_run(lock_holder, other_than=goal_id)
+    ):
         return {
             "ok": False,
             "reason": "board_busy",

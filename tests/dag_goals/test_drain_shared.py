@@ -183,13 +183,13 @@ def test_a_raising_abort_predicate_does_not_strand_the_drain():
 
 
 def test_loop_executor_uses_the_audited_isolation_not_a_bare_serial_pin():
-    """`executor: loop` still gets the Phase-D gate — now via its flow, not via code.
+    """`executor: loop` gets its isolation from its flow, not from code.
 
     Phase E retired `_run_loop` as an engine, so it no longer names an isolation at all: the
-    `goal-loop` flow's `parallel_states` entry does, and `fan_out._resolve_isolation` turns
-    `lane` into `AuditedLaneIsolation`. The guarantee is unchanged (parallel only while the
-    partition audits safe, serial otherwise) — this asserts it end to end through the REAL
-    packaged flow rather than by reading source.
+    `goal-loop` flow's `parallel_states` entry does. Since parallel-lanes 11 that entry is
+    `mixed`, which `fan_out._resolve_isolation` turns into `MixedIsolation` (disjoint tasks in
+    the shared tree, overlapping ones in their own worktrees) with 4 workers by default — this
+    asserts it end to end through the REAL packaged flow rather than by reading source.
     """
     import yaml
 
@@ -197,7 +197,7 @@ def test_loop_executor_uses_the_audited_isolation_not_a_bare_serial_pin():
         _resolve_isolation,
         parallel_config,
     )
-    from sky_tower_orchestrator.supervisor.lane_partition import AuditedLaneIsolation
+    from sky_tower_orchestrator.supervisor.mixed_isolation import MixedIsolation
     from tests._paths import SRC
 
     flow = yaml.safe_load(
@@ -208,7 +208,7 @@ def test_loop_executor_uses_the_audited_isolation_not_a_bare_serial_pin():
     config = parallel_config(flow, "DRAINING")
     assert config is not None, "goal-loop's working state must opt into the fan-out"
     isolation = _resolve_isolation(config, "DRAINING", "feature", "feat", "g1")
-    assert isinstance(isolation, AuditedLaneIsolation)
+    assert isinstance(isolation, MixedIsolation)
 
 
 def _called_names(module) -> set[str]:

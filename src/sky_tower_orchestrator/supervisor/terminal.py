@@ -40,6 +40,7 @@ from .terminal_reconcile import (
     _reconciliation_window,
     _synthesize_agent_done_if_missing,
 )
+from .lane_workspace import place as place_in_workspace
 from .run_task_outcome import settle_early_advance
 from .terminal_argv import _resolve_spawn_argv
 from .terminal_billing import _emit_executor_telemetry, _reconcile_billing_now
@@ -87,12 +88,12 @@ def _run_stage_via_terminal(
     from sky_tower_orchestrator.runner import read_last_agent_done
 
     feature_flags = FeatureFlags()
-    # Thread run_id into the prompt so the completion-report AGENT_DONE carries it. The gate's
-    # BILLING_UPDATE (see _reconciliation_window → _patch_last_agent_done) uses the SAME run_id, so
-    # the invocation projection folds real cost/tokens onto the right AGENT_DONE exactly — instead
-    # of the fragile (agent, conversation) match that orphaned billing into empty "agent" rows.
+    # Thread run_id into the prompt so the completion-report AGENT_DONE carries it: the gate's BILLING_UPDATE
+    # (_reconciliation_window → _patch_last_agent_done) uses the SAME run_id, so the projection folds real
+    # cost/tokens onto the right AGENT_DONE (not the fragile (agent, conversation) match). Then the task's folder.
     if instructions:
         instructions = localize_fsm_urls(instructions.replace("<run_id>", run_id or ""))
+    cwd, instructions = place_in_workspace(state, run_id, instructions)
     # run-identity: one identity row per spawn (FSM stages, loop tasks, board runs all
     # pass through here with their own run_id); settled done/error in the finally below.
     _spawn_identity = _record_spawn_identity(state, run_id, adapter)
@@ -163,7 +164,8 @@ def _run_stage_via_terminal(
             "label": label,
             "adapter": adapter,
             "argv": argv,
-            "cwd": state.project_root,
+            "cwd": cwd,
+            "project_root": state.project_root,
             "prompt": instructions,
             "stage": state.current_state,
             "interactive": use_interactive,

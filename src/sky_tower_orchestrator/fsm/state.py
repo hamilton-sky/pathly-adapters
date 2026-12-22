@@ -78,9 +78,10 @@ _KNOWN_OPTIONAL_FLOW_KEYS = {
     "parallel_states",
 }
 # Isolation strategies a `parallel_states` entry may name, mapping 1:1 onto
-# supervisor/isolation.py's implementations. `worktree` validates but warns —
-# WorktreeIsolation is still a documented stub that raises NotImplementedError.
-_ISOLATION_VOCAB = {"lane", "serial", "worktree"}
+# supervisor/isolation.py's implementations (`<Name>Isolation`). All are real: `mixed` puts
+# each task in the shared tree or its own git worktree, `worktree` every task in a worktree
+# (parallel-lanes), so none warns.
+_ISOLATION_VOCAB = {"lane", "serial", "worktree", "mixed"}
 _ACTION_VOCAB = {
     "git_commit",
     "commit",
@@ -165,11 +166,6 @@ def _validate_parallel_states(
                 errors.append(
                     f"parallel_states['{state_key}'].isolation: unknown strategy"
                     f" {isolation!r} (known: {sorted(_ISOLATION_VOCAB)})"
-                )
-            elif isolation == "worktree":
-                warnings.append(
-                    f"Warning: parallel_states['{state_key}'].isolation is 'worktree' —"
-                    " WorktreeIsolation is still a stub (raises NotImplementedError)."
                 )
 
 

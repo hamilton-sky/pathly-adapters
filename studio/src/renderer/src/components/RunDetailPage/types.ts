@@ -61,6 +61,23 @@ export interface RunDetailCost {
   invocations: number
 }
 
+export interface RunDetailLaneTask {
+  task_id: string
+  /** The task's first line, at most 80 characters. */
+  text: string
+  place: 'shared' | 'worktree'
+  /** Relative to the project root ("." for a shared-tree task). */
+  path: string
+  /** null for a shared-tree task. */
+  branch: string | null
+}
+
+export interface RunDetailLanes {
+  max_workers: number
+  running: RunDetailLaneTask[]
+  merge_queue: { task_id: string; state: 'waiting' | 'merging' }[]
+}
+
 export interface RunDetail {
   /** null when the run_id is unknown (the route 404s; the page shows a not-found state). */
   run: RunDetailRun | null
@@ -69,4 +86,6 @@ export interface RunDetail {
   board: RunDetailBoardPost[]
   artifacts: RunDetailArtifact[]
   cost: RunDetailCost
+  /** null unless the run has live lanes. */
+  lanes?: RunDetailLanes | null
 }

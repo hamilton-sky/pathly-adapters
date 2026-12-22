@@ -104,12 +104,11 @@ def test_non_dict_block_is_an_error():
 
 
 def test_worktree_validates_but_warns_that_it_is_a_stub():
-    """`worktree` is legal vocabulary; WorktreeIsolation still raises NotImplementedError."""
-    assert _errors({"BUILDING": {"isolation": "worktree"}}) == []
-    assert any(
-        "worktree" in w and "stub" in w
-        for w in _warnings({"BUILDING": {"isolation": "worktree"}})
-    )
+    """`worktree` and `mixed` are legal and real now (parallel-lanes): no error, no warning."""
+    for name in ("worktree", "mixed"):
+        assert _errors({"BUILDING": {"isolation": name}}) == []
+        warned = _warnings({"BUILDING": {"isolation": name}})
+        assert not any("isolation" in w or "stub" in w for w in warned), warned
 
 
 def test_isolation_vocab_matches_the_isolation_module():

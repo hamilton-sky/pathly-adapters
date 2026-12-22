@@ -21,7 +21,9 @@ import queue
 import threading
 from typing import Any, Callable, Optional
 
+from . import lane_groups as _lanes, lane_workspace as _lane_workspace
 from . import task_retry as _task_retry, task_wait_outcome as _task_wait
+from .scheduler_status import _broadcast, _post_task_status
 from .task_prompt import build_task_prompt
 
 logger = logging.getLogger("tower.scheduler")
@@ -50,30 +52,6 @@ def _outcome_is_failure(outcome) -> bool:
         return True
     flag = str(outcome.get("outcome") or outcome.get("status") or "").lower()
     return flag in ("failed", "error", "failure")
-
-
-def _post_task_status(conn, board: str, scope: str, text: str) -> None:
-    """Post a GUARANTEED per-task progress status to the board from the SUPERVISOR.
-
-    The loop supervisor owns claim/complete, so it — not the per-task agent — is the reliable source
-    of started/done progress; there is no agent-side progress fragment (it would only duplicate this).
-    The single executor gets the equivalent via the /comms/tasks handlers (_helpers.post_task_status).
-    Best-effort: never raises, never blocks the drain."""
-    try:
-        from sky_tower_orchestrator.db.queries.comms import post_message
-        from sky_tower_orchestrator.runner.provenance import system_stamp
-
-        post_message(
-            conn,
-            board=board,
-            scope=scope,
-            from_agent="supervisor",
-            type="status",
-            text=text,
-            **system_stamp(),
-        )
-    except Exception:
-        logger.debug("scheduler: _post_task_status failed", exc_info=True)
 
 
 def scheduler_loop(
@@ -158,6 +136,9 @@ def scheduler_loop(
     completion_q: queue.Queue = queue.Queue()
     in_flight_lanes: set[str] = set()
     in_flight_count = 0
+    # The running tasks' rows, each with the lane it runs under (``run_lane``): the isolation's
+    # ``assign_lanes`` names a ready task's group after it, so the group waits (lane_groups).
+    in_flight_tasks: dict[str, dict] = {}
     # Track the TaskWorkspace acquired for each in-flight task so we release the
     # SAME lease on completion. Re-acquiring would create a phantom workspace
     # (a no-op for LaneIsolation, but it would leak a real worktree under P3).
@@ -175,7 +156,7 @@ def scheduler_loop(
     result_waiting: list[str] = []
     aborted = False
 
-    def _worker(task: dict, task_run_id: str, ws) -> None:
+    def _worker(task: dict, task_run_id: str, ws, lane: str) -> None:
         """Run in a daemon thread. Calls spawn_fn and pushes result onto completion_q."""
         task_id = task["id"]
         adapter = task.get("adapter") or (
@@ -188,7 +169,15 @@ def scheduler_loop(
         instructions = build_task_prompt(
             task, state, board, scope, adapter=adapter, task_id=task_id
         )
+        # The spawn reads the task's folder by run id (lane_workspace), not as an argument.
+        _lane_workspace.bind(task_run_id, ws)
         try:
+            # An isolation may make a placed task wait for an overlapping one (mixed lanes).
+            wait_turn = getattr(isolation, "wait_turn", None)
+            if wait_turn is not None and not wait_turn(ws, abort_check):
+                raise RuntimeError("aborted while waiting for an overlapping task")
+            if abort_check and abort_check():
+                raise RuntimeError("aborted before the spawn")
             outcome = spawn_fn(
                 state,
                 instructions,
@@ -199,9 +188,11 @@ def scheduler_loop(
             )
             if outcome is None:
                 outcome = {}
-            completion_q.put((task_id, task.get("lane") or task_id, outcome, None))
+            completion_q.put((task_id, lane, outcome, None))
         except Exception as exc:
-            completion_q.put((task_id, task.get("lane") or task_id, {}, exc))
+            completion_q.put((task_id, lane, {}, exc))
+        finally:
+            _lane_workspace.unbind(task_run_id)
 
     while True:
         # Abort check.
@@ -214,18 +205,17 @@ def scheduler_loop(
 
         ready = get_ready_tasks(conn, boards=[board], scopes=[scope], goal_id=goal_id)
 
-        # Determine which ready tasks can be scheduled now.
-        ready_lanes = {t.get("lane") or t["id"] for t in ready}
+        # Determine which ready tasks can be scheduled now: one per lane, the lanes from the
+        # isolation's assign_lanes when it has one (server lanes), else each task's lane or id.
+        lanes = _lanes.assign(isolation, ready, list(in_flight_tasks.values()))
+        ready_lanes = {lanes[t["id"]] for t in ready}
         max_workers = isolation.max_concurrency(ready_lanes)
-        capacity = max_workers - in_flight_count
-
-        schedulable = [
-            t for t in ready if (t.get("lane") or t["id"]) not in in_flight_lanes
-        ][: max(0, capacity)]
+        capacity = max(0, max_workers - in_flight_count)
+        schedulable = _lanes.schedulable(ready, lanes, in_flight_lanes, capacity)
 
         for task in schedulable:
             task_id = task["id"]
-            lane = task.get("lane") or task_id
+            lane = lanes[task_id]
             prior_attempts = int(task.get("attempts") or 0)
 
             # run_id carries the ATTEMPT number (#N), not just the task_id: with retry
@@ -258,12 +248,13 @@ def scheduler_loop(
 
             ws = isolation.acquire(task, state)
             workspaces[task_id] = ws
+            in_flight_tasks[task_id] = {**task, "run_lane": lane}
             in_flight_lanes.add(lane)
             in_flight_count += 1
 
             t = threading.Thread(
                 target=_worker,
-                args=(task, task_run_id, ws),
+                args=(task, task_run_id, ws, lane),
                 daemon=True,
                 name=f"sched-worker-{task_id[:8]}",
             )
@@ -296,6 +287,7 @@ def scheduler_loop(
         task_id, lane, outcome, exc = item
         in_flight_count -= 1
         in_flight_lanes.discard(lane)
+        in_flight_tasks.pop(task_id, None)
         ws = workspaces.pop(task_id, None)
 
         # Success requires BOTH: the worker did not raise AND its outcome does not report failure.
@@ -354,6 +346,19 @@ def scheduler_loop(
             except Exception:
                 pass
 
+    # An abort leaves tasks in flight: release their leases (as failed) so an isolation's
+    # process-wide records (mixed lanes' placements) do not outlive the drain. A task still
+    # running in the shared tree loses its placement here while its agent lives until the
+    # abort kills its terminal, so another goal may claim that tree in the window; a task
+    # still waiting its turn is woken and does not spawn (lane_registry.wait_turn).
+    for ws in workspaces.values():
+        try:
+            isolation.release(ws, success=False)
+        except Exception:
+            logger.warning(
+                "scheduler: releasing a lease after abort failed", exc_info=True
+            )
+
     # ── Deadlock guard ──────────────────────────────────────────────────────────
     # After a NORMAL drain (not an abort), any task still 'pending' has an unsatisfiable
     # dependency (cycle, or a depends_on that will never complete) — get_ready_tasks
@@ -380,20 +385,3 @@ def scheduler_loop(
         "deadlocked": result_deadlocked,
         "waiting": result_waiting,
     }
-
-
-def _broadcast(
-    broadcast_fn: Optional[Callable], scope: str, event: str, payload: dict
-) -> None:
-    """Emit a scheduler task-state event on the COMMS stream, best-effort.
-
-    Wraps the payload as a COMMS_UPDATE so Studio's board (which already listens
-    for task_unblocked/task_failed) picks up task_claimed/task_done/task_failed
-    with no new event channel. Signature mirrors the comms broadcast helpers:
-    broadcast_fn(scope, payload). Never raises."""
-    if broadcast_fn is None:
-        return
-    try:
-        broadcast_fn(scope, {"type": "COMMS_UPDATE", "event": event, **payload})
-    except Exception:
-        pass

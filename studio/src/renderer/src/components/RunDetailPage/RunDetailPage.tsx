@@ -7,12 +7,13 @@ import { LogsTab } from './LogsTab/LogsTab'
 import { BoardTab } from './BoardTab/BoardTab'
 import { CostTab } from './CostTab/CostTab'
 import { PhasesTab } from './PhasesTab/PhasesTab'
+import { LanesTab } from './LanesTab/LanesTab'
 import { useRunDetail } from './hooks/useRunDetail'
 import { adapterFromProvider } from './runAdapter'
 import { RunControls } from './RunControls/RunControls'
 import s from './RunDetailPage.module.css'
 
-type TabId = 'stages' | 'phases' | 'logs' | 'board' | 'cost'
+type TabId = 'stages' | 'phases' | 'logs' | 'board' | 'cost' | 'lanes'
 
 interface Props {
   runId: string
@@ -69,6 +70,10 @@ export function RunDetailPage({ runId, onBack, backLabel = 'Monitor' }: Props): 
     { id: 'board', label: 'Board', count: boardPosts.length || undefined },
     { id: 'cost', label: 'Cost' },
   ]
+  const lanes = detail.lanes
+  if (lanes) tabs.push({ id: 'lanes', label: 'Lanes', count: lanes.running.length })
+  // The lanes end with the run's drain: a tab that is gone cannot stay selected.
+  const active: TabId = tab === 'lanes' && !lanes ? 'stages' : tab
 
   return (
     <div className={s.page}>
@@ -99,7 +104,7 @@ export function RunDetailPage({ runId, onBack, backLabel = 'Monitor' }: Props): 
             key={t.id}
             type="button"
             className={s.tab}
-            {...(tab === t.id ? { 'data-active': '' } : {})}
+            {...(active === t.id ? { 'data-active': '' } : {})}
             onClick={() => setTab(t.id)}
           >
             {t.label}
@@ -113,11 +118,12 @@ export function RunDetailPage({ runId, onBack, backLabel = 'Monitor' }: Props): 
           <div className={s.empty}>Loading…</div>
         ) : (
           <>
-            {tab === 'stages' && <StagesTab stages={detail.stages} onOpenStage={() => setTab('logs')} />}
-            {tab === 'phases' && <PhasesTab phases={phasePosts} />}
-            {tab === 'logs' && <LogsTab logs={detail.logs} />}
-            {tab === 'board' && <BoardTab board={boardPosts} artifacts={detail.artifacts} />}
-            {tab === 'cost' && <CostTab cost={detail.cost} stages={detail.stages} />}
+            {active === 'stages' && <StagesTab stages={detail.stages} onOpenStage={() => setTab('logs')} />}
+            {active === 'phases' && <PhasesTab phases={phasePosts} />}
+            {active === 'logs' && <LogsTab logs={detail.logs} />}
+            {active === 'board' && <BoardTab board={boardPosts} artifacts={detail.artifacts} />}
+            {active === 'cost' && <CostTab cost={detail.cost} stages={detail.stages} />}
+            {active === 'lanes' && lanes && <LanesTab lanes={lanes} />}
           </>
         )}
       </div>

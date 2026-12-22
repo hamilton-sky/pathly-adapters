@@ -4,7 +4,7 @@
 
 Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-claim registry, services facade.
 
-34 test file(s).
+38 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_chief_hook_secret_claim.py` | chief-autopilot-round-two 15: the chief's hook secret is in no file, and is claimed once | 12 |
 | `test_chief_open_close_races.py` | chief-agent 20, B8 and B9: a close that lands while a chief is opening, and a tab that ended | 9 |
 | `test_chief_permission_mode.py` | chief-autopilot 01: a claude chief starts in ``dontAsk`` permission mode, never auto mode | 5 |
-| `test_chief_secret_reach.py` | chief-autopilot 02 and round two 15: the chief's settings give it no read path to the secret | 6 |
+| `test_chief_secret_reach.py` | chief-autopilot 02 and round two 15: the chief's settings give it no read path to the secret | 7 |
 | `test_chief_session.py` | chief-agent 06: opening and closing a chief session in the supervisor | 29 |
 | `test_chief_settings_env.py` | chief-agent 20, B1: the chief's claude starts without background-task and scheduled-task prompts | 4 |
 | `test_consult_read_only.py` | chief-autopilot-round-two 03: the answer of a consult that changed the project is withheld | 21 |
@@ -20,13 +20,15 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_consult_run.py` | chief-autopilot-round-two 02: a consult run answers a routed question and its answer is posted | 18 |
 | `test_consult_start_for_real.py` | chief-autopilot-round-two 19: a server-routed consult starts for real, on the asking run's | 8 |
 | `test_fan_out.py` | supervisor/fan_out.py — the DAG scheduler as an FSM stage executor (fan-out Phase C) | 19 |
-| `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 6 |
+| `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 9 |
 | `test_fsm_port_config.py` | SKY_TOWER_FSM_HTTP_PORT reaches every caller, so Sky Tower can run beside another server on 8765 | 7 |
+| `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 8 |
 | `test_isolation.py` | Tests for supervisor/isolation.py — LaneIsolation workspace seam | 11 |
 | `test_no_live_fsm_server.py` | The test process never reaches the developer's FSM server, nor starts one | 5 |
 | `test_park_resume.py` | Tests for the human-checkpoint "parked" status and its resume path | 8 |
 | `test_pty_host.py` | Tests for the headless spawn host (``tower-pty-host``) | 19 |
 | `test_pty_host_e2e.py` | End-to-end: a supervisor spawn wait satisfied WITHOUT Studio | 5 |
+| `test_pty_host_project_root.py` | `tower-pty-host` keeps the main project root in a worktree child's environment (parallel-lanes) | 5 |
 | `test_pty_host_strips_chief_secret.py` | chief-autopilot round two 18: the headless spawn host never hands on the chief's hook secret | 4 |
 | `test_reviewer_fresh_session.py` | A reviewer stage opens a fresh CLI session instead of resuming the builder's | 7 |
 | `test_run_budget.py` | supervisor/run_budget.py — a goal run's iteration cap follows its DAG (build-proof 12) | 15 |
@@ -40,5 +42,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_spawn_channel.py` | The topic-independent terminal spawn channel | 4 |
 | `test_spawn_run_token.py` | A spawn mints a run token, sends it in TERMINAL_SPAWN, and revokes it when the spawn ends | 5 |
 | `test_spawn_window.py` | supervisor/spawn_window.py — a ``SPAWN_WINDOW`` event per single-path stage spawn (build-proof 04) | 11 |
+| `test_spawn_workspace.py` | A task spawns in its workspace's folder, with the main project root beside it (parallel-lanes) | 5 |
 | `test_supervisor.py` | Tests for sky_tower_orchestrator.supervisor (Conv 2 — Phases 5-7) | 28 |
 | `test_unfinished_task_outcome.py` | chief-autopilot 05: a single run that leaves its task unfinished is failed, and the task is freed | 7 |
+| `test_worktree_isolation.py` | `WorktreeIsolation` and `lane_git` on a real temporary git repo (parallel-lanes, Story 2) | 18 |

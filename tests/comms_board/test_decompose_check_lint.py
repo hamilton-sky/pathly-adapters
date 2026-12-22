@@ -82,6 +82,7 @@ def _post(client, text, role=None, **extra):
         "text": text,
         "project_root": "/proj",
         "context_refs": [{"artifact": "tower/features/feat-a/DAG_PLAN.md"}],
+        "files": ["src/widget.py"],
     }
     body.update(extra)
     return client.post("/comms/post", json=body, headers=headers)
@@ -179,6 +180,7 @@ def test_a_task_without_context_refs_still_gets_its_ref_warning(client):
             "from": "planner",
             "type": "task",
             "text": "T7 marker-refless\nCheck: none - docs only",
+            "files": ["docs/widget.md"],
         },
         headers={"X-Tower-Run-Token": _mint("run-planner-refless", "planner")},
     )

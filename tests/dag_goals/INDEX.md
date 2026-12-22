@@ -4,7 +4,7 @@
 
 Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals read-model, PRD import.
 
-26 test file(s).
+36 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -18,19 +18,29 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_flow_decompose.py` | Tests for flow decompose/assemble round-trip and DB idempotency | 19 |
 | `test_goal_verify.py` | Tests for supervisor/goal_verify.py — ground truth for the loop executor's DAG | 14 |
 | `test_goals_readmodel.py` | Goals read-model (GET /comms/goals): goals enriched with a task-DAG rollup | 5 |
+| `test_goals_share_no_tree.py` | Goals of one feature never share files in the shared tree (parallel-lanes Story 6, Part B) | 5 |
+| `test_lane_cleanup.py` | A goal's lane worktrees and branches are removed when it ends (parallel-lanes, Story 5) | 11 |
+| `test_lane_groups.py` | supervisor/lane_groups.py — lanes derived on the server from the tasks' declared files | 16 |
+| `test_lane_land.py` | The goal lands in the person's tree when the drain ends (parallel-lanes, Story 4) | 4 |
+| `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 26 |
 | `test_lane_partition.py` | `lane` + `files` have a write path, and the partition is checkable (fan-out C.5) | 13 |
+| `test_lane_setup.py` | `lanes.setup` runs once in each new lane worktree and in the integration worktree before | 10 |
 | `test_loop_drains_goal_board.py` | chief-autopilot 14: a loop goal's tasks drain from the goal's own board | 2 |
 | `test_loop_is_an_fsm_flow.py` | fsm-fan-out Phase E — `executor: loop` stops being a second engine | 18 |
 | `test_loop_park_gaps.py` | chief-autopilot-round-two 05: round one's gaps around a parked task are closed | 12 |
 | `test_loop_role_questions.py` | chief-autopilot-round-two 06: a loop task parks on its role question and runs again with the answer | 10 |
 | `test_loop_task_waits.py` | chief-autopilot 12: a loop task parks on its question in the scheduler and gets the answer | 7 |
+| `test_mixed_isolation.py` | `isolation: mixed` — the shared tree or an own worktree per task (parallel-lanes, Story 2) | 9 |
+| `test_parallel_lanes_acceptance.py` | The parallel-lanes bar: several builders at once, merged and landed by the supervisor | 7 |
 | `test_prd_import_new.py` | Board-native PRD import contract (planner-hierarchy G3) | 8 |
 | `test_project_decompose.py` | Project-decompose ladder (planner-hierarchy G2): route dispatch, feature-count gate, flow, skill | 11 |
 | `test_project_goal_decompose.py` | Tests for T6: goal-slug routing at goal call sites | 6 |
 | `test_retry_debug_guide.py` | A second attempt carries the root-cause debugging guide (build-proof 11) | 15 |
 | `test_single_role_questions.py` | chief-autopilot-round-two 07: a single run's unfinished task parks on its role question | 4 |
+| `test_task_footprint.py` | A loop task's attempt stays inside its declared `files` (parallel-lanes 01) | 51 |
 | `test_task_proof.py` | A goal-loop task is proven after it reports success (build-proof 05) | 10 |
 | `test_task_proof_window.py` | `supervisor/task_proof.wrap` on its own (build-proof 05) | 6 |
+| `test_task_proof_worktree.py` | A worktree task is proven in its worktree (parallel-lanes, Story 3, first criterion) | 10 |
 | `test_task_retry.py` | Tests for supervisor/task_retry.py — per-task retry/escalation + deadlock detection | 19 |
 | `test_task_stops_tell_the_person.py` | chief-autopilot-round-two 26: a task that stops on a question tells the person | 11 |
 | `test_task_waits_for_answer.py` | chief-autopilot 06: a single run's task parks on its open question and is freed by any answer | 10 |

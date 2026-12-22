@@ -1,0 +1,218 @@
+"""``isolation: mixed`` — the shared tree or an own worktree, decided per task (parallel-lanes).
+
+Each time a task is acquired, :class:`MixedIsolation` decides where it builds (spec Decisions,
+"Which tasks get a worktree in `mixed`"). It gets its own worktree (``WorktreeIsolation``) when
+``all_worktree`` is set (``isolation: worktree``), or it declares no ``files``, or its text has a
+line ``Isolation: worktree``, or its ``files`` overlap another ready task's, a task running in the
+project's shared tree (any goal, ``lane_registry.shared_running``), a running worktree task of
+this goal, another goal's active file claim (``file_claims.active``), or a path the goal's
+integration branch changed and has not landed, or it depends on a task of this goal that ran in a
+worktree and has not landed. Else it builds in the shared tree
+(``LaneIsolation``). Every placement is recorded in ``lane_registry``.
+
+Worktrees let overlapping tasks run at once, so :meth:`assign_lanes` gives every task its own lane.
+When the project cannot have worktrees (not a git repo with a commit, or git failing to make one:
+``WorktreeUnavailable``), the reason is logged once and the overlap groups of ``lane_groups`` take
+over for the rest of the drain, so tasks that would have needed a worktree run in the shared tree
+one group at a time; a task already placed in the shared tree beside an overlapping one (the round
+the failure showed up, or another goal's task) waits in :meth:`wait_turn` until that one is done.
+The shared-tree decision is recorded atomically (``lane_registry.claim_shared``), so two goals'
+schedulers never both place overlapping tasks there.
+When the integration refresh conflicts (``LaneMergeConflict``) or ``lanes.setup`` fails
+(``LaneSetupFailed``), ``acquire`` does not raise into
+``scheduler_loop``: it returns the project-root workspace and marks the lease refused in
+``lane_registry`` with the reason.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+from typing import Any, Optional
+
+from . import file_claims, lane_groups, lane_registry, lane_setup
+from .isolation import LaneIsolation, TaskWorkspace
+from .task_wait_outcome import sched_run_id
+from .worktree_isolation import (
+    LaneMergeConflict,
+    WorktreeIsolation,
+    WorktreeUnavailable,
+    usable,
+)
+
+logger = logging.getLogger("tower.mixed_isolation")
+
+_WORKTREE_LINE = re.compile(r"(?mi)^\s*isolation:\s*worktree\s*$")
+
+
+def _depends_on(task: dict) -> list[str]:
+    raw: Any = task.get("depends_on")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw or "[]")
+        except (json.JSONDecodeError, TypeError):
+            return []
+    return [str(d) for d in raw] if isinstance(raw, list) else []
+
+
+class MixedIsolation:
+    """The ``Isolation`` protocol plus ``assign_lanes`` (see the module docstring)."""
+
+    def __init__(
+        self,
+        board: str,
+        scope: str,
+        goal_id: Optional[str],
+        max_workers: int = 4,
+        all_worktree: bool = False,
+        project_root: Optional[str] = None,
+    ) -> None:
+        self._board = board
+        self._scope = scope
+        self._goal_id = str(goal_id or "")
+        self._max_workers = max_workers if (max_workers or 0) > 0 else 4
+        self._all_worktree = all_worktree
+        self._root = project_root
+        self._shared = LaneIsolation()
+        self._worktree: Optional[WorktreeIsolation] = None
+        self._unavailable: Optional[str] = None
+        self._ready: list[dict] = []
+        self._running: list[dict] = []
+        self._leases: dict[str, tuple[str, str]] = (
+            {}
+        )  # task id -> (registry key, place)
+
+    # ── lanes and concurrency ────────────────────────────────────────────────
+
+    def _note_unavailable(self, reason: str) -> None:
+        if self._unavailable is None:
+            self._unavailable = reason or "worktrees are unavailable"
+            logger.warning(
+                "mixed lanes: %s/%s has no worktrees (%s) — overlapping tasks run in the"
+                " shared tree one group at a time",
+                self._board,
+                self._scope,
+                self._unavailable,
+            )
+
+    def assign_lanes(self, ready: list, running: list) -> dict:
+        self._ready = list(ready)
+        self._running = list(running)
+        if self._unavailable is None and self._root and not usable(self._root):
+            self._note_unavailable(
+                f"{self._root} is not a git repository with a commit"
+            )
+        if self._unavailable is not None:
+            return lane_groups.derive(ready, running)
+        lanes = {t["id"]: t["id"] for t in ready}
+        for task in running:
+            lanes[task["id"]] = str(task.get("run_lane") or task["id"])
+        return lanes
+
+    def max_concurrency(self, ready_lanes: set) -> int:
+        ids = {t["id"] for t in self._ready} | {t["id"] for t in self._running}
+        return max(1, min(self._max_workers, len(ids)))
+
+    # ── placement ────────────────────────────────────────────────────────────
+
+    def _overlaps_running(self, task_id: str, files: list[str], root: str) -> bool:
+        footprints = lane_registry.shared_running(root, exclude_task=task_id)
+        footprints += lane_registry.worktree_running(
+            self._goal_id, exclude_task=task_id
+        )
+        # Every other goal's active claim is a running footprint in the shared tree (Story 6).
+        footprints += list(file_claims.active(exclude_key=self._goal_id).values())
+        return any(file_claims.overlaps(files, other) for other in footprints)
+
+    def _worktree_reason(self, task: dict, root: str) -> str:
+        """Why ``task`` needs its own worktree, or "" for the shared tree."""
+        task_id = task["id"]
+        files = lane_groups.files_of(task)
+        if self._all_worktree:
+            return "isolation: worktree"
+        if not files:
+            return "declares no files"
+        if _WORKTREE_LINE.search(str(task.get("text") or "")):
+            return "Isolation: worktree"
+        for other in self._ready:
+            if other["id"] != task_id and file_claims.overlaps(
+                files, lane_groups.files_of(other)
+            ):
+                return "overlaps a ready task"
+        if self._overlaps_running(task_id, files, root):
+            return "overlaps a running task"
+        changed = self._worktree.integration_changes() if self._worktree else []
+        if changed and file_claims.overlaps(files, changed):
+            return "overlaps the goal's integration branch"
+        if set(_depends_on(task)) & lane_registry.unlanded(self._goal_id):
+            return "depends on a worktree task"
+        return ""
+
+    def acquire(self, task: dict, state) -> TaskWorkspace:
+        root = str(state.project_root)
+        self._root = self._root or root
+        task_id = str(task["id"])
+        run_id = getattr(state, "run_id", "") or ""
+        if run_id:
+            lane_registry.set_max_workers(run_id, self._max_workers)
+        key = sched_run_id(task_id, int(task.get("attempts") or 0))
+        if self._worktree is None:
+            self._worktree = WorktreeIsolation(self._goal_id, root, self._max_workers)
+        placement = {
+            "run_id": run_id,
+            "project_root": root,
+            "goal_id": self._goal_id,
+            "task_id": task_id,
+            "text": str(task.get("text") or "")[:200],
+            "files": lane_groups.files_of(task),
+            "place": lane_registry.SHARED,
+            "path": root,
+            "branch": "",
+        }
+        reason = "" if self._unavailable else self._worktree_reason(task, root)
+        # Deciding "the shared tree" and recording it is one atomic step in the registry, so
+        # another goal's scheduler cannot place an overlapping task there in between.
+        if not reason and lane_registry.claim_shared(key, placement):
+            return self._lease(task_id, key, lane_registry.SHARED, task, state)
+        if self._unavailable is None:
+            try:
+                ws = self._worktree.acquire(task, state)
+            except WorktreeUnavailable as exc:
+                self._note_unavailable(str(exc))
+            except LaneMergeConflict as exc:
+                lane_registry.refuse(key, str(exc))
+            except lane_setup.LaneSetupFailed as exc:
+                lane_registry.refuse(key, **lane_setup.refusal(exc))
+            else:
+                branch = self._worktree.branch_of(task_id)
+                placed = {**placement, "place": lane_registry.WORKTREE}
+                lane_registry.add(key, {**placed, "path": ws.cwd, "branch": branch})
+                self._leases[task_id] = (key, lane_registry.WORKTREE)
+                return ws
+        # The shared tree without a worktree to fall back on: the task waits in ``wait_turn``
+        # (on its worker thread) until every overlapping task placed there before it is done.
+        lane_registry.add(key, placement)
+        return self._lease(task_id, key, lane_registry.SHARED, task, state)
+
+    def _lease(
+        self, task_id: str, key: str, place: str, task: dict, state
+    ) -> TaskWorkspace:
+        self._leases[task_id] = (key, place)
+        return self._shared.acquire(task, state)
+
+    def wait_turn(self, ws: TaskWorkspace, stop=None) -> bool:
+        """Called on the task's worker thread before the spawn: wait while an overlapping task
+        placed in the shared tree before it runs. False when ``stop()`` asked to stop.
+        """
+        key, _place = self._leases.get(ws.lease_id, ("", ""))
+        return lane_registry.wait_turn(key, stop) if key else True
+
+    def release(self, ws: TaskWorkspace, *, success: bool) -> None:
+        key, place = self._leases.pop(ws.lease_id, ("", lane_registry.SHARED))
+        if key:
+            lane_registry.remove(key)
+        if place == lane_registry.WORKTREE and self._worktree is not None:
+            self._worktree.release(ws, success=success)
+        else:
+            self._shared.release(ws, success=success)

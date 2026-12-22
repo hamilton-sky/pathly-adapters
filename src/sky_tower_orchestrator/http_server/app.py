@@ -191,6 +191,13 @@ def main() -> None:
                     )
             except Exception:
                 logger.warning("consult startup cleanup failed", exc_info=True)
+            # No goal run survives a restart either: remove the lanes it left.
+            try:
+                from sky_tower_orchestrator.supervisor.lane_cleanup import sweep_lanes
+
+                sweep_lanes()
+            except Exception:
+                logger.warning("lane startup cleanup failed", exc_info=True)
             stale = chief_startup_cleanup()
             if stale:
                 logger.info(

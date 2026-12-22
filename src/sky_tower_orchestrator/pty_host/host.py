@@ -195,7 +195,9 @@ class SpawnHost:
         cwd = str(event.get("cwd") or os.getcwd())
         try:
             proc = SpawnedProcess(
-                argv, cwd, self._child_env(cwd, event.get("run_token"))
+                argv,
+                cwd,
+                self._child_env(cwd, event.get("run_token"), event.get("project_root")),
             )
         except OSError as exc:
             logger.error("pty_host: spawn failed for %s (%s): %s", tab_id, argv[0], exc)
@@ -219,7 +221,9 @@ class SpawnHost:
         return proc
 
     @staticmethod
-    def _child_env(cwd: str, run_token: object = None) -> dict[str, str]:
+    def _child_env(
+        cwd: str, run_token: object = None, project_root: object = None
+    ) -> dict[str, str]:
         # SKY_TOWER_GATE_BILLED marks this as a gate-billed runner spawn so the interactive
         # stop hook skips it — without it the hook double-bills and mis-attributes via its
         # "most recently active feature" guess. SKY_TOWER_PROJECT_ROOT matches what Studio
@@ -228,9 +232,12 @@ class SpawnHost:
         # token inherited from the host's own environment is never passed on to a child.
         # SKY_TOWER_CHIEF_HOOK_SECRET is never passed on either: only Studio's main process claims
         # it, for the chief claude it spawns, and this host refuses interactive spawns.
+        # SKY_TOWER_PROJECT_ROOT is the payload's project_root when it has one: a worktree task's
+        # cwd is its worktree, but its hooks must find the main project's features and feedback.
+        root = project_root if isinstance(project_root, str) and project_root else cwd
         env = {
             **os.environ,
-            "SKY_TOWER_PROJECT_ROOT": cwd,
+            "SKY_TOWER_PROJECT_ROOT": root,
             "SKY_TOWER_GATE_BILLED": "1",
         }
         env.pop("SKY_TOWER_RUN_TOKEN", None)

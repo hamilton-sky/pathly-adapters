@@ -160,6 +160,7 @@ def planner_posts(client, root: str, goal_id: str, texts: list[str], seen: dict)
                 "type": "task",
                 "goal_id": goal_id,
                 "text": text,
+                "files": ["src/widget.py"],
             }
             resp = client.post("/comms/post", json=body, headers=headers)
             seen["posts"].append((resp.status_code, resp.get_json()))

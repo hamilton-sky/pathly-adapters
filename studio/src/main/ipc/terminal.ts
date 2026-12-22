@@ -21,7 +21,7 @@ import {
   resolveEngineLauncher, resolveShell, resolveInteractiveShell, resolveRunnerShell,
 } from './terminal/shells'
 import { preflightEngines } from './terminal/preflight'
-import { buildSpawnEnv } from './terminal/spawnEnv'
+import { buildSpawnEnv, validProjectRoot } from './terminal/spawnEnv'
 import { admitThenClaimChiefSecret } from './terminal/chiefSecret'
 import {
   activePtys, ptyWindows, ptyOwners, ptyOutput, runnerTabMeta, ptyKilledByRunner, runnerScripts,
@@ -373,8 +373,8 @@ export function registerTerminalHandlers(win: BrowserWindow): void {
   // first and race a reconcile into false-clearing a run that is actually still alive.
   ipcMain.handle('terminal:get-engines', () => listActiveEngines())
 
-  ipcMain.handle('terminal:register-runner', (_event, tabId: string, topic: string, runId: string, label?: string, category?: 'flow' | 'loop' | 'single' | 'consult', runToken?: string) => {
-    runnerTabMeta.set(tabId, { run_id: runId, topic, spawnedAt: Date.now(), label: label ?? tabId, category, run_token: runToken || undefined })
+  ipcMain.handle('terminal:register-runner', (_event, tabId: string, topic: string, runId: string, label?: string, category?: 'flow' | 'loop' | 'single' | 'consult', runToken?: string, projectRoot?: string) => {
+    runnerTabMeta.set(tabId, { run_id: runId, topic, spawnedAt: Date.now(), label: label ?? tabId, category, run_token: runToken || undefined, project_root: validProjectRoot(projectRoot, isValidCwd) })
   })
 
   ipcMain.handle('terminal:popout', (event, tabId: string, label: string) =>

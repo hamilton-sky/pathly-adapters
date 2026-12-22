@@ -50,6 +50,15 @@ feedback_routing:
   TASK_CHECK_FAILURES: builder
   TEST_FAILURES: builder
 flow: team-build
+# Several builders in BUILDING (parallel-lanes) is opt-in, per project: store a project-scoped
+# `team-build` flow definition that adds
+#   parallel_states:
+#     BUILDING:
+#       isolation: mixed
+# to this file (db.queries.flow_defs.upsert_flow_definition with the project root, or Studio's
+# flow editor). BUILDING then drains the goal's ready tasks in lanes, and the reviewer, spawned
+# once, reviews the landed result. With no ready task (a fix round) it runs the one builder.
+# The packaged flow does not add the entry.
 gates:
   BUILDING->REVIEWING:
   - command_key: build

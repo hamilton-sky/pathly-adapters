@@ -89,6 +89,8 @@ flowchart LR
 
 The human's role here is **supervisory**: create goals, answer non-blocking questions, adjudicate escalations — outside the per-step loop.
 
+**Several builders at once.** In a `loop` goal, tasks that declare different files build side by side in your working tree. A task that would write the same files as another (or declares none) builds in its own git worktree, and the supervisor, never an agent, merges those one at a time, behind your build command when you set one. No agent resolves a merge conflict: the task is rebuilt once from the new head, and a second conflict parks the run for you. The result arrives in your tree as uncommitted changes.
+
 ### 1a. Two axes of "layering" — don't conflate them
 
 Sky Tower is a **blackboard system** in the classic sense (Hearsay-II / BB1): one shared board for

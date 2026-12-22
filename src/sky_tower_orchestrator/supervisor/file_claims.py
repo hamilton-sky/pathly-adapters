@@ -1,22 +1,22 @@
-"""In-memory cross-feature file-claim registry — gates concurrent feature builds.
+"""In-memory file-claim registry — keeps goals that edit the same files apart.
 
-A feature's build claims the set of files/dir-globs its tasks will touch. A second
-feature whose claim OVERLAPS an active claim is refused (serialized); a DISJOINT claim
-runs in parallel. A feature that declared no files claims the WILDCARD, which overlaps
-everything — so un-annotated features serialize conservatively. Purely in-process
-(mirrors board_lock); the pre-isolation safety net until worktree isolation lands (the
-``WorktreeIsolation`` stub in ``supervisor/isolation.py``). Cleared on server restart.
+A goal run claims the set of files/dir-globs its tasks will touch, under a key (the goal id:
+``supervisor/goal_claims.py``), so two goals of one feature check each other and the end of one
+never drops the other's claim. A claim that OVERLAPS another key's active claim is refused
+(serialized); a DISJOINT claim runs in parallel. A goal that declared no files claims the
+WILDCARD, which overlaps everything — so un-annotated goals serialize conservatively. Purely
+in-process (mirrors board_lock). Cleared on server restart.
 """
 
 from __future__ import annotations
 
 import threading
 
-# scope (feature) -> set of file/dir tokens it is actively claiming.
+# key (a goal id) -> set of file/dir tokens it is actively claiming.
 _claims: dict[str, set[str]] = {}
 _lock = threading.Lock()
 
-# A feature that declared NO files claims this → overlaps every other claim.
+# A claim that declared NO files is this → overlaps every other claim.
 WILDCARD = "*"
 
 
@@ -43,31 +43,43 @@ def overlaps(a, b) -> bool:
     return any(_pair_overlap(x, y) for x in sa for y in sb)
 
 
-def try_claim(scope: str, files) -> str | None:
-    """Register `scope`'s claim iff it does not overlap another active feature's.
+def try_claim(key: str, files) -> str | None:
+    """Register ``key``'s claim (a key is a goal id) iff it overlaps no other key's claim.
 
-    Returns None on success (claim registered), or the name of the FIRST overlapping
-    active feature on conflict (nothing registered). Atomic. Re-claiming the same
-    scope refreshes its file set.
+    Returns None on success (claim registered), or the FIRST overlapping key on conflict
+    (nothing registered). Atomic. Re-claiming the same key refreshes its file set.
     """
     want = _norm(files)
     with _lock:
         for other, ofiles in _claims.items():
-            if other == scope:
+            if other == key:
                 continue
             if any(_pair_overlap(x, y) for x in want for y in ofiles):
                 return other
-        _claims[scope] = want
+        _claims[key] = want
         return None
 
 
-def release(scope: str) -> None:
-    """Drop `scope`'s claim (idempotent)."""
+def register(key: str, files) -> None:
+    """Record ``key``'s claim (a key is a goal id) WITHOUT the overlap check.
+
+    For a goal that never waits for overlap (a ``loop`` goal: its overlapping tasks build in
+    worktrees) but whose claim others must still see. Same normalisation as ``try_claim``;
+    re-registering the same key refreshes its file set.
+    """
+    want = _norm(files)
     with _lock:
-        _claims.pop(scope, None)
+        _claims[key] = want
 
 
-def active(exclude_scope: str | None = None) -> dict[str, list[str]]:
-    """Snapshot of current claims as {scope: [files]}, optionally excluding one scope."""
+def release(key: str) -> None:
+    """Drop ``key``'s claim (a key is a goal id; idempotent)."""
     with _lock:
-        return {s: sorted(fs) for s, fs in _claims.items() if s != exclude_scope}
+        _claims.pop(key, None)
+
+
+def active(exclude_key: str | None = None) -> dict[str, list[str]]:
+    """Snapshot of current claims as {key: [files]} (a key is a goal id), optionally
+    excluding one key."""
+    with _lock:
+        return {k: sorted(fs) for k, fs in _claims.items() if k != exclude_key}
