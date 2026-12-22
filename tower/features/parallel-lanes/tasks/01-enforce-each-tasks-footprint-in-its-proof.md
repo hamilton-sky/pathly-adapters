@@ -1,7 +1,7 @@
 # Enforce each loop task's footprint in its own proof
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -448,5 +448,30 @@ Hardening a later ticket can take:
 4. minor (ruled, noted only): overlap strays not carried, carry record in memory, docs are ticket 17's.
 
 Level 3 probes: files entries; overlap (as ruled); storage/board-home/builder-writable; index bits; sparse checkout; info/exclude, core.excludesFile, effective excludes file (caught); in-tree .gitignore (1); broken index (2); self-reported failure/park/raise (recorded); writes between attempts and non-declaring takeover (charged); control chars (escaped, capped 20); carry record (bounded 1000).
+
+REVIEW: FAIL
+
+## Review findings (round 6, single review)
+
+Reviewed 65c11fd..47ec294 ($END = HEAD). Read the ticket at base and sections after the Answer heading; not the Answer. Worktree clean.
+
+SPEC
+- `python -m pytest tests/dag_goals/test_task_footprint.py -q -p no:cacheprovider` passes and covers the six listed cases: MET (conductor). Re-ran: 44 passed; round-5 routes tested.
+- `python scripts/check_file_size.py` passes: MET (conductor). task_proof.py 392, task_footprint.py 375, tree.py 391.
+- All existing tests under tests/dag_goals still pass: MET (conductor).
+- Story 1 acceptance: 2 passed, 1 failed (test 2 attempts == 1, po ruling). gen_test_index --check up to date.
+- scope: OK. test first: OK (ceabe96; 6eb22b2, c0c6eaa then 47ec294).
+
+QUALITY
+Breaks the story (a false positive this round introduced):
+1. blocker src/sky_tower_orchestrator/proof/tree.py (`guard`, the `ls-files -o -i --exclude-standard -- .gitignore ':(glob)**/.gitignore'` call), used by task_footprint.charge/_drift: it also lists .gitignore files inside directories the repo already ignores, which common tools create on first run (pytest .pytest_cache/.gitignore, virtualenv/uv .venv/.gitignore, ruff and mypy caches). An honest attempt that writes only its declared file but runs pytest in a tree with no .pytest_cache yet fails with `## Footprint ... ignored .pytest_cache/.gitignore`; for a lone task the base is kept so every retry fails; reproduced via wrap (3 attempts, all failed -> escalation). Every fresh tree hits it, including tickets 07-09's worktrees. Fix: add `--directory` to that ls-files call and drop entries ending in `/` (checked: lists docs/.gitignore but only `.pytest_cache/` for the cache; also 0.73s -> 0.08s on the main repo). Add a test where a cache folder writes its own .gitignore inside a dir the repo already ignores during a passing attempt.
+
+Hardening a later ticket can take:
+2. minor task_footprint.py (`charge`/`_drift`): any change to git state outside the tree during a lone attempt is charged and its base kept until put back, including changes by the user or other tools (git config, `git push -u` branch config, global excludes file); every retry fails and the prompt invites reverting config the agent did not write. Consider charging drift once, or only for keys that affect what git sees (ignore rules, sparse checkout, attributes, filters).
+3. minor task_footprint.py (`_drift`): an ignored .gitignore inside a declared directory is still charged; skip IGNORED entries _covered by the declared files.
+4. minor tree.py (`snapshot`): new files under already-ignored paths are never seen (by design); note for ticket 09's worktree proof.
+5. minor (ruled, noted only): overlap strays, memory-only carry record, docs are ticket 17's.
+
+Level 3 probes: files entries handled; overlap as ruled; storage/board home/builder-writable exact prefix; index bits and sparse caught; info/exclude, core.excludesFile, config caught; self-ignoring in-tree .gitignore caught (with finding 1's false positive); broken index and pruned snapshot charged UNREADABLE; self-reported failure/park/raise recorded; writes between attempts and non-declaring takeover charged; control chars escaped, capped 20; `git worktree add -b` does not change the config digest; ignored-path writes invisible (4).
 
 REVIEW: FAIL
