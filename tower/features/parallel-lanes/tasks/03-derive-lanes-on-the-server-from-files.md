@@ -1,7 +1,7 @@
 # Story 2: Disjoint tasks share the tree, overlapping tasks get their own worktree
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -489,3 +489,9 @@ Work started at `b071a6c30f3345977e97489780f277d2ce92cc99`; test-only commit `07
 - Tests that run a drain should stub `runner.embeddings.embed` (see learnings): without network
   the first prompt build in a process spends ~10 s retrying the model download.
 
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+suppress: src/sky_tower_orchestrator/supervisor/lane_git.py: return run(folder, *IDENTITY, "commit", "--no-verify", "-q", "-m", message)
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
