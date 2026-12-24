@@ -214,6 +214,8 @@ def scheduler_loop(
         schedulable = _lanes.schedulable(ready, lanes, in_flight_lanes, capacity)
 
         for task in schedulable:
+            if abort_check and abort_check():
+                break  # aborted since the top of the loop: claim and cut nothing more
             task_id = task["id"]
             lane = lanes[task_id]
             prior_attempts = int(task.get("attempts") or 0)

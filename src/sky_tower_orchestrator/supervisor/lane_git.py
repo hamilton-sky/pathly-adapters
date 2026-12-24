@@ -140,10 +140,6 @@ def worktree_list(root: str) -> Done:
     return run(root, "worktree", "list", "--porcelain")
 
 
-def worktree_prune(root: str) -> Done:
-    return run(root, "worktree", "prune")
-
-
 # ── refs and branches ────────────────────────────────────────────────────────
 
 

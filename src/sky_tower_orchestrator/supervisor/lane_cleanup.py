@@ -2,8 +2,9 @@
 
 ``end_goal`` removes, for one goal: every worktree git lists under
 ``<root>/.sky-tower/lanes/<goal>/`` (unlocked first, then ``remove --force``), the branches
-``tower/<goal>/*`` and the ref ``refs/tower/<goal>/base``, then the folder when it is empty, and
-prunes. ``keep_integration`` leaves ``tower/<goal>/integration`` and the base ref (its worktree
+``tower/<goal>/*`` and the ref ``refs/tower/<goal>/base``, then the folder when it is empty. It
+never runs ``git worktree prune``, which would also drop the person's own records of worktrees
+whose folder is missing. ``keep_integration`` leaves ``tower/<goal>/integration`` and the base ref (its worktree
 is still removed), so a resume refreshes from the same pair.
 Nothing outside that folder and those names is touched: not the main worktree, not another
 goal's lanes, not a folder moved aside as ``<path>.stale-<n>``.
@@ -57,11 +58,9 @@ def _remove(root: str, goal: str, keep_integration: bool) -> list[str]:
         if not path.startswith(goal_dir + os.sep):
             continue
         lane_git.worktree_unlock(root, path)  # fails on an unlocked one: fine
-        if os.path.isdir(path):
-            if not _ok(lane_git.worktree_remove(root, path), f"removing {path}"):
-                continue
-        removed.append(path)
-    lane_git.worktree_prune(root)  # drops the records of folders that are gone
+        # Also drops the record of a folder that is gone, and only that record.
+        if _ok(lane_git.worktree_remove(root, path), f"removing {path}"):
+            removed.append(path)
     keep = f"tower/{goal}/integration" if keep_integration else None
     for branch in lane_git.lines(lane_git.goal_branches(root, goal)):
         if branch != keep and branch.startswith(f"tower/{goal}/"):

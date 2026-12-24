@@ -60,6 +60,23 @@ def _end_lanes(goal_id: str, project_root: str, executor: str, done: tuple) -> N
     lane_cleanup.finish_run(project_root, goal_id, keep_integration=landing)
 
 
+def lanes_on_done(
+    goal_id: str, project_root: str, then: Callable | None = None
+) -> Callable | None:
+    """``on_done`` for a run of the goal that ``start_goal_run`` did not start (a resume or a
+    retry, which hold no claim): remove its lanes by how the run ended (``_end_lanes``), then
+    call ``then``. ``then`` as it is when the run has no goal."""
+    if not goal_id:
+        return then
+
+    def on_done(run_id: str, result: dict) -> None:
+        _end_lanes(goal_id, project_root, "loop", (run_id, result))
+        if then is not None:
+            then(run_id, result)
+
+    return on_done
+
+
 def claim(
     conn, goal_id: str, scope: str, project_root: str, executor: str = "single"
 ) -> tuple[dict | None, Callable[..., None]]:

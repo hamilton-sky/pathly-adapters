@@ -40,6 +40,7 @@ from .terminal_reconcile import (
     _reconciliation_window,
     _synthesize_agent_done_if_missing,
 )
+from .abort_gate import claim_tab
 from .lane_workspace import place as place_in_workspace
 from .run_task_outcome import settle_early_advance
 from .terminal_argv import _resolve_spawn_argv
@@ -112,8 +113,7 @@ def _run_stage_via_terminal(
 
     tab_id = f"runner-{run_id[-10:]}"
     label = f"{adapter} — {state.current_state or state.status}"
-    with _lock:
-        state.active_tab_id = tab_id
+    claim_tab(state, run_id, tab_id, _spawn_identity)
 
     run = create_run(run_id)
     try:

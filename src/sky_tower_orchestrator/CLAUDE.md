@@ -1796,6 +1796,7 @@ sky_tower_orchestrator/
     task_footprint.py, lane_groups.py, lane_workspace.py, lane_git.py, worktree_isolation.py,
     mixed_isolation.py, lane_registry.py, lane_merge.py, lane_build.py, lane_land.py,
     lane_cleanup.py, lane_setup.py, lane_view.py   # see "Parallel lanes"
+    abort_gate.py          # refuses a spawn, and fails a returning worktree task, once aborted
     artifact_reconcile.py  # after a stage/goal run: attach the stage's declared <out_path>
                            #   (resolved from the FSM's own manifest via fsm_compose.resolve_stage_out_path,
                            #   passed as out_path — state-one-authority: NO ARTIFACTS.jsonl ledger) AND
@@ -2368,7 +2369,8 @@ only refuses a topic whose status is running/paused/awaiting_decision, so a park
 free to restart. The fresh `/next_action` call re-evaluates the SAME feedback file's CURRENT
 content, so the human's edit takes effect immediately — no separate "replay" step exists or
 is needed. Cost/iteration counters restart at zero under the same caps; they are not carried
-over from the parked attempt.
+over from the parked attempt. A resumed goal run, like a retried one, removes the goal's
+lanes if it ends `error` or `aborted`.
 
 **`on_done` consumers still see it as non-success.** `api.py`'s `_run_and_finalize` sets
 `result["error"]` for `status in {"error", "aborted", "parked"}` — every existing `on_done`
@@ -3563,6 +3565,7 @@ then run in the shared tree one group at a time.
 | `lane_merge.py`, `lane_build.py` | fan-in (below) and the `verify.build` run |
 | `lane_land.py` | lands the goal in the project tree |
 | `lane_cleanup.py` | removes lanes at a run's end; `sweep_lanes` at server start |
+| `abort_gate.py` | what an aborted run may still do: no spawn, no proof or merge of a worktree task |
 | `lane_setup.py` | `lanes.setup` |
 | `lane_view.py` | the `lanes` field of `GET /runs/<run_id>` |
 
@@ -3599,9 +3602,8 @@ are never refused for overlap (their tasks go to worktrees instead), and may sta
 goal's running `single` board run.
 
 **Cleanup.** A clean landing, and a run that ends `done`, `error` or `aborted`, removes the goal's
-lane worktrees, `tower/<goal>/*` branches and base ref (a run resumed with `POST
-/runner/resume-parked` has no end hook, so if it ends `error` or `aborted` its lanes stay until
-the next server start); a `lane_landing` park keeps the
+lane worktrees, `tower/<goal>/*` branches and base ref (a resumed or retried run does the same,
+through `goal_claims.lanes_on_done`, though it holds no file claim); a `lane_landing` park keeps the
 integration branch and base ref; other parks keep everything. An integration branch this process
 never merged into is kept too. A failed task's worktree stays until the run ends. `sweep_lanes()`
 at server start cleans every goal without a live or parked run (a parked run's `runner_state` row
@@ -3610,6 +3612,14 @@ names its goal) and keeps only integration branches; a parked run, such as one p
 branches and a resume continues from them. To delete a branch left for you:
 `git worktree remove --force .sky-tower/lanes/<goal>/integrate` (if it exists), then
 `git branch -D tower/<goal>/integration` and `git update-ref -d refs/tower/<goal>/base`.
+Lanes never run `git worktree prune`: only a lane's own record is removed, so the person's
+records of worktrees whose folder is missing stay.
+
+**Abort.** `scheduler_loop` claims and cuts nothing once it sees the abort, and `abort_gate` covers
+the worker threads already running: a spawn is refused once the run is aborted (under the lock
+`abort_run` sets the flag under; the run ends `aborted`), and a worktree task that returns
+afterwards fails unproven and unmerged. A proof or merge already under way is not interrupted. The
+run's `lane_registry.workers` entry is dropped when the run ends.
 
 **Read model.** `GET /runs/<run_id>` has `lanes`: `null` with no live fan-out, else
 `{max_workers, running: [{task_id, text, place: "shared"|"worktree", path, branch}], merge_queue:

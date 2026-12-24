@@ -6,9 +6,15 @@ import secrets
 import threading
 from typing import Callable, Optional
 
-from . import base_smoke
+from . import base_smoke, goal_claims, lane_registry
 from .state import RunnerState, logger
-from .registry import _lock, _record_run_history, _registry, _write_mirror
+from .registry import (
+    _lock,
+    _record_run_history,
+    _registry,
+    _set_status,
+    _write_mirror,
+)
 
 
 def start_run(
@@ -118,6 +124,11 @@ def start_run(
                 return
             _loop(state, broadcast_fn)
         finally:
+            # A spawn refused because the run was aborted (abort_gate) is no spawn failure.
+            if state._abort_flag and state.error_kind == "spawn_failed":
+                state.error_kind = None
+                _set_status(state, "aborted", broadcast_fn)
+            lane_registry.workers.pop(state.run_id, None)
             if on_done is not None:
                 result: dict[str, object] = {"status": state.status}
                 # "parked" (headless human checkpoint) carries `error` too: every existing
@@ -178,6 +189,9 @@ def resume_parked_run(
     Cost/iteration counters restart at zero under the SAME caps (a fresh run_id, like
     every other start_run call) rather than carrying over the parked run's partial spend.
 
+    A resumed goal run that ends ``error`` or ``aborted`` removes its goal's lanes
+    (``goal_claims.lanes_on_done``), before ``on_done``.
+
     The base smoke runs again only after a ``base_red`` park: a run parked on a human
     checkpoint mid-build has red work in progress that is its own, and must not be re-parked
     by it.
@@ -219,7 +233,7 @@ def resume_parked_run(
         broadcast_fn=broadcast_fn,
         interactive=interactive,
         goal_id=goal_id,
-        on_done=on_done,
+        on_done=goal_claims.lanes_on_done(goal_id, project_root, on_done),
         smoke_base=smoke_base,
         board=board,
     )

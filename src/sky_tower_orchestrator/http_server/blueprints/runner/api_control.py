@@ -276,8 +276,11 @@ def runner_retry():
                 "board": state.scope_tier,
             }
         )
-        from sky_tower_orchestrator.supervisor import _lock, _registry
+        from sky_tower_orchestrator.supervisor import _lock, _registry, goal_claims
 
+        on_done = goal_claims.lanes_on_done(
+            carried.get("goal_id", ""), data["project_root"]
+        )
         with _lock:
             _registry.pop(topic, None)
 
@@ -291,6 +294,7 @@ def runner_retry():
             max_cost_usd=max_cost_usd,
             autonomy=autonomy,
             broadcast_fn=_broadcast_runner,
+            on_done=on_done,
             **carried,
         )
         return jsonify({"status": "retried", "topic": topic}), 200

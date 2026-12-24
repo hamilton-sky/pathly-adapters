@@ -194,7 +194,8 @@ class WorktreeIsolation:
             # The folder is gone but the branch may hold merged work that has not landed:
             # check the branch out again as it is (never reset it), then refresh it.
             self._clear_leftover(self.integrate_dir)
-            lane_git.worktree_prune(self._root)
+            # The lane's own stale record only: prune would drop the person's too.
+            lane_git.worktree_remove(self._root, self.integrate_dir)
             self._git_ok(
                 lane_git.worktree_checkout(
                     self._root, self.integrate_dir, self.integration_branch
@@ -237,7 +238,7 @@ class WorktreeIsolation:
                     lane_git.worktree_unlock(
                         self._root, path
                     )  # a missing, locked record
-                    lane_git.worktree_prune(self._root)
+                    lane_git.worktree_remove(self._root, path)
                 elif recut:
                     lane_git.worktree_unlock(self._root, path)
                     self._git_ok(

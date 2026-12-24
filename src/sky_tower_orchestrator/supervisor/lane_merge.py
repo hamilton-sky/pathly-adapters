@@ -44,7 +44,7 @@ from sky_tower_orchestrator.proof.command import clip_to
 
 from sky_tower_orchestrator.proof import tree
 
-from . import lane_git, lane_registry, lane_setup, lane_workspace
+from . import abort_gate, lane_git, lane_registry, lane_setup, lane_workspace
 from .file_claims import WILDCARD
 from .lane_build import build, stderr
 from .scheduler import _outcome_is_failure
@@ -307,6 +307,8 @@ def wrap(spawn_fn: Callable, isolation: Any = None) -> Callable:
         outcome = spawn_fn(state, instructions, adapter, model, run_id, broadcast_fn)
         if _outcome_is_failure(outcome):
             return outcome
+        if abort_gate.aborted(state):  # the abort landed during the proof: no merge
+            return abort_gate.failed(outcome)
         stray = watch.stray(state)
         if stray:
             return _footprint(outcome, stray)

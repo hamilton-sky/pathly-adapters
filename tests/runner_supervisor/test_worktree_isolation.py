@@ -281,7 +281,7 @@ def test_worktree_commands(tmp_path: Path):
     assert "locked" in lane_git.out(lane_git.worktree_list(str(root)))
     assert lane_git.worktree_unlock(str(root), path).returncode == 0
     assert lane_git.worktree_remove(str(root), path).returncode == 0
-    assert lane_git.worktree_prune(str(root)).returncode == 0
+    assert lane_git.run(str(root), "worktree", "prune").returncode == 0
     assert path not in lane_git.out(lane_git.worktree_list(str(root)))
 
 
