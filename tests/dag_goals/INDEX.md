@@ -4,7 +4,7 @@
 
 Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals read-model, PRD import.
 
-38 test file(s).
+39 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_lane_land.py` | The goal lands in the person's tree when the drain ends (parallel-lanes, Story 4) | 4 |
 | `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 26 |
 | `test_lane_partition.py` | `lane` + `files` have a write path, and the partition is checkable (fan-out C.5) | 13 |
+| `test_lane_seal.py` | Merges and proofs are sealed end to end (parallel-lanes, cleanup 22) | 9 |
 | `test_lane_setup.py` | `lanes.setup` runs once in each new lane worktree and in the integration worktree before | 10 |
 | `test_loop_drains_goal_board.py` | chief-autopilot 14: a loop goal's tasks drain from the goal's own board | 2 |
 | `test_loop_is_an_fsm_flow.py` | fsm-fan-out Phase E — `executor: loop` stops being a second engine | 18 |
