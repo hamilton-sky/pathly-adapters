@@ -68,3 +68,21 @@ def test_register_refreshes_the_same_key_and_normalises_like_try_claim():
     assert file_claims.active() == {"B": ["src/b"]}
     file_claims.register("D", [])
     assert file_claims.active()["D"] == [file_claims.WILDCARD]
+
+
+def test_files_that_name_the_root_claim_everything():
+    """`/`, `./` and `.` are not a path named "": they claim everything (cleanup 23)."""
+    from sky_tower_orchestrator.supervisor import file_claims
+
+    for root in ("/", "./", "."):
+        assert file_claims.overlaps([root], ["src/a.py"]), root
+
+
+@pytest.mark.parametrize("entry", ["././", "./.", ".//"])
+def test_a_repeated_dot_prefix_still_names_the_root(entry):
+    assert file_claims.claims_everything([entry])
+    assert file_claims.overlaps([entry], ["src/a.py"])
+
+
+def test_a_dot_prefixed_file_overlaps_the_plain_one():
+    assert file_claims.overlaps(["././src/a.py"], ["src/a.py"])

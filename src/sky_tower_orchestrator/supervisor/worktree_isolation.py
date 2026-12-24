@@ -12,14 +12,16 @@ Names (``<goal>``/``<task>`` = the first 8 characters of the ids):
 The integration base is a commit of the project's working tree (``proof.tree.snapshot`` +
 ``commit-tree -p HEAD``), so a worktree sees uncommitted and untracked work. Before each later new
 worktree the base is refreshed: a new snapshot commit whose parent is the previous base is merged
-(``--no-ff``) into the integration worktree, so a worktree task sees the project tree's work done
+(a two-parent commit, ``lane_refresh``: no merge
+driver or config runs) into the integration worktree, so a worktree task sees the project tree's work done
 since. A refresh that conflicts is aborted and raises :class:`LaneMergeConflict`. An integration
 branch that exists is never reset: when its folder is gone it is checked out again as it is, so
 merged work that has not landed survives. A folder at a lane path that git does not list as a
 worktree is moved aside (``<path>.stale-<n>``), never handed back or deleted. The project's
 ``HEAD``, index and branch are never touched. Every git command goes through ``lane_git``.
-``lanes.setup`` (``lane_setup``) runs once per isolation in the integration worktree and in each
-task worktree, before ``acquire`` returns; a recut one, or one whose setup failed, runs it again.
+``lanes.setup`` (``lane_setup``) runs once in the integration worktree and in each task
+worktree, from :meth:`WorktreeIsolation.wait_turn` (the task's worker thread, before its spawn),
+without the worktree lock; a recut one, or one whose setup failed, runs it again.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ import threading
 
 from sky_tower_orchestrator.proof import tree
 
-from . import lane_git, lane_registry, lane_setup
+from . import lane_git, lane_refresh, lane_registry, lane_setup
 from .isolation import TaskWorkspace
 
 logger = logging.getLogger("tower.worktree_isolation")
@@ -74,7 +76,6 @@ class WorktreeIsolation:
         self._max_workers = max_workers if (max_workers or 0) > 0 else 4
         self._lock = threading.RLock()
         self._recut: set[str] = set()
-        self._set_up: set[str] = set()  # worktrees ``lanes.setup`` succeeded in
         self.lanes_dir = os.path.join(self._root, ".sky-tower", "lanes", self._goal)
         self.integrate_dir = os.path.join(self.lanes_dir, "integrate")
         self.integration_branch = f"tower/{self._goal}/integration"
@@ -87,6 +88,20 @@ class WorktreeIsolation:
 
     def branch_of(self, task_id: str) -> str:
         return f"tower/{self._goal}/{short(task_id)}"
+
+    # ── what ``lane_merge`` reads ────────────────────────────────────────────
+
+    @property
+    def lock(self) -> threading.RLock:
+        """Held around each acquire and each change of the integration worktree."""
+        return self._lock
+
+    def has_worktree(self, task_id: str) -> bool:
+        return self._is_worktree(self.path_of(task_id))
+
+    def cuts_on_acquire(self, task_id: str) -> bool:
+        """True when the next ``acquire`` of ``task_id`` cuts its worktree."""
+        return str(task_id) in self._recut or not self.has_worktree(task_id)
 
     # ── the integration worktree ─────────────────────────────────────────────
 
@@ -115,14 +130,8 @@ class WorktreeIsolation:
         os.replace(path, f"{path}.stale-{n}")
 
     def _added(self, path: str) -> None:
-        """A worktree was just added at ``path``: it is not set up."""
-        self._set_up.discard(path)
+        """A worktree was just added at ``path``: nothing an earlier one left applies."""
         lane_setup.forget(path)
-
-    def _ensure_set_up(self, path: str) -> None:
-        if path not in self._set_up:
-            lane_setup.run_setup(path)
-            self._set_up.add(path)
 
     def _snapshot_commit(self, parent: str, message: str) -> str:
         snap = tree.snapshot(self._root)
@@ -161,14 +170,13 @@ class WorktreeIsolation:
             self._root, snap, [previous], f"tower: refresh of {self._goal}"
         )
         new = self._git_ok(made, "git commit-tree")
-        merged = lane_git.merge(
+        merged, paths = lane_refresh.refresh(
             self.integrate_dir,
+            self.integration_branch,
             new,
             f"tower: refresh {self._goal} from the project tree",
         )
-        if merged is None or merged.returncode != 0:
-            paths = lane_git.lines(lane_git.conflicts(self.integrate_dir))
-            lane_git.merge_abort(self.integrate_dir)
+        if merged is None:
             raise LaneMergeConflict(
                 f"refreshing {self.integration_branch} from the project tree conflicted"
                 f" on {', '.join(paths) or 'an unknown path'}",
@@ -177,8 +185,7 @@ class WorktreeIsolation:
         self._git_ok(
             lane_git.update_ref(self._root, self.base_ref, new), "git update-ref"
         )
-        head = lane_git.out(lane_git.rev_parse(self.integrate_dir, "HEAD")) or ""
-        lane_registry.made(self.integrate_dir, head, new)
+        lane_registry.made(self.integrate_dir, merged, new)
 
     def _integration_head(self) -> str:
         """Create or refresh the integration worktree; return its ``HEAD``."""
@@ -194,7 +201,8 @@ class WorktreeIsolation:
             # The folder is gone but the branch may hold merged work that has not landed:
             # check the branch out again as it is (never reset it), then refresh it.
             self._clear_leftover(self.integrate_dir)
-            lane_git.worktree_prune(self._root)
+            # The lane's own stale record only: prune would drop the person's too.
+            lane_git.worktree_remove(self._root, self.integrate_dir)
             self._git_ok(
                 lane_git.worktree_checkout(
                     self._root, self.integrate_dir, self.integration_branch
@@ -203,12 +211,9 @@ class WorktreeIsolation:
             )
             self._added(self.integrate_dir)
         if self._is_worktree(self.integrate_dir):
-            # Before the refresh, so a failed setup leaves no merge the guard must vouch for.
-            self._ensure_set_up(self.integrate_dir)
             self._refresh_integration(previous or str(tree.head(self._root)))
         else:
             self._create_integration()
-            self._ensure_set_up(self.integrate_dir)
         return self._git_ok(
             lane_git.rev_parse(self.integrate_dir, "HEAD"), "git rev-parse"
         )
@@ -237,7 +242,7 @@ class WorktreeIsolation:
                     lane_git.worktree_unlock(
                         self._root, path
                     )  # a missing, locked record
-                    lane_git.worktree_prune(self._root)
+                    lane_git.worktree_remove(self._root, path)
                 elif recut:
                     lane_git.worktree_unlock(self._root, path)
                     self._git_ok(
@@ -253,11 +258,6 @@ class WorktreeIsolation:
                 self._added(path)
                 self._recut.discard(task_id)
             lane_git.worktree_lock(self._root, path)
-            try:
-                self._ensure_set_up(path)
-            except lane_setup.LaneSetupFailed:
-                lane_git.worktree_unlock(self._root, path)  # no agent runs in it
-                raise
         return TaskWorkspace(
             cwd=path,
             env={
@@ -265,6 +265,15 @@ class WorktreeIsolation:
                 "SKY_TOWER_FSM_HTTP_PORT": str(getattr(state, "fsm_port", "") or ""),
             },
             lease_id=task_id,
+        )
+
+    def wait_turn(self, ws: TaskWorkspace, stop=None) -> bool:
+        """``lanes.setup`` in the integration worktree and in the task's (the scheduler calls
+        this on the task's worker thread before the spawn). False when ``stop()`` said to stop;
+        raises ``lane_setup.LaneSetupFailed``."""
+        return all(
+            lane_setup.run_setup(folder, self._lock, stop)
+            for folder in (self.integrate_dir, ws.cwd)
         )
 
     def recut(self, task_id: str) -> None:

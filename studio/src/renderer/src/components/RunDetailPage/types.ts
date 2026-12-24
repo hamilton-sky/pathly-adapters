@@ -75,7 +75,7 @@ export interface RunDetailLaneTask {
 export interface RunDetailLanes {
   max_workers: number
   running: RunDetailLaneTask[]
-  merge_queue: { task_id: string; state: 'waiting' | 'merging' }[]
+  merge_queue: { task_id: string; text: string; state: 'waiting' | 'merging' }[]
 }
 
 export interface RunDetail {

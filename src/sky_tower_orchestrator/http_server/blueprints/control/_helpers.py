@@ -134,7 +134,7 @@ def handle_retry(run_id: str, topic: str, state, body: dict) -> tuple[dict, int]
     if state.status in ACTIVE_STATUSES:
         return {"ok": False, "run_id": run_id, "reason": "already_active"}, 200
 
-    from sky_tower_orchestrator.supervisor import _lock, _registry
+    from sky_tower_orchestrator.supervisor import _lock, _registry, goal_claims
     from sky_tower_orchestrator.supervisor.api import start_run
 
     required = {"flow", "project_root", "max_iterations", "max_cost_usd"}
@@ -180,6 +180,9 @@ def handle_retry(run_id: str, topic: str, state, body: dict) -> tuple[dict, int]
             interactive=getattr(state, "interactive", True),
             goal_id=getattr(state, "goal_id", ""),
             board=getattr(state, "scope_tier", ""),
+            on_done=goal_claims.lanes_on_done(
+                getattr(state, "goal_id", ""), body["project_root"]
+            ),
         )
     except ValueError as exc:
         return {"error": str(exc)}, 409

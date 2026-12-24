@@ -57,7 +57,8 @@ def drain_frontier(
     accumulator.
 
     ``spawn_fn`` is wrapped with the tracker here — never wrap it before calling, or each
-    task's cost is counted twice. Inside the tracker it is wrapped with ``task_proof.wrap``,
+    task's cost is counted twice. Inside the tracker it is wrapped with ``abort_gate.wrap`` (a
+    worktree task that returns after the abort fails), around that ``task_proof.wrap``,
     which proves each DAG task after it reports success (build-proof 05), and that with
     ``lane_merge.wrap``, which merges a proven worktree task into its goal's integration branch
     (parallel-lanes, Story 3). ``abort_check``
@@ -65,7 +66,7 @@ def drain_frontier(
     cost cap applies to every drain by construction rather than by each caller remembering it.
     """
     from sky_tower_orchestrator.supervisor.cost_cap import init_cost_tracker
-    from sky_tower_orchestrator.supervisor import lane_merge, task_proof
+    from sky_tower_orchestrator.supervisor import abort_gate, lane_merge, task_proof
     from sky_tower_orchestrator.supervisor.scheduler import scheduler_loop
     from sky_tower_orchestrator.supervisor import lane_git, worktree_isolation
 
@@ -98,7 +99,11 @@ def drain_frontier(
         isolation=isolation,
         broadcast_fn=broadcast_fn,
         event_broadcast_fn=event_broadcast_fn,
-        spawn_fn=tracker.wrap(lane_merge.wrap(task_proof.wrap(spawn_fn), isolation)),
+        spawn_fn=tracker.wrap(
+            lane_merge.wrap(
+                task_proof.wrap(spawn_fn and abort_gate.wrap(spawn_fn)), isolation
+            )
+        ),
         abort_check=_abort,
         goal_id=goal_id,
     )

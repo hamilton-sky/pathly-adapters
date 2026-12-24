@@ -66,7 +66,8 @@ def test_an_attempt_that_writes_an_undeclared_file_fails_and_names_it(tmp_path):
     error = result["error"]
     assert error.startswith("## Footprint")
     assert "src/stray.py" in error and "src/app.py" not in error
-    assert "widen" in error
+    assert "cannot be changed after it is posted" in error
+    assert "post a new task" in error and "widen" not in error
     [proof] = proofs(state)
     assert "footprint: failed: src/stray.py" in proof["warnings"]
 
@@ -123,6 +124,8 @@ def test_overlapping_windows_do_not_charge_each_others_declared_paths(tmp_path):
 
     def spawn_b(state, instructions, adapter, model, run_id, broadcast_fn):
         write("src/b.py", "b = 1\n")(repo)
+        # a keeps working: its write lands inside b's window too.
+        write("src/a.py", "a = 2\n")(repo)
         return {"outcome": "success"}
 
     def spawn_a(state, instructions, adapter, model, run_id, broadcast_fn):
@@ -142,6 +145,17 @@ def test_a_task_with_no_files_is_not_checked(tmp_path):
     assert result["outcome"] == "success"
     [proof] = proofs(state)
     assert not any(w.startswith("footprint") for w in proof["warnings"])
+
+
+def test_a_path_the_builder_may_write_outside_the_board_home_is_not_charged(tmp_path):
+    """`stage_writes` alone explains it: a `*.tsbuildinfo` is not under `tower/`."""
+    state, result = _attempt(
+        tmp_path, ["src/app.py"], "src/app.py", "studio/app.tsbuildinfo"
+    )
+
+    assert result["outcome"] == "success"
+    [proof] = proofs(state)
+    assert "footprint: clean" in proof["warnings"]
 
 
 def test_a_builder_feedback_file_under_the_runs_storage_is_not_charged(tmp_path):

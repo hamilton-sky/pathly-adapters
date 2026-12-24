@@ -311,7 +311,7 @@ class Lanes:
             lambda: state.status in ENDED and goal not in file_claims.active(),
             f"run {out['run_id']} to end (status {state.status})",
         )
-        assert self.host.errors == []
+        assert self.host.errors == [], self.host.errors
         return state
 
     def close(self) -> None:

@@ -227,7 +227,12 @@ def test_a_second_conflict_parks_the_run_for_the_person(tmp_path, lanes):
     def integrated(value):
         def check():
             folder = integrate_dir(root, goal)
-            return os.path.isdir(folder) and value in read(folder, "src/shared.py")
+            try:
+                return value in read(folder, "src/shared.py")
+            except (
+                OSError
+            ):  # not cut yet, or mid-refresh (the switch rewrites the file)
+                return False
 
         return check
 

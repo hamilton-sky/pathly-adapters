@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { AdapterBadge } from '../Monitor/EngineBoard'
 import { KindBadge } from './KindBadge/KindBadge'
 import { StatusBadge } from './StatusBadge/StatusBadge'
@@ -42,6 +42,21 @@ export function RunDetailPage({ runId, onBack, backLabel = 'Monitor' }: Props): 
   const [tab, setTab] = useState<TabId>('stages')
   const { detail, loading, notFound, refresh } = useRunDetail(runId)
   const run = detail.run
+
+  // The Lanes tab goes away with the run's lanes. Focus on it would drop to the document, so it
+  // moves to the selected tab. A ref is detached while its node is still there to be asked.
+  const tabListRef = useRef<HTMLDivElement>(null)
+  const lanesNode = useRef<HTMLButtonElement | null>(null)
+  const refocus = useRef(false)
+  const lanesTabRef = useCallback((node: HTMLButtonElement | null) => {
+    if (!node) refocus.current = document.activeElement === lanesNode.current
+    lanesNode.current = node
+  }, [])
+  useLayoutEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    tabListRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+  })
 
   if (notFound || (!loading && !run)) {
     return (
@@ -98,11 +113,14 @@ export function RunDetailPage({ runId, onBack, backLabel = 'Monitor' }: Props): 
         <BigStat k="Duration" v={run ? fmtDur(run.started_at, run.finished_at) : '—'} />
       </div>
 
-      <div className={s.tabs}>
+      <div ref={tabListRef} className={s.tabs} role="tablist">
         {tabs.map((t) => (
           <button
             key={t.id}
+            ref={t.id === 'lanes' ? lanesTabRef : undefined}
             type="button"
+            role="tab"
+            aria-selected={active === t.id}
             className={s.tab}
             {...(active === t.id ? { 'data-active': '' } : {})}
             onClick={() => setTab(t.id)}

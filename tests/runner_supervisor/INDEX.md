@@ -4,7 +4,7 @@
 
 Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-claim registry, services facade.
 
-38 test file(s).
+40 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -20,9 +20,10 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_consult_run.py` | chief-autopilot-round-two 02: a consult run answers a routed question and its answer is posted | 18 |
 | `test_consult_start_for_real.py` | chief-autopilot-round-two 19: a server-routed consult starts for real, on the asking run's | 8 |
 | `test_fan_out.py` | supervisor/fan_out.py — the DAG scheduler as an FSM stage executor (fan-out Phase C) | 19 |
-| `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 9 |
+| `test_fan_out_blocked.py` | A parallel state whose tasks are all parked or blocked has nothing ready: it drains, and | 4 |
+| `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 12 |
 | `test_fsm_port_config.py` | SKY_TOWER_FSM_HTTP_PORT reaches every caller, so Sky Tower can run beside another server on 8765 | 7 |
-| `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 8 |
+| `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 14 |
 | `test_isolation.py` | Tests for supervisor/isolation.py — LaneIsolation workspace seam | 11 |
 | `test_no_live_fsm_server.py` | The test process never reaches the developer's FSM server, nor starts one | 5 |
 | `test_park_resume.py` | Tests for the human-checkpoint "parked" status and its resume path | 8 |
@@ -32,6 +33,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_pty_host_strips_chief_secret.py` | chief-autopilot round two 18: the headless spawn host never hands on the chief's hook secret | 4 |
 | `test_reviewer_fresh_session.py` | A reviewer stage opens a fresh CLI session instead of resuming the builder's | 7 |
 | `test_run_budget.py` | supervisor/run_budget.py — a goal run's iteration cap follows its DAG (build-proof 12) | 15 |
+| `test_run_end_cleanup.py` | A run that ends or is aborted leaves nothing running or behind (parallel-lanes cleanup 20) | 9 |
 | `test_run_identity_stamps.py` | run-identity: server-side run_id + board_scope stamping (supervisor guarantee) | 6 |
 | `test_run_log_seams.py` | run_log write seams — best-effort spawn + result persistence (unified-control-plane P0, | 2 |
 | `test_runner.py` | Unit tests for sky_tower_orchestrator.runner | 22 |

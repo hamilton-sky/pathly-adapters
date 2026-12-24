@@ -285,3 +285,137 @@ def test_a_goal_running_as_single_is_refused_a_second_start_as_loop(held):
     assert dup.get("ok") is False and dup.get("reason") == "board_busy", dup
     assert not started
     assert file_claims.active() == {goal: ["src/x.py"]}
+
+
+@pytest.mark.parametrize("executor", ["single", "loop"])
+def test_two_simultaneous_starts_of_a_goal_give_only_one_the_claim(
+    monkeypatch, executor
+):
+    from sky_tower_orchestrator.db.queries import comms_tasks
+    from sky_tower_orchestrator.supervisor import goal_claims
+
+    goal = _goal(["src/a.py"])
+    both_passed_the_check = threading.Barrier(2)
+    read = comms_tasks.feature_task_files
+
+    def slow_read(*args):
+        both_passed_the_check.wait(10)
+        return read(*args)
+
+    monkeypatch.setattr(comms_tasks, "feature_task_files", slow_read)
+    releases: list = []
+
+    refusals: list = []
+
+    def start() -> None:
+        refusal, release = goal_claims.claim(_conn(), goal, SCOPE, "", executor)
+        refusals.append(refusal and refusal["reason"])
+        releases.append(release)
+
+    threads = [threading.Thread(target=start) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+
+    assert sorted(refusals, key=str) == [None, "board_busy"]
+    dropped = []
+    for release in releases:
+        file_claims.register(goal, ["src/a.py"])
+        release()
+        dropped.append(goal not in file_claims.active())
+    assert sorted(dropped) == [False, True]
+
+
+@pytest.mark.parametrize("executor", ["team", "loop"])
+def test_a_duplicate_start_of_a_running_goal_never_runs_without_a_claim(held, executor):
+    """The duplicate wins the board lock (no run holds it), so only the claim can stop it."""
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
+
+    goal = _goal(["src/x.py"])
+    one = HeldTeam(goal)
+    held.append(one)
+    assert one.out.get("ok"), one.out
+
+    started: list = []
+
+    def start(**kwargs):
+        started.append(kwargs)
+        return types.SimpleNamespace(run_id="dup", status="running")
+
+    dup = start_goal_run(goal, executor_override=executor, start_fn=start)
+    assert dup.get("ok") is False and dup.get("reason") == "board_busy", dup
+    assert not started
+    assert file_claims.active() == {goal: ["src/x.py"]}
+
+
+def test_claims_everything_says_whether_a_file_list_claims_all_files():
+    for files in (None, [], ["  "], ["."], ["/"], ["src/a.py", "./"], ["*"]):
+        assert file_claims.claims_everything(files), files
+    assert not file_claims.claims_everything(["src/a.py", "src/api/"])
+
+
+def test_a_restart_of_a_goal_whose_run_just_ended_waits_for_its_claim(
+    held, monkeypatch
+):
+    """A run shows ``parked`` before its ``on_done`` releases the claim: a restart in that
+    window is no duplicate."""
+    from sky_tower_orchestrator.supervisor import registry
+
+    goal = _goal(["src/x.py"])
+    one = HeldTeam(goal)
+    held.append(one)
+    assert one.out.get("ok"), one.out
+    ended = types.SimpleNamespace(goal_id=goal, status="parked")
+    monkeypatch.setitem(registry._registry, f"features/{SCOPE}/goals/ended", ended)
+
+    release = threading.Timer(0.3, one.end)
+    release.start()
+    two = HeldTeam(goal)
+    held.append(two)
+    release.join(10)
+
+    assert two.out.get("ok"), two.out
+    assert file_claims.active() == {goal: ["src/x.py"]}
+
+
+def test_a_duplicate_of_a_running_single_goal_is_refused_at_once_after_an_ended_run(
+    held, monkeypatch
+):
+    """Review round 1: an ended FSM run of the goal (an earlier decompose, say) does not make a
+    duplicate start of its running single goal wait 30 s before being refused."""
+    import time as _time
+
+    from sky_tower_orchestrator.supervisor import registry
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
+
+    goal = _goal(["src/x.py"])
+    one = HeldSingle(goal)
+    held.append(one)
+    assert one.out.get("ok"), one.out
+    ended = types.SimpleNamespace(goal_id=goal, status="done")
+    monkeypatch.setitem(registry._registry, f"features/{SCOPE}/goals/old", ended)
+
+    began = _time.monotonic()
+    dup = start_goal_run(
+        goal, executor_override="single", spawn_fn=lambda *a, **k: {}, block=False
+    )
+    assert dup.get("ok") is False, dup
+    assert _time.monotonic() - began < 5
+
+
+def test_the_claim_is_released_even_when_lane_cleanup_raises(monkeypatch):
+    """Review round 1: a failing end hook never leaves the goal claimed until a restart."""
+    from sky_tower_orchestrator.supervisor import goal_claims
+
+    goal = _goal(["src/x.py"])
+    refusal, release = goal_claims.claim(_conn(), goal, SCOPE, "")
+    assert refusal is None, refusal
+
+    def boom(*_a, **_k):
+        raise RuntimeError("cleanup failed")
+
+    monkeypatch.setattr(goal_claims, "_end_lanes", boom)
+    with pytest.raises(RuntimeError):
+        release({"status": "error"})
+    assert goal not in file_claims.active()

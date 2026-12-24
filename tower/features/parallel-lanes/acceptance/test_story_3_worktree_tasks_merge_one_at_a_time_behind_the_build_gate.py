@@ -25,6 +25,7 @@ from lanes_acceptance_support import (
     set_setting,
     task_row,
     tool,
+    wait_for,
 )
 
 __all__ = ["lanes"]
@@ -161,6 +162,19 @@ def test_a_red_build_in_the_integration_worktree_fails_the_attempt_and_reruns_it
 
     def agent_d(spawn):
         lanes.host.peers(2)
+        if spawn.attempt == 1:
+            # C merges first, so the rerun is cut from a head that has it: without this the
+            # order of the two merges is up to the scheduler.
+            wait_for(
+                lambda: "'C'"
+                in git(
+                    root,
+                    "show",
+                    f"{integration_branch(goal)}:src/shared.py",
+                    check=False,
+                ),
+                "C's merge",
+            )
         note_place(spawn)
         value = "'BAD'" if spawn.attempt == 1 else "'D'"
         set_line(spawn.cwd, "src/shared.py", 18, value)

@@ -470,7 +470,7 @@ POST /comms/run/stop        ← stop a board run
 POST /comms/agent-context   ← board context block for prompt injection
 GET  /comms/goals           ← list goals + per-goal task-DAG rollup (read-model; symmetric partner to the goals write routes)
 POST /comms/goals/run       ← dispatch a goal's task-DAG to its executor (single|loop|team)
-POST /comms/goals/stop      ← stop a running goal (releases lock / aborts FSM run)
+POST /comms/goals/stop      ← stop the goal's own run, never another goal's (supervisor/goal_stop.py): releases its board lock / aborts its FSM run
 POST /comms/goals/decompose ← decompose a goal into a task-DAG (planner|consultation)
 GET  /comms/goals/refs-coverage ← per-goal context_refs coverage stats
 POST /comms/features/decompose ← decompose a feature board into a goal task-DAG (feature-consultation flow)
@@ -1740,8 +1740,10 @@ sky_tower_orchestrator/
                            #   `waiting` keeps only still_waiting tasks; a waiting task freed during the
                            #   deadlock check is restored and drained (chief-autopilot-round-two 06).
     fan_out_frontier.py    # which board/scope a stage drains, and nothing_to_drain (a parallel
-                           #   state with no ready task and no unlanded merged work runs its
-                           #   one agent; never goal-loop)
+                           #   state with no ready, blocked or pending task and no unlanded
+                           #   merged work runs its one agent; never goal-loop); parked_waits
+                           #   adds tasks parked earlier to a drain's `waiting`, so the run ends
+                           #   waiting_for_answer instead of handing them to a builder
     fan_out_isolation.py   # _resolve_isolation: parallel_states entry -> isolation strategy
     spawn_window.py        # observe — wraps the single-path spawns (run_stage's and the feedback
                            #   spawn): a SPAWN_WINDOW event (role, tree + HEAD before/after) when
@@ -1788,14 +1790,17 @@ sky_tower_orchestrator/
     isolation.py           # the Isolation protocol, TaskWorkspace, LaneIsolation and
                            #   SerialIsolation; WorktreeIsolation / MixedIsolation resolve lazily
     file_claims.py         # file-claim registry keyed by goal id: goals of one project check
-                           #   each other (goal_claims); MixedIsolation reads the active claims
+                           #   each other (goal_claims; claim_if_absent: one of two simultaneous
+                           #   starts wins); MixedIsolation reads the active claims and ahead_of
     goal_claims.py         # the goal claim gate and the goal run's end hook (lane_cleanup) —
                            #   see "Parallel lanes"
+    goal_stop.py           # which run /comms/goals/stop stops for a goal (its own)
     lane_partition.py      # AuditedLaneIsolation (server-derived lanes) and
                            #   audit_lane_partition, now a read-only report
     task_footprint.py, lane_groups.py, lane_workspace.py, lane_git.py, worktree_isolation.py,
-    mixed_isolation.py, lane_registry.py, lane_merge.py, lane_build.py, lane_land.py,
+    mixed_isolation.py, lane_registry.py, lane_merge.py, lane_refresh.py, lane_build.py, lane_land.py,
     lane_cleanup.py, lane_setup.py, lane_view.py   # see "Parallel lanes"
+    abort_gate.py          # refuses a spawn, and fails a returning worktree task, once aborted
     artifact_reconcile.py  # after a stage/goal run: attach the stage's declared <out_path>
                            #   (resolved from the FSM's own manifest via fsm_compose.resolve_stage_out_path,
                            #   passed as out_path — state-one-authority: NO ARTIFACTS.jsonl ledger) AND
@@ -2368,7 +2373,8 @@ only refuses a topic whose status is running/paused/awaiting_decision, so a park
 free to restart. The fresh `/next_action` call re-evaluates the SAME feedback file's CURRENT
 content, so the human's edit takes effect immediately — no separate "replay" step exists or
 is needed. Cost/iteration counters restart at zero under the same caps; they are not carried
-over from the parked attempt.
+over from the parked attempt. A resumed goal run, like a retried one, removes the goal's
+lanes if it ends `error` or `aborted`.
 
 **`on_done` consumers still see it as non-success.** `api.py`'s `_run_and_finalize` sets
 `result["error"]` for `status in {"error", "aborted", "parked"}` — every existing `on_done`
@@ -3045,9 +3051,14 @@ still works). A project root that is not a directory is not proven.
    - *Footprint* (`task_footprint.py`): a task that declares `files` and changed a path outside
      them, its overlapping tasks' `files`, the board home and the builder's own writes fails with
      a `## Footprint` section naming every such path (at most 20 names, control-escaped). A task
-     with no `files` is not checked. A stray a lone attempt was charged with stays charged on
+     with no `files` is not checked; an entry that names the root (`/`, `./`, `.`) declares
+     everything, here and in `file_claims` (it overlaps every claim), while git state is still
+     compared. A task's `files` cannot be changed after it is posted, and the section says so. A stray a lone attempt was charged with stays charged on
      retries until put back (in memory). Git state that hides files (`info/exclude`, config,
-     sparse checkout) is compared too (`proof.tree.guard`).
+     sparse checkout) is compared too (`proof.tree.guard`, one digest per config setting). A
+     `core.hooksPath` that `lanes.setup` wrote (husky) is not charged (`setup_config`, in
+     memory) when it is a relative path inside the repository; every other setting is charged
+     whoever wrote it. Such a path an agent writes while a setup runs also reads as setup's.
    - *Floor guard* (skipped when `floor.enabled` is off or either snapshot is `None`):
      `proof.floor.scan(root, before, after, allow=<the task's floor_allow>, protected=[board
      home], may_change=<builder stage writes>, config_commands=<verify.build/test/smoke>)`.
@@ -3213,13 +3224,13 @@ and joins — `BUILDING` fans out over the ready tasks, waits for all, then tran
 `fsm_state.current` stays the scalar `"BUILDING"` throughout, so the DB stays the authority and
 the gates keep running exactly where they do now, at the transition.
 
-Most of the machinery for that is already built and merely pinned off: `scheduler.py` has real
+*(As of that design. Parallelism is on since Phase D, below, and "Parallel lanes".)* Most of the
+machinery for that was already built and merely pinned off: `scheduler.py` has real
 thread fan-out with a completion queue, `isolation.py` has `LaneIsolation`
 (`max_concurrency = len(ready_lanes)`), `file_claims.py` guards collisions, `depends_on` is the
-graph, and `task_retry.py` handles per-task retry and deadlocks. **`LaneIsolation` is
-instantiated nowhere in production** — every caller uses `SerialIsolation`, whose only job is to
-force `max_concurrency` to 1, and whose own docstring says flipping to parallel is just swapping
-it back.
+graph, and `task_retry.py` handles per-task retry and deadlocks. **`LaneIsolation` was then
+instantiated nowhere in production** — every caller used `SerialIsolation`, whose only job is to
+force `max_concurrency` to 1.
 
 So the real gap is architectural, not capability: `scheduler_loop` is wired as a rival ENGINE
 (`goal_executor._run_loop`, a peer of `orchestrator._loop`) instead of as the fan-out executor
@@ -3308,18 +3319,16 @@ executing a stage:
 check, the `STATE.json` export, the `tower-*` CLI and Studio's flow editor are all untouched. The
 FSM keeps flow, states, gates and transitions; the scheduler owns only "run these N ready tasks".
 
-**Behaviour is byte-identical, deliberately.** `_resolve_isolation` pins `SerialIsolation`
-*regardless* of the YAML's `isolation:` value — an `isolation: lane` entry is honoured as intent
-and **logged**, not obeyed — so a parallel state still drains one task at a time. Turning
-concurrency on is Phase D's single swap, gated on a real Phase-C run and on tasks declaring
-accurate file footprints (`file_claims.py` only guards collisions it can see).
+**At Phase C behaviour was byte-identical, deliberately:** `_resolve_isolation` pinned
+`SerialIsolation` whatever the YAML's `isolation:` value, so a parallel state drained one task at a
+time. Phase D (below) replaced the pin; today the YAML value is obeyed.
 
 Fan-out semantics, as implemented:
 
 | Concern | Behaviour |
 |---|---|
 | Frontier | `get_ready_tasks(board="feature", scope=state.topic, goal_id=state.goal_id or None)` — the SAME `(board, scope)` pair `orchestrator_stage.py` posts to `complete_stage`, so the fan-out and `require_tasks_done` cannot disagree about which tasks are this stage's |
-| Isolation | `SerialIsolation()` always (Phase C); the requested strategy is logged |
+| Isolation | from the YAML (`fan_out_isolation`, table under Phase D); `SerialIsolation()` only for `isolation: serial` |
 | Spawn | `_run_stage_via_terminal` wrapped by `cost_cap.CostCapTracker.wrap`, exactly as `goal_executor._run_loop` does; `session=None`, `autonomy` threaded from the stage |
 | Abort | the FSM's own `_abort_flag` **or** `tracker.exceeded()`, folded into `scheduler_loop`'s existing `abort_check` |
 | Merge | summed `cost_usd` (from the tracker's new `total` property — never re-summed), `session_id=None`, `outcome="failed"` if any task escalated **or** deadlocked |
@@ -3550,28 +3559,34 @@ task builds in its own worktree when it declares no `files`, its text has a line
 worktree`, its `files` overlap a ready or running task or another goal's active claim or a path
 the integration branch changed and has not landed, or it depends on a worktree task that has not
 landed. A project that is not a git repository with a commit has no worktrees: overlapping tasks
-then run in the shared tree one group at a time.
+then run in the shared tree one group at a time (a task with no `files` alone).
 
 | Module | Job |
 |---|---|
+| `footprint_text.py` | the `## Footprint` words |
 | `task_footprint.py` | the paths an attempt changed outside its `files` (the `## Footprint` failure) |
 | `lane_groups.py` | overlap groups over ready and running tasks (server-derived lanes) |
 | `lane_workspace.py` | `run_id` -> workspace; the spawn's `cwd` and the `## Your working folder` prompt note |
-| `lane_git.py` | every git command lanes run: argv lists, hooks off (`core.hooksPath`), `sealed` for the supervisor's own trees and commits (no repo config, merge drivers or filters); the exception is `WorktreeIsolation`'s integration refresh merge, which uses plain `merge` |
+| `lane_git.py` | every git command lanes run: argv lists, hooks off (`core.hooksPath`), `sealed` for the supervisor's own trees and commits (no repo config, merge drivers or filters) |
+| `lane_refresh.py` | the sealed integration refresh merge (`merge-tree` + `commit-tree`), and the switch of the integration worktree's files: an untracked file in the way is moved to `integrate.stale-<n>/` |
 | `worktree_isolation.py` | a worktree `<root>/.sky-tower/lanes/<goal>/<task>` on `tower/<goal>/<task>` (first 8 characters of the ids), cut from the integration worktree `.../<goal>/integrate` (`tower/<goal>/integration`, base in `refs/tower/<goal>/base`); `.sky-tower/lanes/` goes in the repository's `info/exclude` |
 | `mixed_isolation.py`, `lane_registry.py` | per-task placement; the in-memory record of placements, merge queue, vouched heads and parks |
 | `lane_merge.py`, `lane_build.py` | fan-in (below) and the `verify.build` run |
 | `lane_land.py` | lands the goal in the project tree |
 | `lane_cleanup.py` | removes lanes at a run's end; `sweep_lanes` at server start |
-| `lane_setup.py` | `lanes.setup` |
+| `abort_gate.py` | what an aborted run may still do: no spawn, no proof or merge of a worktree task |
+| `lane_setup.py`, `setup_config.py` | `lanes.setup`; the git config it writes |
 | `lane_view.py` | the `lanes` field of `GET /runs/<run_id>` |
 
 **Proof and merge.** A worktree task is proven in its worktree, then `lane_merge` merges it, one
-task of a goal at a time. The supervisor builds the task commit from the proven tree (never the
+task of a goal at a time. A run with no goal has a merge queue and lock of its own
+(`lane_merge.queue_key`); merges into one integration worktree (which the goal-less runs of a
+project share) still go one at a time. The supervisor builds the task commit from the proven tree (never the
 agent's refs), checks that the integration head is the one it last vouched for (`lane_registry`;
 `lane_merge.guard` watches each acquire, so a head moved outside the supervisor parks the run),
 merges with sealed plumbing and runs `verify.build` (when set) in a fresh `tower-build-*` checkout
-of the merged tree, not in the integration worktree. A worktree attempt that wrote into the
+of the merged tree, not in the integration worktree; a symlink there that points outside the checkout
+fails the merge without running it. A worktree attempt that wrote into the
 project tree fails `## Footprint`. A conflict or a red build fails the attempt with a `## Merge`
 section and the worktree is cut again from the new head; the second time the run parks
 (`error_kind` `lane_merge`), as it does for a refresh of the integration branch that conflicts.
@@ -3579,13 +3594,21 @@ section and the worktree is cut again from the new head; the second time the run
 **Landing.** After the drain, `lane_land` applies `git diff <vouched base> <head>` to the project
 tree with `git apply --check` then `git apply`: uncommitted changes, `HEAD`, index and branch
 untouched. The `DRAINING->DONE` gates then judge the project tree. A patch that does not apply
-parks `lane_landing` and keeps the integration branch.
+parks `lane_landing` and keeps the integration branch. So does a restart that forgot what was
+merged (the record is memory only) while the branch holds changes the tree lacks: the supervisor
+applies nothing from it at landing, the escalation says to apply it by hand and resume (a resumed
+run that cuts a worktree first vouches the branch head read from the refs and lands it).
 
 **`lanes.setup`** (app setting, next to `verify.build`; `PUT /db/settings/lanes.setup
 {"value": "npm ci"}`; unset or blank = skip). Runs with `command_gate`'s runner and
 `verify.timeout_seconds` once in each new task worktree, the integration worktree and the
-`verify.build` checkout, before anything else runs there; a reused worktree is not set up again, a
-recut one is. What it writes must be git-ignored. A non-zero exit, a timeout, a command that
+`verify.build` checkout, before anything else runs there; a reused worktree is not set up again
+(also by a later drain: a marker in the worktree's git dir names the command, so a changed command
+runs again), a recut one is. In a task's and the integration worktree it runs from the isolation's
+`wait_turn`, on the task's worker thread and without the worktree lock, so claims and merges go on;
+an abort or a sibling's park kills the command (`run_command(stop=…)`, the whole process group on
+POSIX; a child that left the group is not waited for), and what it had left is still recorded, so the
+next run there fails on it (in memory). What it writes must be git-ignored. A non-zero exit, a timeout, a command that
 cannot start or a committable leftover parks the run (`lane_setup`) with the folder and output, and
 no agent is spawned for the task.
 
@@ -3596,12 +3619,17 @@ escalation on the goal's board); resume with `POST /runner/resume-parked {"topic
 `serialize_feature_builds: false` turns the gate off). `single`/`team` goals that overlap are
 refused `project_busy` with `holder` = the other goal; `loop` goals register without the check,
 are never refused for overlap (their tasks go to worktrees instead), and may start beside another
-goal's running `single` board run.
+goal's running `single` board run. A second start of a goal that is already running is refused
+`board_busy` (a restart in the moment between a run's end and the release of its claim waits for the
+release instead). Stopping a goal stops only its own run (`goal_stop.own_run`), even while another
+goal's `single` run holds the board lock. On a project with no worktrees, a task that overlaps the claim of
+a goal that claimed earlier waits until that claim is released (only earlier claims, so two goals
+never wait on each other) and is not recorded as running until then; lanes there come from
+`derive_exclusive`, as in `lane`. Such a wait is logged once per task.
 
 **Cleanup.** A clean landing, and a run that ends `done`, `error` or `aborted`, removes the goal's
-lane worktrees, `tower/<goal>/*` branches and base ref (a run resumed with `POST
-/runner/resume-parked` has no end hook, so if it ends `error` or `aborted` its lanes stay until
-the next server start); a `lane_landing` park keeps the
+lane worktrees, `tower/<goal>/*` branches and base ref (a resumed or retried run does the same,
+through `goal_claims.lanes_on_done`, though it holds no file claim); a `lane_landing` park keeps the
 integration branch and base ref; other parks keep everything. An integration branch this process
 never merged into is kept too. A failed task's worktree stays until the run ends. `sweep_lanes()`
 at server start cleans every goal without a live or parked run (a parked run's `runner_state` row
@@ -3610,10 +3638,19 @@ names its goal) and keeps only integration branches; a parked run, such as one p
 branches and a resume continues from them. To delete a branch left for you:
 `git worktree remove --force .sky-tower/lanes/<goal>/integrate` (if it exists), then
 `git branch -D tower/<goal>/integration` and `git update-ref -d refs/tower/<goal>/base`.
+Lanes never run `git worktree prune`: only a lane's own record is removed, so the person's
+records of worktrees whose folder is missing stay.
+
+**Abort.** `scheduler_loop` claims and cuts nothing once it sees the abort, and `abort_gate` covers
+the worker threads already running: a spawn is refused once the run is aborted (under the lock
+`abort_run` sets the flag under; the run ends `aborted`), and a worktree task that returns
+afterwards fails unproven and unmerged. A proof or merge already under way is not interrupted, and
+an abort between the claim and the tab's `TERMINAL_SPAWN` leaves that one agent unsignalled. The
+run's `lane_registry.workers` entry is dropped when the run ends.
 
 **Read model.** `GET /runs/<run_id>` has `lanes`: `null` with no live fan-out, else
 `{max_workers, running: [{task_id, text, place: "shared"|"worktree", path, branch}], merge_queue:
-[{task_id, state: "waiting"|"merging"}]}`; a chief's run token may read it. A task that is
+[{task_id, text, state: "waiting"|"merging"}]}`; a chief's run token may read it. A task that is
 merging, waiting its turn or refused is not in `running`.
 
 ## Visible runner (supervisor/)

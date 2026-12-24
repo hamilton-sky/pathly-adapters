@@ -2,9 +2,12 @@
 Story 10).
 
 The app setting ``lanes.setup`` (``PUT /db/settings/lanes.setup``; unset or blank = skip) runs
-with the runner and timeout of ``command_gate``. ``WorktreeIsolation`` calls :func:`run_setup` in
-each new task worktree and in the integration worktree; ``lane_build`` runs it in the checkout
-``verify.build`` judges. Its output must be git-ignored: a change git would commit fails the
+with the runner and timeout of ``command_gate``. ``WorktreeIsolation.wait_turn`` calls
+:func:`run_setup` in each new task worktree and in the integration worktree, on the task's worker
+thread and without the worktree lock; ``lane_build`` runs it in the checkout ``verify.build``
+judges. A worktree that was set up keeps a marker in its git dir naming the command, so a later
+drain does not run it there again (a changed command does). The config it writes is recorded
+(``setup_config``). Its output must be git-ignored: a change git would commit fails the
 setup, so nothing it made rides into a merge or the landing. A failure parks the run
 (``error_kind`` ``lane_setup``).
 """
@@ -13,13 +16,15 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any
+import threading
+from contextlib import nullcontext
+from typing import Any, Callable, Optional
 
 from sky_tower_orchestrator.proof import tree
 from sky_tower_orchestrator.proof.command import clip, run_command
 
-from . import lane_registry
-from .task_footprint import _named
+from . import lane_git, lane_registry, setup_config
+from .footprint_text import _named
 
 SETTING = "lanes.setup"
 KIND = "lane_setup"
@@ -27,6 +32,10 @@ KIND = "lane_setup"
 # A folder whose setup left changes: the tree before that run and the paths it left. A later run
 # there still fails while one of them differs from that tree. Cleared by :func:`forget`.
 _left: dict[str, tuple[str, list[str]]] = {}
+# folder -> held while its setup runs, so two workers never run it there at once.
+_running: dict[str, threading.Lock] = {}
+# The marker of a set-up worktree, in that worktree's own git dir (gone with the worktree).
+_MARKER = "tower-lanes-setup"
 
 
 class LaneSetupFailed(Exception):
@@ -50,12 +59,14 @@ def command() -> str | None:
     return _get_setting(SETTING)
 
 
-def execute(folder: str, cmd: str) -> None:
-    """Run ``cmd`` in ``folder``; raise :class:`LaneSetupFailed` unless it exits 0."""
+def execute(folder: str, cmd: str, stop: Optional[Callable[[], bool]] = None) -> None:
+    """Run ``cmd`` in ``folder``; raise :class:`LaneSetupFailed` unless it exits 0. ``stop``
+    returning True kills it."""
     from sky_tower_orchestrator.fsm.gates.command import _resolve_timeout
 
     timeout = _resolve_timeout({})
-    result = run_command(cmd, folder, timeout)
+    with setup_config.running(folder):
+        result = run_command(cmd, folder, timeout, stop=stop)
     if result.code == 0:
         return
     if result.timed_out:
@@ -73,16 +84,66 @@ def forget(folder: str) -> None:
     _left.pop(os.path.realpath(folder), None)
 
 
-def run_setup(folder: str) -> None:
+def _marker(folder: str) -> Optional[str]:
+    found = lane_git.out(lane_git.run(folder, "rev-parse", "--absolute-git-dir"))
+    return os.path.join(found, _MARKER) if found else None
+
+
+def _done(marker: Optional[str], cmd: str) -> bool:
+    try:
+        with open(marker or "", encoding="utf-8", errors="surrogateescape") as handle:
+            return handle.read() == cmd
+    except OSError:
+        return False
+
+
+def _mark(marker: Optional[str], cmd: str) -> None:
+    try:
+        with open(
+            marker or "", "w", encoding="utf-8", errors="surrogateescape"
+        ) as handle:
+            handle.write(cmd)
+    except OSError:
+        pass  # it runs again next time
+
+
+def run_setup(
+    folder: str, lock: Any = None, stop: Optional[Callable[[], bool]] = None
+) -> bool:
     """Run ``lanes.setup`` in the worktree ``folder`` (nothing when unset and no earlier run left
-    changes there); raise :class:`LaneSetupFailed` when it fails or leaves changes git would
-    commit."""
-    cmd = command()
+    changes there, or when it was already set up with this command); raise
+    :class:`LaneSetupFailed` when it fails or leaves changes git would commit.
+
+    ``lock`` guards changes of the folder's ``HEAD`` (the integration worktree's refreshes and
+    merges); it is held only while the folder is read, never while the command runs. False when
+    ``stop()`` said to stop: the command is killed and nothing is raised, but what it left is
+    recorded, so a later run there still fails on it.
+    """
     real = os.path.realpath(folder)
+    mine = _running.setdefault(real, threading.Lock())
+    while not mine.acquire(timeout=0.5):
+        if stop and stop():
+            return False
+    try:
+        if stop and stop():
+            return False
+        return _run_setup(folder, real, lock or nullcontext(), stop)
+    finally:
+        mine.release()
+
+
+def _run_setup(
+    folder: str, real: str, lock: Any, stop: Optional[Callable[[], bool]]
+) -> bool:
+    cmd = command()
     earlier = _left.get(real)
     if not cmd and earlier is None:
-        return
-    before = tree.snapshot(folder)
+        return True
+    marker = _marker(folder) if cmd else None
+    if cmd and earlier is None and _done(marker, cmd):
+        return True
+    with lock:
+        head, before = tree.head(folder), tree.snapshot(folder)
     if before is None:
         raise LaneSetupFailed(
             folder, None, "The worktree could not be read.", cmd or ""
@@ -90,12 +151,20 @@ def run_setup(folder: str) -> None:
     failure = None
     try:
         if cmd:
-            execute(folder, cmd)
+            execute(folder, cmd, stop)
     except LaneSetupFailed as exc:
         failure = exc
-    after = tree.snapshot(folder)
-    changed = tree.changes_or_none(folder, before, after or "")
+    stopped = bool(stop and stop())
+    with lock:
+        moved_to, after = tree.head(folder), tree.snapshot(folder)
+        changed = tree.changes_or_none(folder, before, after or "")
+        if changed is not None and moved_to != head:
+            # A refresh or a merge landed meanwhile: what matches the new HEAD is not setup's.
+            off = tree.changes(folder, moved_to or "", after or "")
+            changed = [c for c in changed if c[1] in {path for _, path in off}]
     if changed is None:
+        if stopped:
+            return False
         raise failure or LaneSetupFailed(
             folder, None, "The worktree could not be read.", cmd or ""
         )
@@ -107,6 +176,8 @@ def run_setup(folder: str) -> None:
         _left[real] = (earlier[0] if earlier else before, paths)
     else:
         _left.pop(real, None)
+    if stopped:
+        return False
     if failure:
         raise failure
     if changed:
@@ -117,6 +188,9 @@ def run_setup(folder: str) -> None:
             + "\n".join(_named([path for _, path in changed])),
             cmd or "",
         )
+    if cmd:
+        _mark(marker, cmd)
+    return True
 
 
 _LEFT = "left changes git would commit"

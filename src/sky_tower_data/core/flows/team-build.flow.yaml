@@ -57,7 +57,8 @@ flow: team-build
 #       isolation: mixed
 # to this file (db.queries.flow_defs.upsert_flow_definition with the project root, or Studio's
 # flow editor). BUILDING then drains the goal's ready tasks in lanes, and the reviewer, spawned
-# once, reviews the landed result. With no ready task (a fix round) it runs the one builder.
+# once, reviews the landed result. With no ready task (a fix round) it runs the one builder,
+# unless a task is blocked or still pending: then no builder starts and the drain reports them.
 # The packaged flow does not add the entry.
 gates:
   BUILDING->REVIEWING:

@@ -13,13 +13,17 @@ its base are applied there first:
 ``<head>`` and ``<base>`` are the pair the supervisor last vouched for in the integration worktree
 (``lane_registry.vouched``), never ``refs/tower/<goal>/base`` or the branch tip read from disk: an
 agent can move a ref, not a vouched commit id. What landed is remembered per integration worktree
-(``_landed``), so a later landing of the same run (a resumed drain) applies only what was merged
+(``_landed``, dropped when the
+goal ends), so a later landing of the same run (a resumed drain) applies only what was merged
 since, and never the same patch twice.
 
 When ``--check`` fails nothing is applied, the branch is kept, and :func:`park` parks the FSM run
 through ``lane_registry.park`` with ``kind`` ``lane_landing``; ``orchestrator_stage`` takes the
 park, posts :func:`park_text` as a human escalation and parks the run with that ``error_kind``.
 Every git command goes through ``lane_git``.
+
+The vouch is memory only. When a restart lost it and the branch holds changes the tree does not,
+the landing parks (``lost``) instead of reporting nothing to land.
 """
 
 from __future__ import annotations
@@ -48,6 +52,12 @@ _REFUSED = re.compile(
     r"^error: (?:patch failed: (.+):\d+|(.+): (?:patch does not apply|already exists in "
     r"working directory|does not exist in (?:index|working tree)|No such file or directory"
     r"|does not match index|wrong type))$"
+)
+
+# The reason of a landing parked because the record of what was merged is gone.
+LOST = (
+    "The server restarted and no longer knows what it merged into this branch, so it applies "
+    "nothing from it on its own."
 )
 
 _lock = threading.Lock()
@@ -88,6 +98,25 @@ def _start(integrate: str, head: str, base: str) -> str:
     return base
 
 
+def _unrecorded(root: str, names: WorktreeIsolation) -> tuple[str, str] | None:
+    """``(head, base)`` of an integration branch this process has no vouch for (a restart
+    forgot it) that holds changes the project tree does not; else None. Read from the refs, so
+    nothing here is ever applied: it only parks the run."""
+    ref = f"refs/heads/{names.integration_branch}"
+    head = lane_git.out(lane_git.rev_parse(root, ref))
+    base = lane_git.out(lane_git.rev_parse(root, names.base_ref))
+    if not head or not base:
+        return None
+    if lane_git.tree_of(root, head) == lane_git.tree_of(root, base):
+        return None
+    made = lane_git.diff_binary(root, base, head)
+    if made is not None and made.returncode == 0:
+        there = lane_git.run(root, "apply", "--check", "--reverse", stdin=made.stdout)
+        if there is not None and there.returncode == 0:
+            return None  # applied by hand, or landed before the restart
+    return head, base
+
+
 def _merged(root: str, goal_id: str) -> tuple[str, str, str, str] | None:
     """``(branch, head, base, start)`` of the goal's vouched integration branch, ``start``
     where the next landing's diff begins; None when the supervisor merged nothing into one.
@@ -99,10 +128,18 @@ def _merged(root: str, goal_id: str) -> tuple[str, str, str, str] | None:
         lane_git.rev_parse(root, f"refs/heads/{names.integration_branch}")
     )
     known = lane_registry.vouched(integrate) if there else None
+    if known is None and there:
+        known = _unrecorded(root, names)
     if known is None or not known[0] or not known[1]:
         return None
     head, base = known
     return names.integration_branch, head, base, _start(integrate, head, base)
+
+
+def forget(integrate: str) -> None:
+    """Drop what landed from ``integrate`` (its goal ended and its branch is gone)."""
+    with _lock:
+        _landed.pop(os.path.realpath(integrate), None)
 
 
 def pending(project_root: str, goal_id: str | None) -> bool:
@@ -131,6 +168,9 @@ def land(state: Any, goal_id: str | None) -> dict:
     branch, head, base, start = found
     integrate = WorktreeIsolation(goal_id, root).integrate_dir
     where = {"branch": branch, "head": head, "base": start}
+    if lane_registry.vouched(integrate) is None:
+        paths = lane_git.lines(lane_git.diff_names(root, start, head))
+        return _result(False, paths, LOST, lost=True, **where)
     if head == start:
         return _result(True, [], "nothing merged since the last landing", **where)
     paths = lane_git.lines(
@@ -168,6 +208,7 @@ def park(state: Any, goal_id: str | None, landing: dict) -> None:
             "paths": list(landing.get("paths") or []),
             "head": landing.get("head"),
             "base": landing.get("base"),
+            "lost": bool(landing.get("lost")),
             "reason": clip_to(str(landing.get("reason") or ""), _REASON_LIMIT),
         },
     )
@@ -178,6 +219,17 @@ def park_text(state: Any, record: dict) -> str:
     resume = "POST /runner/resume-parked " + json.dumps({"topic": state.topic})
     paths = "\n".join(f"- `{p}`" for p in record.get("paths") or []) or "- (unknown)"
     base, head = record.get("base") or "<base>", record.get("head") or "<head>"
+    if record.get("lost"):
+        return (
+            f"The goal has merged work that has not been applied to the project tree, so "
+            f"the run is parked. {record.get('reason') or ''}\n\nBranch: "
+            f"`{record.get('branch')}` (kept)\n\nPaths it changes:\n{paths}\n\nCheck the "
+            f"branch, apply it by hand (`git diff --binary {base} {head} | git apply --3way`) "
+            f"and resume this run (`{resume}`). A resume skips the work only when it is in "
+            f"the tree exactly as on the branch; after a 3-way merge or a later edit it parks "
+            f"again, so then abort the run and delete the branch and `refs/tower/.../base` "
+            f"(that also drops the work if you did not apply it)."
+        )
     return (
         f"The goal's work could not be applied to the project tree, so nothing was applied "
         f"and the run is parked.\n\nBranch: `{record.get('branch')}` (kept, with every merged "

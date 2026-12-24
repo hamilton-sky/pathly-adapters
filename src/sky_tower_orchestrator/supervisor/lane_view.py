@@ -10,17 +10,22 @@ from __future__ import annotations
 import os
 
 from . import lane_registry
+from .lane_merge import queue_key
 
 _TEXT_LIMIT = 80
 
 
-def _entry(placement: dict) -> dict:
+def _title(placement: dict) -> str:
     lines = str(placement.get("text") or "").strip().splitlines()
+    return lines[0][:_TEXT_LIMIT] if lines else ""
+
+
+def _entry(placement: dict) -> dict:
     root = os.path.realpath(str(placement.get("project_root") or ""))
     path = os.path.realpath(str(placement.get("path") or root))
     return {
         "task_id": placement.get("task_id"),
-        "text": lines[0][:_TEXT_LIMIT] if lines else "",
+        "text": _title(placement),
         "place": placement.get("place"),
         "path": os.path.relpath(path, root).replace(os.sep, "/"),
         "branch": placement.get("branch") or None,
@@ -37,13 +42,17 @@ def view(run_id: str) -> dict | None:
     placements = sorted(lane_registry.running(run_id), key=lambda p: p["seq"])
     if not placements:
         return None
-    # A queue is keyed by goal, and goal-less runs share the "" queue: show only this run's
-    # tasks (a queued task keeps its placement while it merges).
-    mine = {p.get("task_id") for p in placements}
+    # A queue is keyed by goal (by run without one): show only this run's tasks (a goal's
+    # queue may hold another run's; a queued task keeps its placement while it merges).
+    mine = {p.get("task_id"): _title(p) for p in placements}
     queue = [
-        {"task_id": entry["task_id"], "state": entry["step"]}
+        {
+            "task_id": entry["task_id"],
+            "text": mine[entry["task_id"]],
+            "state": entry["step"],
+        }
         for goal_id in dict.fromkeys(str(p.get("goal_id") or "") for p in placements)
-        for entry in lane_registry.merge_queue(goal_id)
+        for entry in lane_registry.merge_queue(queue_key(goal_id, run_id))
         if entry["task_id"] in mine
     ]
     queued = {entry["task_id"] for entry in queue}

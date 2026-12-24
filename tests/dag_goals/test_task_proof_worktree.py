@@ -246,7 +246,11 @@ def test_a_worktree_task_does_not_borrow_the_shared_tasks_declared_files(tmp_pat
     )
 
     assert results["shared"]["outcome"] == "success", results
-    assert results["worktree"]["outcome"] == "failed"
+    # On a pass the worktree proof says why (e.g. "footprint: off" = no before snapshot).
+    assert results["worktree"]["outcome"] == "failed", (
+        results,
+        [p for p in proofs(state) if p.get("task_id") == tree_tid],
+    )
     assert "## Footprint" in results["worktree"]["error"]
     assert "src/api.py" in results["worktree"]["error"]
     assert "footprint: clean" in _proof_of(state, shared_tid)["warnings"]

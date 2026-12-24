@@ -143,3 +143,19 @@ def test_runner_retry_with_no_prior_state_keeps_the_defaults(client):
     assert kwargs.get("goal_id", "") == ""
     assert kwargs.get("board", "") == ""
     assert kwargs.get("interactive", True) is True
+
+
+@pytest.mark.parametrize("route", list(ROUTES))
+def test_a_retried_run_that_ends_badly_removes_the_goals_lanes(
+    client, ended_run, route
+):
+    send, target = ROUTES[route]
+    with _started(target) as start:
+        send(client, VALID)
+    on_done = start.call_args.kwargs["on_done"]
+
+    cleanup = "sky_tower_orchestrator.supervisor.lane_cleanup.finish_run"
+    with patch(cleanup) as finish:
+        on_done("run-new", {"status": "error", "error": "spawn_failed"})
+
+    finish.assert_called_once_with("/p", "g-1", keep_integration=False)

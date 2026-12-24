@@ -22,8 +22,8 @@ const LANES: RunDetailLanes = {
     },
   ],
   merge_queue: [
-    { task_id: '11223344aaaa', state: 'merging' },
-    { task_id: '55667788bbbb', state: 'waiting' },
+    { task_id: '11223344aaaa', text: 'Split the parser', state: 'merging' },
+    { task_id: '55667788bbbb', text: 'Cache the board', state: 'waiting' },
   ],
 }
 
@@ -62,6 +62,8 @@ describe('LanesTab', () => {
     expect(first.textContent).toContain('11223344')
     expect(second.textContent).toContain('waiting')
     expect(second.textContent).toContain('55667788')
+    expect(first.textContent).toContain('Split the parser')
+    expect(second.textContent).toContain('Cache the board')
   })
 
   it('heads the tab with the running count of the worker cap', () => {

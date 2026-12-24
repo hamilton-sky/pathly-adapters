@@ -66,10 +66,42 @@ def _goal_board(goal_id: str | None) -> str:
         return "feature"
 
 
+def _tasks(state, status: str) -> list[dict]:
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.comms_tasks import get_tasks
+
+    goal_id = getattr(state, "goal_id", "") or None
+    return get_tasks(
+        get_db(),
+        _goal_board(goal_id),
+        _frontier_scope(state),
+        task_status=status,
+        goal_id=goal_id,
+    )
+
+
+def parked_waits(state) -> list[str]:
+    """The ids of the stage's tasks already parked on a question; [] when it cannot tell. A drain
+    parks only what it ran, so without these an earlier park reads as unfinished work and the
+    join hands it to a builder."""
+    try:
+        from sky_tower_orchestrator.db.queries.task_waits import waiting_question_ids
+
+        return [
+            t["id"]
+            for t in _tasks(state, "blocked")
+            if waiting_question_ids(t.get("fail_reason"))
+        ]
+    except Exception:
+        logger.warning("fan_out: waiting tasks could not be read", exc_info=True)
+        return []
+
+
 def nothing_to_drain(state) -> bool:
     """True when a drain starting now would find no task to claim and nothing to land, so the
     stage runs its one agent instead: a team-build ``BUILDING`` entered again after a failed
-    review. Always False for ``goal-loop``. Orphaned claims are reclaimed first, as the
+    review. False while a task is ``blocked`` (waiting on a question, or behind a failure) or
+    still ``pending`` behind one: no agent is started over them, the drain reports them. Always False for ``goal-loop``. Orphaned claims are reclaimed first, as the
     scheduler does, and merged work still waiting to land (a resumed ``lane_landing`` park)
     goes through the drain. A failed lookup answers False: the drain runs as before.
     """
@@ -89,6 +121,8 @@ def nothing_to_drain(state) -> bool:
         conn = get_db()
         reclaim_stale_claims(conn, board, scope)
         if get_ready_tasks(conn, [board], [scope], goal_id=goal_id):
+            return False
+        if _tasks(state, "blocked") or _tasks(state, "pending"):
             return False
         return not lane_land.pending(state.project_root, goal_id)
     except Exception:

@@ -140,10 +140,6 @@ def worktree_list(root: str) -> Done:
     return run(root, "worktree", "list", "--porcelain")
 
 
-def worktree_prune(root: str) -> Done:
-    return run(root, "worktree", "prune")
-
-
 # ── refs and branches ────────────────────────────────────────────────────────
 
 
@@ -299,6 +295,8 @@ def switch_tree(folder: str, old: str, new: str) -> Done:
     """Make the index and files of the worktree ``folder`` go from the commit or tree ``old``
     to ``new`` (``read-tree -m -u``, :func:`sealed`); its ``HEAD`` is not moved."""
     index = git_path(folder, "index")
+    # Refresh stat info first, as merge does: a file re-written with the same bytes is clean.
+    sealed(folder, "update-index", "-q", "--refresh", index=index, work_tree=folder)
     return sealed(
         folder, "read-tree", "-m", "-u", old, new, index=index, work_tree=folder
     )
@@ -310,29 +308,6 @@ def move_branch(folder: str, branch: str, new: str, old: str) -> Done:
 
 
 # ── merges ───────────────────────────────────────────────────────────────────
-
-
-def merge(folder: str, ref: str, message: str, *, commit: bool = True) -> Done:
-    """``git merge --no-ff [--no-commit] -m <message> <ref>`` in ``folder``."""
-    extra = () if commit else ("--no-commit",)
-    return run(
-        folder, *IDENTITY, "merge", "--no-ff", "--no-edit", *extra, "-m", message, ref
-    )
-
-
-def commit_merge(folder: str, message: str) -> Done:
-    """``git commit -m <message>`` in ``folder``: concludes a merge stopped by ``--no-commit``
-    with what the merge staged only (nothing else is added)."""
-    return run(folder, *IDENTITY, "commit", "-q", "-m", message)
-
-
-def merge_abort(folder: str) -> Done:
-    return run(folder, "merge", "--abort")
-
-
-def conflicts(folder: str) -> Done:
-    """The paths a stopped merge left unmerged, one per line."""
-    return run(folder, "diff", "--name-only", "--diff-filter=U")
 
 
 # ── patches ──────────────────────────────────────────────────────────────────

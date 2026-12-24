@@ -55,15 +55,20 @@ class Run:
         self.keys.append(key)
         return key
 
+    @property
+    def queue_key(self) -> str:
+        """``lane_merge`` queues a goal-less run's tasks under the run."""
+        return self.goal or f"run:{self.id}"
+
     def queue(self, task_id: str, *, merging: bool = False) -> None:
-        lane_registry.join_merge_queue(self.goal, task_id)
+        lane_registry.join_merge_queue(self.queue_key, task_id)
         if merging:
-            lane_registry.merging(self.goal, task_id)
+            lane_registry.merging(self.queue_key, task_id)
         self.queued.append(task_id)
 
     def end(self) -> None:
         for task_id in self.queued:
-            lane_registry.leave_merge_queue(self.goal, task_id, "merged")
+            lane_registry.leave_merge_queue(self.queue_key, task_id, "merged")
         for key in self.keys:
             lane_registry.remove(key)
         lane_registry.landed(self.goal)
@@ -98,8 +103,8 @@ def _busy_run(make_run) -> Run:
     run.place("aaaa", text="Add the parser endpoint\nwith more detail below")
     run.place("bbbb", text="x" * 120)
     run.place("cccc", worktree=True, text="Rename shared helpers")
-    run.place("dddd", worktree=True)
-    run.place("eeee", worktree=True)
+    run.place("dddd", worktree=True, text="Split the parser\nwith notes")
+    run.place("eeee", worktree=True, text="y" * 120)
     run.queue("dddd", merging=True)
     run.queue("eeee")
     return run
@@ -133,8 +138,8 @@ def test_a_live_fan_out_run_shows_running_tasks_and_the_merge_queue(client, make
         },
     ]
     assert view["merge_queue"] == [
-        {"task_id": "dddd", "state": "merging"},
-        {"task_id": "eeee", "state": "waiting"},
+        {"task_id": "dddd", "text": "Split the parser", "state": "merging"},
+        {"task_id": "eeee", "text": "y" * 80, "state": "waiting"},
     ]
 
 
@@ -221,8 +226,7 @@ def test_mixed_isolation_records_its_worker_cap_for_the_run(client, make_run, tm
 
 
 def test_two_goal_less_runs_never_show_each_others_merge_queue(client, make_run):
-    """Review round 1: goal-less runs share the merge queue keyed ``""``; each run shows only
-    its own tasks there."""
+    """Goal-less runs each have their own merge queue, keyed by the run."""
     one, two = make_run(), make_run()
     one.goal = two.goal = ""
     one.place("a111", worktree=True)
@@ -231,5 +235,5 @@ def test_two_goal_less_runs_never_show_each_others_merge_queue(client, make_run)
 
     assert _lanes(client, one)["merge_queue"] == []
     assert _lanes(client, two)["merge_queue"] == [
-        {"task_id": "b222", "state": "merging"}
+        {"task_id": "b222", "text": "do it", "state": "merging"}
     ]

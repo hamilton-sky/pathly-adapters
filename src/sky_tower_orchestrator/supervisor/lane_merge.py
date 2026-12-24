@@ -11,8 +11,9 @@ supervisor, not an agent:
    worktree), less the board home and the builder's own writes it does not declare, with the
    integration commit the worktree was cut from as parent, and points the branch
    ``tower/<goal>/<task>`` at it (nothing changed: nothing to merge, the task succeeds);
-3. joins the goal's merge queue (``waiting``) and takes the goal's merge lock (``merging``), so
-   one task of a goal merges at a time;
+3. joins the goal's merge queue (``waiting``) and takes the goal's merge lock and the
+   integration worktree's (``merging``), so one task of a goal merges at a time; a run with no
+   goal has a queue and lock of its own (:func:`queue_key`);
 4. checks, under the drain's worktree lock, that the integration head is the one it last
    vouched for (``lane_registry.head_moved``; else the run parks at once);
 5. merges with plumbing (``lane_git.sealed``: no hook or merge driver an agent planted runs):
@@ -37,6 +38,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from contextlib import nullcontext
 from typing import Any, Callable, Optional
 
@@ -44,12 +46,14 @@ from sky_tower_orchestrator.proof.command import clip_to
 
 from sky_tower_orchestrator.proof import tree
 
-from . import lane_git, lane_registry, lane_setup, lane_workspace
-from .file_claims import WILDCARD
+from . import abort_gate, lane_git, lane_refresh, lane_registry, lane_setup
+from . import lane_workspace
+from .file_claims import claims_everything
 from .lane_build import build, stderr
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
-from .task_footprint import _named, unexplained
+from .footprint_text import _named
+from .task_footprint import unexplained
 from .worktree_isolation import WorktreeIsolation, short
 
 logger = logging.getLogger("tower.lane_merge")
@@ -62,6 +66,18 @@ MOVED = (
     "the run is parked for a person to look at it."
 )
 _TRIES = 3  # merges redone on a head an acquire refreshed during ``verify.build``
+# realpath(integration worktree) -> its merge lock. Goal-less runs queue per run but share the
+# ``nogoal`` integration worktree of their project.
+_folder_locks: dict[str, threading.Lock] = {}
+
+
+def queue_key(goal_id: str, run_id: str) -> str:
+    """The merge queue and lock of ``goal_id``; of the FSM run when it has no goal."""
+    return goal_id or f"run:{run_id}"
+
+
+def _folder_lock(integrate: str) -> threading.Lock:
+    return _folder_locks.setdefault(os.path.realpath(integrate), threading.Lock())
 
 
 def _branch(goal_id: str, task_id: str) -> str:
@@ -76,11 +92,10 @@ def _failed(outcome: Any, body: str) -> dict:
 
 
 def _worktree_of(isolation: Any) -> Any:
-    """The drain's ``WorktreeIsolation`` (a ``MixedIsolation`` keeps it in ``_worktree``)."""
-    isolation = getattr(isolation, "_inner", isolation)
+    """The drain's ``WorktreeIsolation`` (a ``MixedIsolation`` names it ``worktree``)."""
     if isolation is not None and hasattr(isolation, "recut"):
         return isolation
-    return getattr(isolation, "_worktree", None)
+    return getattr(isolation, "worktree", None)
 
 
 def _run_id_of(state: Any, placement: dict) -> str:
@@ -118,14 +133,14 @@ def _land(
         integrate, merged, [head, commit], f"tower: merge task {task_id}"
     )
     new = lane_git.out(made)
-    done = lane_git.switch_tree(integrate, head, new) if new else made
+    done = lane_refresh.switch(integrate, head, new) if new else made
     if not new or done is None or done.returncode != 0:
         return None, f"Committing the merge failed:\n{stderr(done)}"
     moved = lane_git.move_branch(integrate, target, new, head)
     if moved is not None and moved.returncode == 0:
         return new, None
     why = f"Committing the merge failed:\n{stderr(moved)}"
-    back = lane_git.switch_tree(integrate, new, head)
+    back = lane_refresh.switch(integrate, new, head)
     if back is None or back.returncode != 0:
         why += f"\nPutting the integration worktree back failed:\n{stderr(back)}"
     return None, why
@@ -217,9 +232,10 @@ def _merge(state: Any, run_id: str, placement: dict, outcome: Any, isolation) ->
     if commit is not None:
         why = "the merge did not finish"
         # The drain's worktree lock also guards the integration worktree's refresh.
-        lock = getattr(worktree, "_lock", None) or nullcontext()
-        with lane_registry.join_merge_queue(goal_id, task_id):
-            lane_registry.merging(goal_id, task_id)
+        lock = getattr(worktree, "lock", None) or nullcontext()
+        queue = queue_key(goal_id, _run_id_of(state, placement))
+        with lane_registry.join_merge_queue(queue, task_id), _folder_lock(integrate):
+            lane_registry.merging(queue, task_id)
             try:
                 why, moved = _into(
                     integrate, target, base_ref, lock, commit, branch, task_id
@@ -232,7 +248,7 @@ def _merge(state: Any, run_id: str, placement: dict, outcome: Any, isolation) ->
                 )
             finally:
                 result = "merged" if why is None else "failed"
-                lane_registry.leave_merge_queue(goal_id, task_id, result)
+                lane_registry.leave_merge_queue(queue, task_id, result)
     if why is None:
         lane_registry.merge_passed(goal_id, task_id)
         return outcome
@@ -261,7 +277,7 @@ class _Watch:
         if since is None or not self.before:
             return []
         declared = self.running + since
-        if any(not files or WILDCARD in files for files in declared):
+        if any(claims_everything(files) for files in declared):
             return []
         covering = {path for files in declared for path in files}
         after = tree.snapshot(self.root)
@@ -307,6 +323,8 @@ def wrap(spawn_fn: Callable, isolation: Any = None) -> Callable:
         outcome = spawn_fn(state, instructions, adapter, model, run_id, broadcast_fn)
         if _outcome_is_failure(outcome):
             return outcome
+        if abort_gate.aborted(state):  # the abort landed during the proof: no merge
+            return abort_gate.failed(outcome)
         stray = watch.stray(state)
         if stray:
             return _footprint(outcome, stray)
@@ -327,26 +345,25 @@ class _Guarded:
     def acquire(self, task: dict, state: Any) -> Any:
         worktree = _worktree_of(self._inner)
         names = worktree or WorktreeIsolation(
-            getattr(self._inner, "_goal_id", "") or getattr(state, "goal_id", ""),
+            getattr(self._inner, "goal_id", "") or getattr(state, "goal_id", ""),
             str(state.project_root),
         )
         root, task_id = str(state.project_root), str(task["id"])
         path = names.path_of(task_id)
-        with getattr(worktree, "_lock", None) or nullcontext():
+        with getattr(worktree, "lock", None) or nullcontext():
             before = tuple(
                 lane_git.out(lane_git.rev_parse(root, ref)) or ""
                 for ref in (f"refs/heads/{names.integration_branch}", names.base_ref)
             )
-            recut = getattr(worktree, "_recut", ())
-            cuts = task_id in recut or not names._is_worktree(path)
+            cuts = names.cuts_on_acquire(task_id)
             ws = self._inner.acquire(task, state)
             names = _worktree_of(self._inner) or names
             # A worktree cut and then refused by ``lanes.setup`` was cut all the same.
             cut = cuts and (
                 os.path.realpath(ws.cwd or "") == os.path.realpath(path)
-                or names._is_worktree(path)
+                or names.has_worktree(task_id)
             )
-            with getattr(names, "_lock", None) or nullcontext():
+            with getattr(names, "lock", None) or nullcontext():
                 if os.path.isdir(names.integrate_dir):
                     lane_registry.look(names.integrate_dir, names.base_ref, before, cut)
         return ws
@@ -357,7 +374,7 @@ def guard(isolation: Any) -> Any:
     refresh is vouched for only when the supervisor's own acquire made it (``drain`` hands it
     to the scheduler and :func:`wrap`); one that makes no worktree is returned as it is.
     """
-    makes = hasattr(isolation, "recut") or hasattr(isolation, "_worktree")
+    makes = hasattr(isolation, "recut") or hasattr(isolation, "worktree")
     if makes and not isinstance(isolation, _Guarded):
         return _Guarded(isolation)
     return isolation

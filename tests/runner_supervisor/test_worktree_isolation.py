@@ -214,40 +214,11 @@ def test_a_repo_with_no_commit_is_unavailable(tmp_path: Path):
 # ── lane_git, one test per group of commands ─────────────────────────────────
 
 
-def test_merge_no_ff_no_commit_conflicts_and_abort(tmp_path: Path):
-    root = _repo(tmp_path)
-    _git(root, "checkout", "-q", "-b", "clean")
-    (root / "other.txt").write_text("o\n", encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "clean")
-    _git(root, "checkout", "-q", "-b", "side", "main")
-    (root / "tracked.txt").write_text("side\n", encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "side")
-    _git(root, "checkout", "-q", "main")
-    (root / "tracked.txt").write_text("main\n", encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "main")
-    head = _git(root, "rev-parse", "HEAD")
-
-    done = lane_git.merge(str(root), "clean", "merge clean", commit=False)
-    assert done is not None and done.returncode == 0
-    assert (root / "other.txt").is_file()
-    assert _git(root, "rev-parse", "HEAD") == head, "--no-commit made no commit"
-    assert lane_git.merge_abort(str(root)).returncode == 0
-    assert not (root / "other.txt").exists()
-
-    clash = lane_git.merge(str(root), "side", "merge side")
-    assert clash is not None and clash.returncode != 0
-    assert lane_git.lines(lane_git.conflicts(str(root))) == ["tracked.txt"]
-    assert lane_git.merge_abort(str(root)).returncode == 0
-    assert (root / "tracked.txt").read_text(encoding="utf-8") == "main\n"
-    assert _git(root, "status", "--porcelain") == ""
-
-    done = lane_git.merge(str(root), "clean", "merge clean")
-    assert done.returncode == 0
-    parents = _git(root, "rev-list", "--parents", "-n", "1", "HEAD").split()
-    assert len(parents) == 3, "--no-ff made a merge commit"
+def test_lane_git_has_no_porcelain_merge_nothing_calls_it():
+    """The supervisor merges with sealed plumbing (``merge_trees``): a ``git merge`` helper
+    would run the repo's hooks and merge drivers, so none is kept around."""
+    for name in ("merge", "commit_merge", "merge_abort", "conflicts"):
+        assert not hasattr(lane_git, name), name
 
 
 def test_refs_and_branches(tmp_path: Path):
@@ -281,7 +252,7 @@ def test_worktree_commands(tmp_path: Path):
     assert "locked" in lane_git.out(lane_git.worktree_list(str(root)))
     assert lane_git.worktree_unlock(str(root), path).returncode == 0
     assert lane_git.worktree_remove(str(root), path).returncode == 0
-    assert lane_git.worktree_prune(str(root)).returncode == 0
+    assert lane_git.run(str(root), "worktree", "prune").returncode == 0
     assert path not in lane_git.out(lane_git.worktree_list(str(root)))
 
 

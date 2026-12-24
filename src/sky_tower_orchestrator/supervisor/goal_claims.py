@@ -25,6 +25,7 @@ goal beside it is still refused ``board_busy``.
 from __future__ import annotations
 
 import threading
+import time
 from typing import Callable
 
 # goal id -> the board run (run id) holding its board's lock for it (a running ``single`` goal).
@@ -60,6 +61,49 @@ def _end_lanes(goal_id: str, project_root: str, executor: str, done: tuple) -> N
     lane_cleanup.finish_run(project_root, goal_id, keep_integration=landing)
 
 
+def lanes_on_done(
+    goal_id: str, project_root: str, then: Callable | None = None
+) -> Callable | None:
+    """``on_done`` for a run of the goal that ``start_goal_run`` did not start (a resume or a
+    retry, which hold no claim): remove its lanes by how the run ended (``_end_lanes``), then
+    call ``then``. ``then`` as it is when the run has no goal."""
+    if not goal_id:
+        return then
+
+    def on_done(run_id: str, result: dict) -> None:
+        _end_lanes(goal_id, project_root, "loop", (run_id, result))
+        if then is not None:
+            then(run_id, result)
+
+    return on_done
+
+
+def _already_running(goal_id: str) -> dict:
+    return {
+        "ok": False,
+        "reason": "board_busy",
+        "error": f"goal {goal_id!r} is already running",
+    }
+
+
+def _claim_outlives_its_run(goal_id: str, timeout: float = 30.0) -> bool:
+    """A run's status shows its end before its ``on_done`` has released the claim. For a goal
+    whose run ended, wait (at most ``timeout`` seconds) for that release; True once it is gone.
+    """
+    from sky_tower_orchestrator.supervisor import file_claims, registry
+
+    with _board_runs_lock:
+        single = goal_id in _board_runs  # a running single goal: its claim is live
+    if single or not registry.goal_run_ended(goal_id):
+        return False
+    deadline = time.monotonic() + timeout
+    while goal_id in file_claims.active():
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def claim(
     conn, goal_id: str, scope: str, project_root: str, executor: str = "single"
 ) -> tuple[dict | None, Callable[..., None]]:
@@ -68,8 +112,9 @@ def claim(
     ``executor`` ``loop`` registers the claim without the overlap check (never refused);
     ``single`` and ``team`` have no lanes, so they are refused on overlap.
 
-    The refusal is the ``project_busy`` dict ``start_goal_run`` returns as is; on a refusal
-    nothing is claimed and ``release`` does nothing. ``release`` drops only this goal's claim
+    The refusal is the dict ``start_goal_run`` returns as is: ``project_busy`` on overlap,
+    ``board_busy`` when the goal already holds a claim (it is running: a second run would have
+    no claim of its own). On a refusal nothing is claimed and ``release`` does nothing. ``release`` drops only this goal's claim
     (idempotent). Called with the run's ``on_done`` arguments it first removes the goal's
     lanes (``_end_lanes``), while the claim is still held; this happens with the gate off too.
     """
@@ -81,15 +126,15 @@ def claim(
 
     if not _serializing(conn):
         return None, end
-    if goal_id in file_claims.active():
+    if goal_id in file_claims.active() and not _claim_outlives_its_run(goal_id):
         # The goal is already running (a duplicate start): its claim belongs to that run.
-        return None, _noop
+        return _already_running(goal_id), _noop
     files = feature_task_files(conn, scope, goal_id) if scope else set()
-    if executor == "loop":
-        file_claims.register(goal_id, files)
-        holder = None
-    else:
-        holder = file_claims.try_claim(goal_id, files)
+    claimed, holder = file_claims.claim_if_absent(
+        goal_id, files, check_overlap=executor != "loop"
+    )
+    if not claimed and holder is None:
+        return _already_running(goal_id), _noop  # another start claimed in between
     if holder is not None:
         where = f" in {project_root!r}" if project_root else ""
         return {
@@ -103,10 +148,12 @@ def claim(
         }, _noop
 
     def release(*done) -> None:
-        end(*done)
-        with _board_runs_lock:
-            _board_runs.pop(goal_id, None)
-        file_claims.release(goal_id)
+        try:
+            end(*done)
+        finally:  # a failing cleanup never leaves the goal claimed until a restart
+            with _board_runs_lock:
+                _board_runs.pop(goal_id, None)
+            file_claims.release(goal_id)
 
     return None, release
 
@@ -115,6 +162,12 @@ def record_board_run(goal_id: str, run_id: str) -> None:
     """Record that ``run_id`` holds the board lock for the running goal ``goal_id``."""
     with _board_runs_lock:
         _board_runs[goal_id] = run_id
+
+
+def goal_of_board_run(run_id: str) -> str:
+    """The goal whose ``single`` board run ``run_id`` is; "" when it is no goal's."""
+    with _board_runs_lock:
+        return next((g for g, r in _board_runs.items() if r == run_id), "")
 
 
 def is_claimed_goal_run(run_id: str, other_than: str = "") -> bool:

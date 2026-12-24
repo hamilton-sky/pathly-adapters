@@ -214,6 +214,9 @@ def scheduler_loop(
         schedulable = _lanes.schedulable(ready, lanes, in_flight_lanes, capacity)
 
         for task in schedulable:
+            if abort_check and abort_check():
+                aborted = True  # since the top of the loop: claim and cut nothing more
+                break
             task_id = task["id"]
             lane = lanes[task_id]
             prior_attempts = int(task.get("attempts") or 0)
@@ -259,6 +262,9 @@ def scheduler_loop(
                 name=f"sched-worker-{task_id[:8]}",
             )
             t.start()
+
+        if aborted:
+            break  # never reach deadlock detection for an aborted run
 
         # Termination: nothing schedulable AND nothing in flight AND frontier empty.
         if not schedulable and in_flight_count == 0 and not ready:

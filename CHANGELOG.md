@@ -7,6 +7,21 @@ Renamed Pathly across the desktop app, CLI, Python packages, and agent integrati
 
 ## Unreleased
 
+### Board — parallel-lanes cleanup
+
+- An abort never lets a new agent spawn or a worktree task merge afterwards, and a resumed run
+  that ends badly removes its lanes. Lanes no longer run `git worktree prune`.
+- Without worktrees, a task with no `files` runs alone and a task overlapping another goal's claim
+  waits for it. Two starts of one goal at once can no longer drop its claim; a duplicate start is
+  refused, and stopping a goal stops that goal's own run.
+- The integration refresh is a sealed tree switch (no repo merge drivers), `verify.build` refuses
+  symlinks that point outside its checkout, and a restart that forgot merged work parks instead
+  of dropping it.
+- `lanes.setup` runs without holding the worktree lock and only once per worktree; git config it
+  writes is charged to other tasks unless it is a relative in-repo `core.hooksPath`.
+- The run page's tabs say which one is selected, merge-queue rows show the task, and the
+  parallel-lanes acceptance tests run in CI.
+
 ### Board — several builders at once, in shared and own trees (parallel-lanes)
 
 A goal's tasks now build side by side. `goal-loop` runs with `isolation: mixed`: tasks whose `files`

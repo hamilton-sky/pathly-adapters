@@ -457,3 +457,44 @@ def test_the_persisted_runner_state_names_its_goal():
         status="parked",
     )
     assert state.public_dict()["goal_id"] == "ffffffff-goal"
+
+
+def _persons_record(root: Path, tmp_path: Path) -> str:
+    """The person's own worktree whose folder is missing (unmounted, say); its record."""
+    mine = tmp_path / "mine"
+    _git(root, "worktree", "add", "-q", "-b", "mine", str(mine))
+    os.rename(mine, tmp_path / "mine-unmounted")
+    return os.path.realpath(mine)
+
+
+def test_ending_a_goal_keeps_the_persons_record_of_a_missing_worktree(tmp_path: Path):
+    from sky_tower_orchestrator.supervisor.lane_cleanup import end_goal
+
+    root = _project(tmp_path)
+    goal = "goal-prune-0001"
+    _cut(root, goal)
+    mine = _persons_record(root, tmp_path)
+
+    end_goal(str(root), goal)
+
+    assert _worktrees(root) == [os.path.realpath(root), mine]
+    assert _branches(root) == []
+
+
+def test_cutting_over_missing_lane_folders_keeps_the_persons_record(tmp_path: Path):
+    import shutil
+
+    from sky_tower_orchestrator.supervisor.worktree_isolation import WorktreeIsolation
+
+    root = _project(tmp_path)
+    goal = "goal-prune-0002"
+    _cut(root, goal)
+    mine = _persons_record(root, tmp_path)
+    shutil.rmtree(_goal_dir(root, goal))
+
+    _cut(root, goal)
+
+    assert mine in _worktrees(root)
+    assert WorktreeIsolation(goal, str(root))._is_worktree(
+        WorktreeIsolation(goal, str(root)).path_of("task-one-0001")
+    )

@@ -143,6 +143,13 @@ def find_active_run_for_goal(goal_id: str, fallback_topic: str = ""):
         return fallback_topic, _registry.get(fallback_topic)
 
 
+def goal_run_ended(goal_id: str) -> bool:
+    """True when the goal has a registered FSM run and none of them is still live."""
+    with _lock:
+        states = [s.status for s in _registry.values() if s.goal_id == goal_id]
+    return bool(states) and not any(s in ACTIVE_STATUSES for s in states)
+
+
 def recover_stale_mirrors(project_root: str) -> None:
     """On server startup, mark any runner_state rows left as 'running' → 'error'.
 

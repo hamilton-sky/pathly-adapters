@@ -408,27 +408,6 @@ def test_a_refused_lease_fails_without_spawning_and_parks(tmp_path, goal):
     assert "conflicted" in parked["reason"]
 
 
-def test_lane_git_commits_a_stopped_merge(tmp_path):
-    from sky_tower_orchestrator.supervisor import lane_git
-
-    root = _repo(tmp_path)
-    _git(root, "checkout", "-q", "-b", "side")
-    (root / "src" / "side.py").write_text("x = 1\n", encoding="utf-8")
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "side")
-    _git(root, "checkout", "-q", "main")
-
-    merged = lane_git.merge(str(root), "side", "m", commit=False)
-    assert merged is not None and merged.returncode == 0
-    done = lane_git.commit_merge(str(root), "tower: merge task side")
-
-    assert done is not None and done.returncode == 0
-    assert _git(root, "log", "-1", "--format=%s %p").startswith(
-        "tower: merge task side "
-    )
-    assert len(_git(root, "log", "-1", "--format=%p").split()) == 2
-
-
 # ── round 1 review fixes ─────────────────────────────────────────────────────
 
 
