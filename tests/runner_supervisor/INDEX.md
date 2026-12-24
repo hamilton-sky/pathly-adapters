@@ -4,7 +4,7 @@
 
 Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-claim registry, services facade.
 
-38 test file(s).
+39 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_pty_host_strips_chief_secret.py` | chief-autopilot round two 18: the headless spawn host never hands on the chief's hook secret | 4 |
 | `test_reviewer_fresh_session.py` | A reviewer stage opens a fresh CLI session instead of resuming the builder's | 7 |
 | `test_run_budget.py` | supervisor/run_budget.py — a goal run's iteration cap follows its DAG (build-proof 12) | 15 |
+| `test_run_end_cleanup.py` | A run that ends or is aborted leaves nothing running or behind (parallel-lanes cleanup 20) | 6 |
 | `test_run_identity_stamps.py` | run-identity: server-side run_id + board_scope stamping (supervisor guarantee) | 6 |
 | `test_run_log_seams.py` | run_log write seams — best-effort spawn + result persistence (unified-control-plane P0, | 2 |
 | `test_runner.py` | Unit tests for sky_tower_orchestrator.runner | 22 |
