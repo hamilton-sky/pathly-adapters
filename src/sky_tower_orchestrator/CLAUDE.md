@@ -3056,9 +3056,9 @@ still works). A project root that is not a directory is not proven.
      compared. A task's `files` cannot be changed after it is posted, and the section says so. A stray a lone attempt was charged with stays charged on
      retries until put back (in memory). Git state that hides files (`info/exclude`, config,
      sparse checkout) is compared too (`proof.tree.guard`, one digest per config setting). A
-     setting `lanes.setup` wrote (husky's `core.hooksPath`) is not charged (`setup_config`,
-     in memory), unless it can hide files (`core.excludesFile`, `core.sparseCheckout`,
-     `core.worktree`); a change an agent makes while a setup runs also reads as setup's.
+     `core.hooksPath` that `lanes.setup` wrote (husky) is not charged (`setup_config`, in
+     memory) when it is a relative path inside the repository; every other setting is charged
+     whoever wrote it. Such a path an agent writes while a setup runs also reads as setup's.
    - *Floor guard* (skipped when `floor.enabled` is off or either snapshot is `None`):
      `proof.floor.scan(root, before, after, allow=<the task's floor_allow>, protected=[board
      home], may_change=<builder stage writes>, config_commands=<verify.build/test/smoke>)`.
@@ -3606,7 +3606,9 @@ run that cuts a worktree first vouches the branch head read from the refs and la
 (also by a later drain: a marker in the worktree's git dir names the command, so a changed command
 runs again), a recut one is. In a task's and the integration worktree it runs from the isolation's
 `wait_turn`, on the task's worker thread and without the worktree lock, so claims and merges go on;
-an abort kills the command (`run_command(stop=…)`, the whole process group on POSIX). What it writes must be git-ignored. A non-zero exit, a timeout, a command that
+an abort or a sibling's park kills the command (`run_command(stop=…)`, the whole process group on
+POSIX; a child that left the group is not waited for), and what it had left is still recorded, so the
+next run there fails on it (in memory). What it writes must be git-ignored. A non-zero exit, a timeout, a command that
 cannot start or a committable leftover parks the run (`lane_setup`) with the folder and output, and
 no agent is spawned for the task.
 

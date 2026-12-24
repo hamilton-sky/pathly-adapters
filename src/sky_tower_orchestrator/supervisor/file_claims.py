@@ -20,14 +20,18 @@ _lock = threading.Lock()
 WILDCARD = "*"
 
 
+def _token(entry: str) -> str:
+    """``entry`` as a POSIX path without leading ``./`` or a trailing ``/``."""
+    path = entry.strip().replace("\\", "/")
+    while path.startswith("./"):
+        path = path[2:].lstrip("/")
+    return path.rstrip("/")
+
+
 def _norm(files) -> set[str]:
     """Normalize a file list to a token set; empty → {WILDCARD}, and so is an entry that
     names the root (``/``, ``./``, ``.``)."""
-    tokens = (
-        str(f).strip().replace("\\", "/").rstrip("/")
-        for f in (files or [])
-        if str(f).strip()
-    )
+    tokens = (_token(str(f)) for f in (files or []) if str(f).strip())
     out = {WILDCARD if t in ("", ".") else t for t in tokens}
     return out or {WILDCARD}
 

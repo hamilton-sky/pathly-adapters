@@ -116,7 +116,8 @@ def run_setup(
 
     ``lock`` guards changes of the folder's ``HEAD`` (the integration worktree's refreshes and
     merges); it is held only while the folder is read, never while the command runs. False when
-    ``stop()`` said to stop: the command is killed and nothing is judged.
+    ``stop()`` said to stop: the command is killed and nothing is raised, but what it left is
+    recorded, so a later run there still fails on it.
     """
     real = os.path.realpath(folder)
     mine = _running.setdefault(real, threading.Lock())
@@ -153,8 +154,7 @@ def _run_setup(
             execute(folder, cmd, stop)
     except LaneSetupFailed as exc:
         failure = exc
-    if stop and stop():
-        return False
+    stopped = bool(stop and stop())
     with lock:
         moved_to, after = tree.head(folder), tree.snapshot(folder)
         changed = tree.changes_or_none(folder, before, after or "")
@@ -163,6 +163,8 @@ def _run_setup(
             off = tree.changes(folder, moved_to or "", after or "")
             changed = [c for c in changed if c[1] in {path for _, path in off}]
     if changed is None:
+        if stopped:
+            return False
         raise failure or LaneSetupFailed(
             folder, None, "The worktree could not be read.", cmd or ""
         )
@@ -174,6 +176,8 @@ def _run_setup(
         _left[real] = (earlier[0] if earlier else before, paths)
     else:
         _left.pop(real, None)
+    if stopped:
+        return False
     if failure:
         raise failure
     if changed:

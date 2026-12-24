@@ -20,6 +20,8 @@ from typing import Callable, Optional
 _HEAD_CHARS = 3000
 _TAIL_CHARS = 5000
 _CLIPPED = "\n... (clipped) ...\n"
+# How long the output of a killed command is waited for.
+_DRAIN_SECONDS = 1.0
 
 
 @dataclass(frozen=True)
@@ -131,8 +133,21 @@ def _run_stoppable(
             except ProcessLookupError:
                 pass
         proc.kill()
-        out, err = proc.communicate()
+        out, err = _drain(proc)
         raise subprocess.TimeoutExpired(argv, timeout, out, err)
+
+
+def _drain(proc: subprocess.Popen) -> tuple:
+    """The output of the killed ``proc``. A child that left the group may hold the pipes open:
+    they are then closed, with what was read so far."""
+    try:
+        return proc.communicate(timeout=_DRAIN_SECONDS)
+    except subprocess.TimeoutExpired as exc:
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe:
+                pipe.close()
+        proc.wait()
+        return exc.stdout, exc.stderr
 
 
 def _decode(raw: object) -> str:

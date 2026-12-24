@@ -2,9 +2,10 @@
 
 A setup in a lane worktree can write the repository's shared config (husky sets
 ``core.hooksPath``) while another task's window is open. :func:`running` wraps each setup run and
-records the settings it changed; :func:`wrote` says whether a drifted setting is setup's. A
-setting that hides files from a snapshot (:data:`_HIDES`) is never setup's. Known gap: a change
-an agent makes while a setup runs reads as setup's. In memory, for this process.
+records the settings it changed; :func:`wrote` says whether a drifted setting is setup's. Only
+``core.hooksPath`` naming a relative folder inside the repository is ever excused: any other
+setting may change what a snapshot sees, so it is charged whoever wrote it. Known gap: an agent
+that writes such a path while a setup runs is not charged. In memory, for this process.
 """
 
 from __future__ import annotations
@@ -18,16 +19,8 @@ from typing import Iterator, Optional
 
 from sky_tower_orchestrator.proof import git_config
 
-# Settings that can hide an edit or a new file: charged whoever wrote them.
-_HIDES = frozenset(
-    git_config.NAME + key
-    for key in (
-        "core.excludesfile",
-        "core.sparsecheckout",
-        "core.sparsecheckoutcone",
-        "core.worktree",
-    )
-)
+# The one setting a setup may write without being charged (husky).
+_HOOKS = git_config.NAME + "core.hookspath"
 
 _lock = threading.Lock()
 _ids = itertools.count()
@@ -60,6 +53,20 @@ def _settings(folder: str) -> Optional[dict[str, str]]:
     return None if listed is None else git_config.digests(listed)
 
 
+def _inside(root: str) -> bool:
+    """True when every ``core.hooksPath`` read in ``root`` is a relative path inside it."""
+    found = _git(root, "config", "-z", "--get-all", "core.hooksPath")
+    values = (found or b"").decode("utf-8", "surrogateescape").split("\0")[:-1]
+    top = os.path.realpath(root)
+    return bool(values) and all(
+        value != ""
+        and not value.startswith(("~", "%("))
+        and not os.path.isabs(value)
+        and os.path.realpath(os.path.join(top, value)).startswith(top + os.sep)
+        for value in values
+    )
+
+
 @contextmanager
 def running(folder: str) -> Iterator[None]:
     """Around one setup run in ``folder``."""
@@ -87,7 +94,7 @@ def running(folder: str) -> Iterator[None]:
 def wrote(root: str, name: str, now: Optional[str]) -> bool:
     """True when setup left ``name`` (a ``tree.guard`` name) at the digest ``now`` in the
     repository of ``root``, or a setup still running there changed it."""
-    if not name.startswith(git_config.NAME) or name in _HIDES:
+    if name != _HOOKS or not _inside(root):
         return False
     repositories = {_repository(root), ""}
     with _lock:

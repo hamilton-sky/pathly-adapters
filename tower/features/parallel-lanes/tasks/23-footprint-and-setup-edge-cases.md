@@ -71,3 +71,26 @@ mypy (changed modules), lint-imports, bandit -ll: pass.
 - A setup that edits a tracked file in the integration worktree can make a concurrent refresh park
   `lane_merge` instead of `lane_setup`.
 - `scheduler_loop` still notices an abort only when a worker returns (or after 300 s).
+
+**Review round 1 fixes**
+
+- 18b: `setup_config.wrote` is an allow-list: only `core.hooksPath` naming a relative folder inside
+  the repository is excused (also while a setup runs); every other setting is charged whoever wrote
+  it. This replaces "a change an agent makes to config while a setup is running ... is not charged"
+  above, which now holds for such a hooks path only.
+- 18a: a stopped setup (abort or a sibling's park) still records what it left, so the next
+  `run_setup` there fails on it instead of marking the folder set up.
+- `proof/command._run_stoppable`: after the kill the output is waited for 1 s, then the pipes are
+  closed, so a child that left the process group delays neither the timeout nor an abort.
+- Minor: `file_claims._norm` strips repeated `./`, as the footprint does (`././`, `./.`).
+- Tests: added to `test_footprint_edge_cases.py`, `test_lane_setup_edge_cases.py`,
+  `test_file_claims.py`; new `tests/fsm_flows/test_proof_command_stop.py`. The 34 test files that
+  import or exercise the changed modules: 585 passed. Acceptance folder: 60 passed.
+
+**Follow-ups from review round 1**
+
+- A setup that writes other git config (`git lfs install` writes `filter.lfs.*`) now fails the
+  footprint of a task whose window it overlaps.
+- The build-checkout setup still gets no `stop` (minor, left: `verify.build` itself is not
+  stoppable, and a stopped build needs its own outcome in `lane_merge`).
+- A stopped setup's leftovers are remembered in this process only (as a failed setup's are).
