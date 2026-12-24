@@ -92,7 +92,9 @@ def _claim_outlives_its_run(goal_id: str, timeout: float = 30.0) -> bool:
     """
     from sky_tower_orchestrator.supervisor import file_claims, registry
 
-    if not registry.goal_run_ended(goal_id):
+    with _board_runs_lock:
+        single = goal_id in _board_runs  # a running single goal: its claim is live
+    if single or not registry.goal_run_ended(goal_id):
         return False
     deadline = time.monotonic() + timeout
     while goal_id in file_claims.active():
@@ -146,10 +148,12 @@ def claim(
         }, _noop
 
     def release(*done) -> None:
-        end(*done)
-        with _board_runs_lock:
-            _board_runs.pop(goal_id, None)
-        file_claims.release(goal_id)
+        try:
+            end(*done)
+        finally:  # a failing cleanup never leaves the goal claimed until a restart
+            with _board_runs_lock:
+                _board_runs.pop(goal_id, None)
+            file_claims.release(goal_id)
 
     return None, release
 

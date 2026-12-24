@@ -44,7 +44,7 @@ jobs:
 
       # Outside testpaths, so named here; tests.conftest gives each test its own home.
       - name: Run parallel-lanes acceptance tests
-        run: pytest -p tests.conftest tower/features/parallel-lanes/acceptance
+        run: pytest -p tests.conftest -n 4 --dist=loadfile tower/features/parallel-lanes/acceptance
 
       - name: Upload coverage
         if: matrix.python-version == '3.12'

@@ -56,3 +56,8 @@ Left over:
 - A planner decompose run records no goal, so stopping an idle goal still stops another goal's decompose on the same board (as before).
 - The tabs have no arrow-key navigation or `tabpanel` wiring.
 
+
+Review round 1 fixes (direct, by the lead, minors): a duplicate start beside a running single goal
+(one with a recorded board run) is refused at once instead of waiting 30 s for an earlier ended
+run's release; the goal's release drops the claim in a `finally`, so a failing lane cleanup never
+leaves it claimed until a restart; the CI acceptance step runs with `-n 4 --dist=loadfile`.
