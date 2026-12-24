@@ -21,12 +21,14 @@ WILDCARD = "*"
 
 
 def _norm(files) -> set[str]:
-    """Normalize a file list to a token set; empty → {WILDCARD}."""
-    out = {
+    """Normalize a file list to a token set; empty → {WILDCARD}, and so is an entry that
+    names the root (``/``, ``./``, ``.``)."""
+    tokens = (
         str(f).strip().replace("\\", "/").rstrip("/")
         for f in (files or [])
         if str(f).strip()
-    }
+    )
+    out = {WILDCARD if t in ("", ".") else t for t in tokens}
     return out or {WILDCARD}
 
 

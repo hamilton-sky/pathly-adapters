@@ -7,6 +7,8 @@ overlapped this one, lies under the run's board home, or is something the builde
 always write (its feedback files, the server's exports, ``*.tsbuildinfo``), as the floor scan
 leaves those out.
 
+An entry that names the root (``/``, ``./``, ``.``) declares :data:`EVERYTHING`.
+
 A task that declares no ``files`` is not checked (``[]``). When git cannot diff the two
 snapshots the answer is ``None``: the proof fails open, like the rest of it.
 
@@ -22,7 +24,7 @@ lives in this process only and keeps at most ``_MAX_TASKS`` tasks.
 An agent can also hide a change by changing git's own state outside the tree (an exclude rule
 that hides a new file, a sparse checkout that hides a deletion): ``tree.guard`` reads that
 state when a declaring task's window opens, and :func:`charge` charges each part that differs
-at the end, by name. A lone attempt keeps that base for the task's next attempt, so a retry is
+at the end, by name, less the config ``lanes.setup`` wrote (``setup_config``). A lone attempt keeps that base for the task's next attempt, so a retry is
 compared with the state before the attempt that changed it, until it is put back.
 
 An attempt that leaves git unable to compare the tree with the before snapshot (a broken index,
@@ -34,18 +36,19 @@ starts from a tree git cannot snapshot is diffed from that one.
 from __future__ import annotations
 
 import logging
-import re
 import threading
 from collections import deque
 from typing import Any, Optional
 
 from sky_tower_orchestrator.proof import tree
 
-# The Footprint section names at most this many paths, then a count of the rest.
-_MAX_NAMED = 20
+from . import setup_config
+from .footprint_text import footprint_body, footprint_note
 
-# Control characters in a path name, escaped before the name reaches a prompt or an event.
-_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+__all__ = ["EVERYTHING", "UNREADABLE", "footprint_body", "footprint_note"]
+
+# What ``_declared`` gives for an entry that names the root; no path or raw entry is this.
+EVERYTHING = "*everything*"
 
 logger = logging.getLogger("tower.task_footprint")
 
@@ -87,9 +90,15 @@ def _declared(task: dict) -> set[str]:
         while path.startswith("./"):
             path = path[2:]
         path = path.rstrip("/")
-        if path:
-            entries.add(path)
+        entries.add(EVERYTHING if path in ("", ".") else path)
     return entries
+
+
+def _covers(path: str, entries) -> bool:
+    """``scope._covered``, and every path when ``entries`` holds :data:`EVERYTHING`."""
+    from sky_tower_orchestrator.fsm.gates.scope import _covered
+
+    return EVERYTHING in entries or _covered(path, entries)
 
 
 def _bound(record: dict) -> None:
@@ -154,7 +163,6 @@ def unexplained(
     """The paths changed from ``before`` to ``after`` that ``covering``, the board home and
     the builder's own writes do not explain, sorted; ``None`` when git cannot diff."""
     from sky_tower_orchestrator.fsm.gates._proof import board_home, stage_writes
-    from sky_tower_orchestrator.fsm.gates.scope import _covered
 
     changed = tree.changes_or_none(root, before or "", after or "")
     if changed is None:
@@ -164,7 +172,7 @@ def unexplained(
     stray = {
         path
         for _, path in changed
-        if not _covered(path, covering)
+        if not _covers(path, covering)
         and not (home and path.startswith(home))
         and not may_write(path)
     }
@@ -224,8 +232,6 @@ def _carry(
     mark: Optional[int],
 ) -> list[str]:
     """:func:`carry` once the record is taken out."""
-    from sky_tower_orchestrator.fsm.gates.scope import _covered
-
     key = (root, task_id)
     kept: dict[str, tuple[str, str, Optional[int]]] = {}
     charged = set(stray)
@@ -238,8 +244,8 @@ def _carry(
             kept.update(dict.fromkeys(paths, (base, left, then)))
             continue
         takers = _taken(root, task_id, then, mark)
-        gone = {p for _, p in moved if takers is None or _covered(p, takers)}
-        gone |= {p for p in paths if _covered(p, covering)}
+        gone = {p for _, p in moved if takers is None or _covers(p, takers)}
+        gone |= {p for p in paths if _covers(p, covering)}
         rest = set(paths) - gone
         still = {p for _, p in changed} & rest
         charged = (charged - rest) | still
@@ -282,7 +288,7 @@ def charge(
         return charged
     lost = before is not None and stray is None
     covering = declared | others
-    drift = [] if base is None else _drift(base, tree.guard(root), covering)
+    drift = [] if base is None else _drift(root, base, tree.guard(root), covering)
     if alone and (lost or drift):
         with _LOCK:
             if lost and before is not None:
@@ -298,27 +304,29 @@ def charge(
 
 
 def _drift(
-    base: dict[str, str], now: Optional[dict[str, str]], covering: set[str]
+    root: str,
+    base: dict[str, str],
+    now: Optional[dict[str, str]],
+    covering: set[str],
 ) -> list[str]:
-    """The ``tree.guard`` parts that differ, less those that hide nothing new: an entry no
-    longer hidden, and an ignored ``.gitignore`` that is gone or that ``covering`` covers (a
+    """The ``tree.guard`` parts that differ, less those that hide nothing new: config that
+    ``lanes.setup`` wrote, an entry no longer hidden, and an ignored ``.gitignore`` that is gone or that ``covering`` covers (a
     tool's own folder is left out by ``tree.guard``). ``[]`` when ``now`` is unknown (fails
     open)."""
-    from sky_tower_orchestrator.fsm.gates.scope import _covered
-
     if now is None:
         return []
     return sorted(
         name
         for name in set(base) | set(now)
         if base.get(name) != now.get(name)
+        and not setup_config.wrote(root, name, now.get(name))
         and not (
             (name.endswith(tree.HIDDEN) or name.startswith(tree.IGNORED))
             and name not in now
         )
         and not (
             name.startswith(tree.IGNORED)
-            and _covered(name[len(tree.IGNORED) :], covering)
+            and _covers(name[len(tree.IGNORED) :], covering)
         )
     )
 
@@ -358,34 +366,3 @@ def remember(
             exc_info=True,
         )
     return outcome
-
-
-def _named(stray: list[str]) -> list[str]:
-    """At most 20 paths, each with its control characters escaped (a name cannot start a new
-    line of the report), then a count of the rest."""
-    shown = [_CONTROL.sub(lambda m: "\\x%02x" % ord(m.group()), p) for p in stray]
-    if len(shown) > _MAX_NAMED:
-        shown = shown[:_MAX_NAMED] + ["... and %d more" % (len(shown) - _MAX_NAMED)]
-    return shown
-
-
-def footprint_note(stray: Optional[list[str]]) -> str:
-    """The footprint result recorded in ``TASK_PROOF.warnings``: ``footprint: clean``,
-    ``footprint: off`` (git could not diff) or ``footprint: failed: <path>, <path>``."""
-    if stray is None:
-        return "footprint: off"
-    return (
-        "footprint: failed: %s" % ", ".join(_named(stray))
-        if stray
-        else "footprint: clean"
-    )
-
-
-def footprint_body(stray: list[str]) -> str:
-    """The ``## Footprint`` section's text: what to do, then each path (at most 20 named)."""
-    return (
-        "This attempt's window saw paths change outside the task's files. Undo each of "
-        "those changes that you made, or ask for the task to be widened to cover it. "
-        "Another task may have been running in the same tree: leave alone any path you "
-        "did not change, and say so in your report.\n" + "\n".join(_named(stray))
-    )

@@ -1,7 +1,7 @@
 # Cleanup 23: Footprint and setup edge cases
 
 Type: task
-Status: open
+Status: resolved
 Test first: yes
 Level: 2
 Builder: backend
@@ -26,3 +26,48 @@ Parallel-lanes cleanup round (person: "clean up", 2026-12-24). Items come from
 - `python scripts/check_file_size.py` and `python scripts/gen_test_index.py --check` pass.
 
 ## Answer
+
+**What was built**
+
+- 01-1: `task_footprint._declared` gives `EVERYTHING` for `/`, `./`, `.`; such a task is checked
+  (`footprint: clean`, git state still compared) and no path is stray. `file_claims._norm` maps the
+  same entries to the wildcard, so it overlaps every claim and lane.
+- 01-3: the `## Footprint` text says files cannot be changed after posting, so report it and a
+  person can post a new task. The old test assertion `"widen" in error` was replaced to match.
+- 01-4/5: a `*.tsbuildinfo` outside `tower/` is not charged; in the overlap test `a` now also writes
+  inside `b`'s window. Mutations (builder writes only under the board home; drop
+  `window.others |= other.files`) each fail the matching test.
+- 18b: `tree.guard` digests each config setting (`proof/git_config.py`); `supervisor/setup_config.py`
+  records what each setup run changed; `_drift` leaves those out, also while the setup still runs.
+- 18c: a set-up worktree keeps a marker (the command) in its own git dir; a later drain, also after
+  a restart, skips it. A changed command or a recut worktree runs again.
+- 18a: setup left `acquire`. `WorktreeIsolation.wait_turn` runs it on the task's worker thread; the
+  worktree lock is held only to read the folder. An abort kills the command
+  (`proof/command.run_command(stop=...)`, process group on POSIX).
+
+**For the reviewer**
+
+- A change an agent makes to config while a setup is running reads as setup's and is not charged.
+  `core.excludesFile`, `core.sparseCheckout(Cone)` and `core.worktree` are charged whoever wrote them.
+- The integration worktree's setup can now run beside a refresh or merge there; when `HEAD` moved
+  during the run, only paths that differ from the new `HEAD` count as setup's leftovers.
+- A failed integration setup now happens after the task's worktree was cut (before: nothing was cut).
+  The run parks the same way.
+- A planner task posted with `files: ["/"]` is now refused 422 (it normalises to the wildcard).
+
+**Files**: `supervisor/{task_footprint,footprint_text (new),setup_config (new),lane_setup,
+worktree_isolation,mixed_isolation,lane_merge,file_claims}.py`, `proof/{tree,git_config (new),
+command}.py`, `src/sky_tower_orchestrator/CLAUDE.md`, `tests/dag_goals/{test_footprint_edge_cases
+(new),test_lane_setup_edge_cases (new),test_task_footprint}.py`,
+`tests/runner_supervisor/test_file_claims.py`, the INDEX.md files, `map.md`.
+
+**Checks**: the 53 test files in `tests/` that import or exercise the changed modules: 840 passed.
+Acceptance folder: 60 passed. black, check_file_size, gen_test_index --check, check_no_mirror_reads,
+mypy (changed modules), lint-imports, bandit -ll: pass.
+
+**Follow-ups**
+
+- `lanes.setup` in the `verify.build` checkout is not killed by an abort (it runs to its timeout).
+- A setup that edits a tracked file in the integration worktree can make a concurrent refresh park
+  `lane_merge` instead of `lane_setup`.
+- `scheduler_loop` still notices an abort only when a worker returns (or after 300 s).

@@ -3050,9 +3050,14 @@ still works). A project root that is not a directory is not proven.
    - *Footprint* (`task_footprint.py`): a task that declares `files` and changed a path outside
      them, its overlapping tasks' `files`, the board home and the builder's own writes fails with
      a `## Footprint` section naming every such path (at most 20 names, control-escaped). A task
-     with no `files` is not checked. A stray a lone attempt was charged with stays charged on
+     with no `files` is not checked; an entry that names the root (`/`, `./`, `.`) declares
+     everything, here and in `file_claims` (it overlaps every claim), while git state is still
+     compared. A task's `files` cannot be changed after it is posted, and the section says so. A stray a lone attempt was charged with stays charged on
      retries until put back (in memory). Git state that hides files (`info/exclude`, config,
-     sparse checkout) is compared too (`proof.tree.guard`).
+     sparse checkout) is compared too (`proof.tree.guard`, one digest per config setting). A
+     setting `lanes.setup` wrote (husky's `core.hooksPath`) is not charged (`setup_config`,
+     in memory), unless it can hide files (`core.excludesFile`, `core.sparseCheckout`,
+     `core.worktree`); a change an agent makes while a setup runs also reads as setup's.
    - *Floor guard* (skipped when `floor.enabled` is off or either snapshot is `None`):
      `proof.floor.scan(root, before, after, allow=<the task's floor_allow>, protected=[board
      home], may_change=<builder stage writes>, config_commands=<verify.build/test/smoke>)`.
@@ -3559,6 +3564,7 @@ then run in the shared tree one group at a time (a task with no `files` alone).
 
 | Module | Job |
 |---|---|
+| `footprint_text.py` | the `## Footprint` words |
 | `task_footprint.py` | the paths an attempt changed outside its `files` (the `## Footprint` failure) |
 | `lane_groups.py` | overlap groups over ready and running tasks (server-derived lanes) |
 | `lane_workspace.py` | `run_id` -> workspace; the spawn's `cwd` and the `## Your working folder` prompt note |
@@ -3570,7 +3576,7 @@ then run in the shared tree one group at a time (a task with no `files` alone).
 | `lane_land.py` | lands the goal in the project tree |
 | `lane_cleanup.py` | removes lanes at a run's end; `sweep_lanes` at server start |
 | `abort_gate.py` | what an aborted run may still do: no spawn, no proof or merge of a worktree task |
-| `lane_setup.py` | `lanes.setup` |
+| `lane_setup.py`, `setup_config.py` | `lanes.setup`; the git config it writes |
 | `lane_view.py` | the `lanes` field of `GET /runs/<run_id>` |
 
 **Proof and merge.** A worktree task is proven in its worktree, then `lane_merge` merges it, one
@@ -3596,8 +3602,11 @@ applies nothing from it, the escalation says to apply it by hand and resume.
 **`lanes.setup`** (app setting, next to `verify.build`; `PUT /db/settings/lanes.setup
 {"value": "npm ci"}`; unset or blank = skip). Runs with `command_gate`'s runner and
 `verify.timeout_seconds` once in each new task worktree, the integration worktree and the
-`verify.build` checkout, before anything else runs there; a reused worktree is not set up again, a
-recut one is. What it writes must be git-ignored. A non-zero exit, a timeout, a command that
+`verify.build` checkout, before anything else runs there; a reused worktree is not set up again
+(also by a later drain: a marker in the worktree's git dir names the command, so a changed command
+runs again), a recut one is. In a task's and the integration worktree it runs from the isolation's
+`wait_turn`, on the task's worker thread and without the worktree lock, so claims and merges go on;
+an abort kills the command (`run_command(stop=…)`, the whole process group on POSIX). What it writes must be git-ignored. A non-zero exit, a timeout, a command that
 cannot start or a committable leftover parks the run (`lane_setup`) with the folder and output, and
 no agent is spawned for the task.
 

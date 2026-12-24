@@ -19,8 +19,9 @@ branch that exists is never reset: when its folder is gone it is checked out aga
 merged work that has not landed survives. A folder at a lane path that git does not list as a
 worktree is moved aside (``<path>.stale-<n>``), never handed back or deleted. The project's
 ``HEAD``, index and branch are never touched. Every git command goes through ``lane_git``.
-``lanes.setup`` (``lane_setup``) runs once per isolation in the integration worktree and in each
-task worktree, before ``acquire`` returns; a recut one, or one whose setup failed, runs it again.
+``lanes.setup`` (``lane_setup``) runs once in the integration worktree and in each task
+worktree, from :meth:`WorktreeIsolation.wait_turn` (the task's worker thread, before its spawn),
+without the worktree lock; a recut one, or one whose setup failed, runs it again.
 """
 
 from __future__ import annotations
@@ -75,7 +76,6 @@ class WorktreeIsolation:
         self._max_workers = max_workers if (max_workers or 0) > 0 else 4
         self._lock = threading.RLock()
         self._recut: set[str] = set()
-        self._set_up: set[str] = set()  # worktrees ``lanes.setup`` succeeded in
         self.lanes_dir = os.path.join(self._root, ".sky-tower", "lanes", self._goal)
         self.integrate_dir = os.path.join(self.lanes_dir, "integrate")
         self.integration_branch = f"tower/{self._goal}/integration"
@@ -130,14 +130,8 @@ class WorktreeIsolation:
         os.replace(path, f"{path}.stale-{n}")
 
     def _added(self, path: str) -> None:
-        """A worktree was just added at ``path``: it is not set up."""
-        self._set_up.discard(path)
+        """A worktree was just added at ``path``: nothing an earlier one left applies."""
         lane_setup.forget(path)
-
-    def _ensure_set_up(self, path: str) -> None:
-        if path not in self._set_up:
-            lane_setup.run_setup(path)
-            self._set_up.add(path)
 
     def _snapshot_commit(self, parent: str, message: str) -> str:
         snap = tree.snapshot(self._root)
@@ -217,12 +211,9 @@ class WorktreeIsolation:
             )
             self._added(self.integrate_dir)
         if self._is_worktree(self.integrate_dir):
-            # Before the refresh, so a failed setup leaves no merge the guard must vouch for.
-            self._ensure_set_up(self.integrate_dir)
             self._refresh_integration(previous or str(tree.head(self._root)))
         else:
             self._create_integration()
-            self._ensure_set_up(self.integrate_dir)
         return self._git_ok(
             lane_git.rev_parse(self.integrate_dir, "HEAD"), "git rev-parse"
         )
@@ -267,11 +258,6 @@ class WorktreeIsolation:
                 self._added(path)
                 self._recut.discard(task_id)
             lane_git.worktree_lock(self._root, path)
-            try:
-                self._ensure_set_up(path)
-            except lane_setup.LaneSetupFailed:
-                lane_git.worktree_unlock(self._root, path)  # no agent runs in it
-                raise
         return TaskWorkspace(
             cwd=path,
             env={
@@ -279,6 +265,15 @@ class WorktreeIsolation:
                 "SKY_TOWER_FSM_HTTP_PORT": str(getattr(state, "fsm_port", "") or ""),
             },
             lease_id=task_id,
+        )
+
+    def wait_turn(self, ws: TaskWorkspace, stop=None) -> bool:
+        """``lanes.setup`` in the integration worktree and in the task's (the scheduler calls
+        this on the task's worker thread before the spawn). False when ``stop()`` said to stop;
+        raises ``lane_setup.LaneSetupFailed``."""
+        return all(
+            lane_setup.run_setup(folder, self._lock, stop)
+            for folder in (self.integrate_dir, ws.cwd)
         )
 
     def recut(self, task_id: str) -> None:

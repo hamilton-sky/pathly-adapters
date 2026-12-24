@@ -149,3 +149,4 @@ no:cacheprovider` passes in full.
 - 20 resolved: resumed and retried runs remove their lanes; an aborted run spawns, cuts, proves and merges nothing new (abort_gate); lanes never `git worktree prune`.
 - 21 resolved: without worktrees mixed uses derive_exclusive and waits for an earlier goal's claim; goal claim is atomic; goal-less merges queue per run; parked or blocked tasks start no builder.
 - 22 resolved: refresh merge sealed (`lane_refresh`), verify.build refuses outside symlinks, a restart parks unlanded work `lane_landing`.
+- 23 resolved: files naming the root mean everything; lanes.setup runs off the scheduler thread without the worktree lock, once per worktree, and its git config is not charged to footprints.

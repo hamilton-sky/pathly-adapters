@@ -10,9 +10,12 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import signal
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable, Optional
 
 _HEAD_CHARS = 3000
 _TAIL_CHARS = 5000
@@ -74,18 +77,23 @@ def run_command(
     cwd: str | Path,
     timeout: float,
     extra_env: dict[str, str] | None = None,
+    stop: Optional[Callable[[], bool]] = None,
 ) -> CommandResult:
-    """Run *command* in *cwd* and return its exit code and stdout+stderr. Never raises."""
+    """Run *command* in *cwd* and return its exit code and stdout+stderr. Never raises.
+    With *stop*, the command and its children are killed once ``stop()`` is true."""
     try:
         argv = to_argv(command)
-        completed = subprocess.run(
-            argv,
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env={**os.environ, **(extra_env or {})},
-        )
+        options: dict = {
+            "cwd": str(cwd),
+            "text": True,
+            "env": {**os.environ, **(extra_env or {})},
+        }
+        if stop is None:
+            completed = subprocess.run(
+                argv, capture_output=True, timeout=timeout, **options
+            )
+        else:
+            completed = _run_stoppable(argv, timeout, stop, options)
     except subprocess.TimeoutExpired as exc:
         output = _decode(exc.stdout) + _decode(exc.stderr)
         return CommandResult(code=None, output=output, timed_out=True, error=None)
@@ -95,6 +103,36 @@ def run_command(
     return CommandResult(
         code=completed.returncode, output=output, timed_out=False, error=None
     )
+
+
+def _run_stoppable(
+    argv: list[str], timeout: float, stop: Callable[[], bool], options: dict
+) -> subprocess.CompletedProcess:
+    """``subprocess.run`` that also ends when ``stop()`` is true, killing the process group."""
+    group = os.name == "posix"
+    proc = subprocess.Popen(
+        argv,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=group,
+        **options,
+    )
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            out, err = proc.communicate(timeout=0.2)
+            return subprocess.CompletedProcess(argv, proc.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            if not stop() and time.monotonic() < deadline:
+                continue
+        if group:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        proc.kill()
+        out, err = proc.communicate()
+        raise subprocess.TimeoutExpired(argv, timeout, out, err)
 
 
 def _decode(raw: object) -> str:

@@ -28,6 +28,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import git_config
+
 TIMEOUT_SECONDS = 60
 
 # Tries of ``git add -A`` when a path vanished mid-add (see :func:`_add_all`).
@@ -74,10 +76,6 @@ _TOOL_NAMES = frozenset(
     ".mypy_cache .pytest_cache .ruff_cache .tox .nox .hypothesis .import_linter_cache"
     " __pycache__ .venv venv htmlcov".split()
 )
-
-# The config sections :func:`guard` reads: they decide what ``git add -A`` stages and how
-# (excludes, sparse checkout, line endings, filters). Others (``branch.*``, ``user.*``) do not.
-_SEEN = (b"core.", b"filter.", b"index.", b"extensions.")
 
 
 def _git_run(
@@ -206,7 +204,7 @@ def _tool_folder(root: str | Path, folder: str) -> bool:
 def guard(root: str | Path) -> dict[str, str] | None:
     """The git state outside the tree that decides what :func:`snapshot` sees, or None.
 
-    Name -> digest for the effective config (every scope, the :data:`_SEEN` sections),
+    Name -> digest for each effective config setting (every scope, ``git_config.SEEN``),
     ``info/exclude``, ``info/attributes`` and the excludes file git reads, plus one entry per
     index entry a snapshot keeps hidden (its name ends with :data:`HIDDEN`) and one per ignored
     untracked ``.gitignore`` outside folders git ignores and not in a :func:`_tool_folder` (its
@@ -224,8 +222,7 @@ def guard(root: str | Path) -> dict[str, str] | None:
         return None
     if ignored is None:
         return None
-    seen = [e for e in listed.stdout.split(b"\0") if e.lower().startswith(_SEEN)]
-    state = {"git config": hashlib.sha256(b"\0".join(seen)).hexdigest()}
+    state = git_config.digests(listed.stdout)
     for name, found in (("info/exclude", paths), ("info/attributes", attributes)):
         state["git " + name] = _file_digest(
             os.path.join(str(root), found.rstrip("\r\n"))

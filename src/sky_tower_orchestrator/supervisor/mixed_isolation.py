@@ -21,10 +21,10 @@ of a goal that claimed before this one (``file_claims.ahead_of``) is not placed 
 claim is released; :meth:`wait_turn` waits for that first.
 The shared-tree decision is recorded atomically (``lane_registry.claim_shared``), so two goals'
 schedulers never both place overlapping tasks there.
-When the integration refresh conflicts (``LaneMergeConflict``) or ``lanes.setup`` fails
-(``LaneSetupFailed``), ``acquire`` does not raise into
+When the integration refresh conflicts (``LaneMergeConflict``), ``acquire`` does not raise into
 ``scheduler_loop``: it returns the project-root workspace and marks the lease refused in
-``lane_registry`` with the reason.
+``lane_registry`` with the reason. ``lanes.setup`` runs in :meth:`wait_turn` (off the scheduler
+thread); a failure (``LaneSetupFailed``) marks the lease refused the same way.
 """
 
 from __future__ import annotations
@@ -204,8 +204,6 @@ class MixedIsolation:
                 self._note_unavailable(str(exc))
             except LaneMergeConflict as exc:
                 lane_registry.refuse(key, str(exc))
-            except lane_setup.LaneSetupFailed as exc:
-                lane_registry.refuse(key, **lane_setup.refusal(exc))
             else:
                 branch = self._worktree.branch_of(task_id)
                 placed = {**placement, "place": lane_registry.WORKTREE}
@@ -231,12 +229,30 @@ class MixedIsolation:
     def wait_turn(self, ws: TaskWorkspace, stop=None) -> bool:
         """Called on the task's worker thread before the spawn: wait while an earlier goal's
         claim overlaps it, then while an overlapping task placed in the shared tree before it
-        runs. False when ``stop()`` asked to stop or the lease was released meanwhile.
+        runs; a worktree task then has ``lanes.setup`` run. False when ``stop()`` asked to stop
+        or the lease was released meanwhile.
         """
-        key, _place = self._leases.get(ws.lease_id, ("", ""))
+        key, place = self._leases.get(ws.lease_id, ("", ""))
         if key in self._claimed_away and not self._wait_claims(ws.lease_id, key, stop):
             return False
-        return lane_registry.wait_turn(key, stop) if key else True
+        if key and not lane_registry.wait_turn(key, stop):
+            return False
+        if place != lane_registry.WORKTREE or self._worktree is None:
+            return True
+        return self._set_up(ws, key, stop)
+
+    def _set_up(self, ws: TaskWorkspace, key: str, stop) -> bool:
+        def gone() -> bool:
+            released = self._leases.get(ws.lease_id, ("", ""))[0] != key
+            return released or bool(stop and stop())
+
+        try:
+            return self._worktree.wait_turn(ws, gone)
+        except lane_setup.LaneSetupFailed as exc:
+            if gone():
+                return False
+            lane_registry.refuse(key, **lane_setup.refusal(exc))
+            return True
 
     def _wait_claims(self, task_id: str, key: str, stop, poll: float = 0.5) -> bool:
         """Wait until no earlier claim overlaps the task, then record its placement."""
