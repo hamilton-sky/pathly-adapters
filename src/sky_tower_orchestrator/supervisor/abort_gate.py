@@ -4,8 +4,9 @@
 then removes the lanes, but a worker thread can be past its own ``abort_check`` by then. So:
 
 * :func:`claim_tab` is the last step before a spawn (``terminal``). It refuses once the run is
-  aborted, under the registry lock ``api.abort_run`` sets the flag under: either the spawn is
-  refused or the abort sees its tab and signals it.
+  aborted, under the registry lock ``api.abort_run`` sets the flag under. Known gap: an abort
+  that lands after the claim but before the tab's ``TERMINAL_SPAWN`` is broadcast signals a tab
+  the spawn host does not know yet, so that agent runs unsignalled to its end.
 * :func:`dropped` says whether a task that returned after the abort ran in a lane worktree. Its
   folder is being removed, so ``lane_merge`` fails it instead of merging, and :func:`wrap`
   fails it before ``task_proof`` runs anything in it. A shared-tree task's work stays in the
@@ -35,8 +36,12 @@ def claim_tab(state: Any, run_id: str, tab_id: str, identity: Any) -> None:
         if not aborted(state):
             state.active_tab_id = tab_id
             return
-    _settle_spawn_identity(state, run_id, identity)
-    raise RuntimeError(f"run_aborted: {tab_id} was not spawned")
+    try:
+        raise RuntimeError(f"run_aborted: {tab_id} was not spawned")
+    except RuntimeError:
+        # Settle while unwinding, so the row reads error and its tasks are freed.
+        _settle_spawn_identity(state, run_id, identity)
+        raise
 
 
 def dropped(state: Any, run_id: str) -> bool:

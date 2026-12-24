@@ -3626,7 +3626,8 @@ records of worktrees whose folder is missing stay.
 **Abort.** `scheduler_loop` claims and cuts nothing once it sees the abort, and `abort_gate` covers
 the worker threads already running: a spawn is refused once the run is aborted (under the lock
 `abort_run` sets the flag under; the run ends `aborted`), and a worktree task that returns
-afterwards fails unproven and unmerged. A proof or merge already under way is not interrupted. The
+afterwards fails unproven and unmerged. A proof or merge already under way is not interrupted, and
+an abort between the claim and the tab's `TERMINAL_SPAWN` leaves that one agent unsignalled. The
 run's `lane_registry.workers` entry is dropped when the run ends.
 
 **Read model.** `GET /runs/<run_id>` has `lanes`: `null` with no live fan-out, else

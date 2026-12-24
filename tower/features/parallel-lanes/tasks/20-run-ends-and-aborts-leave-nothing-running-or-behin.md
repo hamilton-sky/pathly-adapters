@@ -65,3 +65,12 @@ Follow-ups:
 - `abort_run` signals only `active_tab_id`, the latest spawn: other fan-out terminals of the run
   keep running until they end.
 - A resumed or retried goal run holds no file claim (the park released it).
+
+Review round 1 fixes (direct, by the lead): an abort seen at the per-task claim check now sets
+`aborted` and leaves the loop, so it never reaches deadlock detection (which blocked the goal's
+pending tasks); `abort_gate.claim_tab` settles the refused spawn while raising, so its row reads
+`error` and its tasks are freed. Tests `test_an_abort_before_the_first_claim_deadlocks_nothing`,
+`test_a_spawn_refused_by_the_abort_settles_its_row_as_error`. The docs name the remaining gap (an
+abort between the claim and `TERMINAL_SPAWN`). Carried: a moved project folder with lanes left
+needs `git worktree prune` by hand; RUNNER_ERROR is broadcast before a refused stage reads aborted;
+`drain`'s default spawn is not wrapped (production always passes one).
