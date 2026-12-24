@@ -1,7 +1,7 @@
 # Cleanup 22: Merges and proofs are sealed end to end
 
 Type: task
-Status: open
+Status: resolved
 Test first: yes
 Level: 2
 Builder: backend
@@ -25,3 +25,40 @@ Parallel-lanes cleanup round (person: "clean up", 2026-12-24). Items come from
 - `python scripts/check_file_size.py` and `python scripts/gen_test_index.py --check` pass.
 
 ## Answer
+
+**Per item** (tests in `tests/dag_goals/test_lane_seal.py`):
+
+- Refresh merge: new `supervisor/lane_refresh.py`. `WorktreeIsolation` computes the merge with the
+  sealed `merge_trees` + `commit_tree`, switches the files and moves the integration branch from
+  the old head. No merge driver, filter or repo config runs.
+- verify.build links: `lane_build.build` fails the merge, without running the command, when the
+  checkout holds a symlink resolving outside it. It runs before `lanes.setup`, so links that setup
+  itself makes (pnpm, venv) are not judged.
+- Untracked noise: `lane_refresh.switch` (used by the refresh and by `lane_merge._land`) moves an
+  untracked file standing where the new tree puts one to `integrate.stale-<n>/`, never deletes it.
+- Public methods: `WorktreeIsolation.lock`, `has_worktree`, `cuts_on_acquire`;
+  `MixedIsolation.goal_id`, `worktree`.
+- Shared write during a cutting acquire: **already fixed** before this ticket (`look` uses the
+  supervisor's own `made` record). Its test is a regression test: it passes at f207886 and fails
+  against the earlier project-tree check.
+- Unlanded vouch after a restart: parks rather than persists (smallest, and nothing read from refs
+  is ever applied). `lane_land` parks `lane_landing` with `lost: true` when the branch holds changes
+  the tree lacks (`git apply --reverse --check` fails). The escalation says to apply by hand and
+  resume, or delete the branch. `_landed` is dropped by `lane_cleanup.finish_run` when the branch
+  is deleted (a park that keeps the branch keeps the entry).
+
+**For the reviewer:**
+- A repository whose committed tree already holds an outside symlink now fails every worktree merge
+  under `verify.build` (the ticket says refuse; the report names the links).
+- A branch left by an earlier server with unlanded changes now parks a later run of the same goal at
+  landing, unless that run cuts a worktree first (which vouches and lands it, as before).
+
+**Files:** `supervisor/{lane_refresh,lane_build,lane_land,lane_cleanup,lane_merge,mixed_isolation,worktree_isolation}.py`,
+`src/sky_tower_orchestrator/CLAUDE.md`, `tests/dag_goals/test_lane_seal.py`, `tests/INDEX.md`,
+`tests/dag_goals/INDEX.md`, `map.md`.
+
+**Follow-ups:**
+- A refresh whose worktree cut then fails is not vouched (`look` needs `cut`), so the next merge
+  parks "moved outside the supervisor".
+- `lane_git.merge`, `conflicts`, `merge_abort`, `commit_merge` now have no caller in `src/`
+  (`merge` and `commit_merge` are still tested).

@@ -1797,7 +1797,7 @@ sky_tower_orchestrator/
     lane_partition.py      # AuditedLaneIsolation (server-derived lanes) and
                            #   audit_lane_partition, now a read-only report
     task_footprint.py, lane_groups.py, lane_workspace.py, lane_git.py, worktree_isolation.py,
-    mixed_isolation.py, lane_registry.py, lane_merge.py, lane_build.py, lane_land.py,
+    mixed_isolation.py, lane_registry.py, lane_merge.py, lane_refresh.py, lane_build.py, lane_land.py,
     lane_cleanup.py, lane_setup.py, lane_view.py   # see "Parallel lanes"
     abort_gate.py          # refuses a spawn, and fails a returning worktree task, once aborted
     artifact_reconcile.py  # after a stage/goal run: attach the stage's declared <out_path>
@@ -3562,7 +3562,8 @@ then run in the shared tree one group at a time (a task with no `files` alone).
 | `task_footprint.py` | the paths an attempt changed outside its `files` (the `## Footprint` failure) |
 | `lane_groups.py` | overlap groups over ready and running tasks (server-derived lanes) |
 | `lane_workspace.py` | `run_id` -> workspace; the spawn's `cwd` and the `## Your working folder` prompt note |
-| `lane_git.py` | every git command lanes run: argv lists, hooks off (`core.hooksPath`), `sealed` for the supervisor's own trees and commits (no repo config, merge drivers or filters); the exception is `WorktreeIsolation`'s integration refresh merge, which uses plain `merge` |
+| `lane_git.py` | every git command lanes run: argv lists, hooks off (`core.hooksPath`), `sealed` for the supervisor's own trees and commits (no repo config, merge drivers or filters) |
+| `lane_refresh.py` | the sealed integration refresh merge (`merge-tree` + `commit-tree`), and the switch of the integration worktree's files: an untracked file in the way is moved to `integrate.stale-<n>/` |
 | `worktree_isolation.py` | a worktree `<root>/.sky-tower/lanes/<goal>/<task>` on `tower/<goal>/<task>` (first 8 characters of the ids), cut from the integration worktree `.../<goal>/integrate` (`tower/<goal>/integration`, base in `refs/tower/<goal>/base`); `.sky-tower/lanes/` goes in the repository's `info/exclude` |
 | `mixed_isolation.py`, `lane_registry.py` | per-task placement; the in-memory record of placements, merge queue, vouched heads and parks |
 | `lane_merge.py`, `lane_build.py` | fan-in (below) and the `verify.build` run |
@@ -3579,7 +3580,8 @@ project share) still go one at a time. The supervisor builds the task commit fro
 agent's refs), checks that the integration head is the one it last vouched for (`lane_registry`;
 `lane_merge.guard` watches each acquire, so a head moved outside the supervisor parks the run),
 merges with sealed plumbing and runs `verify.build` (when set) in a fresh `tower-build-*` checkout
-of the merged tree, not in the integration worktree. A worktree attempt that wrote into the
+of the merged tree, not in the integration worktree; a symlink there that points outside the checkout
+fails the merge without running it. A worktree attempt that wrote into the
 project tree fails `## Footprint`. A conflict or a red build fails the attempt with a `## Merge`
 section and the worktree is cut again from the new head; the second time the run parks
 (`error_kind` `lane_merge`), as it does for a refresh of the integration branch that conflicts.
@@ -3587,7 +3589,9 @@ section and the worktree is cut again from the new head; the second time the run
 **Landing.** After the drain, `lane_land` applies `git diff <vouched base> <head>` to the project
 tree with `git apply --check` then `git apply`: uncommitted changes, `HEAD`, index and branch
 untouched. The `DRAINING->DONE` gates then judge the project tree. A patch that does not apply
-parks `lane_landing` and keeps the integration branch.
+parks `lane_landing` and keeps the integration branch. So does a restart that forgot what was
+merged (the record is memory only) while the branch holds changes the tree lacks: the supervisor
+applies nothing from it, the escalation says to apply it by hand and resume.
 
 **`lanes.setup`** (app setting, next to `verify.build`; `PUT /db/settings/lanes.setup
 {"value": "npm ci"}`; unset or blank = skip). Runs with `command_gate`'s runner and

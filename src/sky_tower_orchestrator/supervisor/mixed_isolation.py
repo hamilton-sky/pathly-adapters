@@ -89,6 +89,15 @@ class MixedIsolation:
         # registry key -> the shared placement not yet recorded: it waits for a claim
         self._claimed_away: dict[str, dict] = {}
 
+    @property
+    def goal_id(self) -> str:
+        return self._goal_id
+
+    @property
+    def worktree(self) -> Optional[WorktreeIsolation]:
+        """The goal's ``WorktreeIsolation``; None until the first acquire."""
+        return self._worktree
+
     # ── lanes and concurrency ────────────────────────────────────────────────
 
     def _note_unavailable(self, reason: str) -> None:

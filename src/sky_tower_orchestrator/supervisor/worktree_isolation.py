@@ -12,7 +12,8 @@ Names (``<goal>``/``<task>`` = the first 8 characters of the ids):
 The integration base is a commit of the project's working tree (``proof.tree.snapshot`` +
 ``commit-tree -p HEAD``), so a worktree sees uncommitted and untracked work. Before each later new
 worktree the base is refreshed: a new snapshot commit whose parent is the previous base is merged
-(``--no-ff``) into the integration worktree, so a worktree task sees the project tree's work done
+(a two-parent commit, ``lane_refresh``: no merge
+driver or config runs) into the integration worktree, so a worktree task sees the project tree's work done
 since. A refresh that conflicts is aborted and raises :class:`LaneMergeConflict`. An integration
 branch that exists is never reset: when its folder is gone it is checked out again as it is, so
 merged work that has not landed survives. A folder at a lane path that git does not list as a
@@ -30,7 +31,7 @@ import threading
 
 from sky_tower_orchestrator.proof import tree
 
-from . import lane_git, lane_registry, lane_setup
+from . import lane_git, lane_refresh, lane_registry, lane_setup
 from .isolation import TaskWorkspace
 
 logger = logging.getLogger("tower.worktree_isolation")
@@ -87,6 +88,20 @@ class WorktreeIsolation:
 
     def branch_of(self, task_id: str) -> str:
         return f"tower/{self._goal}/{short(task_id)}"
+
+    # ── what ``lane_merge`` reads ────────────────────────────────────────────
+
+    @property
+    def lock(self) -> threading.RLock:
+        """Held around each acquire and each change of the integration worktree."""
+        return self._lock
+
+    def has_worktree(self, task_id: str) -> bool:
+        return self._is_worktree(self.path_of(task_id))
+
+    def cuts_on_acquire(self, task_id: str) -> bool:
+        """True when the next ``acquire`` of ``task_id`` cuts its worktree."""
+        return str(task_id) in self._recut or not self.has_worktree(task_id)
 
     # ── the integration worktree ─────────────────────────────────────────────
 
@@ -161,14 +176,13 @@ class WorktreeIsolation:
             self._root, snap, [previous], f"tower: refresh of {self._goal}"
         )
         new = self._git_ok(made, "git commit-tree")
-        merged = lane_git.merge(
+        merged, paths = lane_refresh.refresh(
             self.integrate_dir,
+            self.integration_branch,
             new,
             f"tower: refresh {self._goal} from the project tree",
         )
-        if merged is None or merged.returncode != 0:
-            paths = lane_git.lines(lane_git.conflicts(self.integrate_dir))
-            lane_git.merge_abort(self.integrate_dir)
+        if merged is None:
             raise LaneMergeConflict(
                 f"refreshing {self.integration_branch} from the project tree conflicted"
                 f" on {', '.join(paths) or 'an unknown path'}",
@@ -177,8 +191,7 @@ class WorktreeIsolation:
         self._git_ok(
             lane_git.update_ref(self._root, self.base_ref, new), "git update-ref"
         )
-        head = lane_git.out(lane_git.rev_parse(self.integrate_dir, "HEAD")) or ""
-        lane_registry.made(self.integrate_dir, head, new)
+        lane_registry.made(self.integrate_dir, merged, new)
 
     def _integration_head(self) -> str:
         """Create or refresh the integration worktree; return its ``HEAD``."""

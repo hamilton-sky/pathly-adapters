@@ -148,3 +148,4 @@ no:cacheprovider` passes in full.
 - 17 (bug fixes) — every drain writes the `info/exclude` line before any task starts; in `lane` a task with no `files` runs alone (`lane_groups.derive_exclusive`) and `max_concurrency` counts running lanes; Part B passes (full suite left to CI)
 - 20 resolved: resumed and retried runs remove their lanes; an aborted run spawns, cuts, proves and merges nothing new (abort_gate); lanes never `git worktree prune`.
 - 21 resolved: without worktrees mixed uses derive_exclusive and waits for an earlier goal's claim; goal claim is atomic; goal-less merges queue per run; parked or blocked tasks start no builder.
+- 22 resolved: refresh merge sealed (`lane_refresh`), verify.build refuses outside symlinks, a restart parks unlanded work `lane_landing`.

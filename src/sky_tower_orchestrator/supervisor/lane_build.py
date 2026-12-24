@@ -7,6 +7,7 @@ with ``lanes.setup`` first (Story 10), or a build that needs installed dependenc
 
 from __future__ import annotations
 
+import os
 import tempfile
 from typing import Optional
 
@@ -21,9 +22,25 @@ def stderr(done) -> str:
     return text.decode("utf-8", "surrogateescape").strip()
 
 
+def _links_out(folder: str) -> list[str]:
+    """The symlinks under ``folder`` that resolve outside it, relative to it."""
+    top = os.path.realpath(folder)
+    found = []
+    for parent, dirs, files in os.walk(folder):
+        for name in dirs + files:
+            path = os.path.join(parent, name)
+            if not os.path.islink(path):
+                continue
+            real = os.path.realpath(path)
+            if real != top and not real.startswith(top + os.sep):
+                found.append(os.path.relpath(path, folder))
+    return sorted(found)
+
+
 def build(integrate: str, merged: str) -> Optional[str]:
     """None when ``verify.build`` is unset or exits 0 in a checkout of the tree ``merged``;
-    else its report. Raises ``lane_setup.LaneSetupFailed`` when the checkout's setup fails.
+    else its report. A checkout holding a
+    symlink that points outside it is not built: a report names the links. Raises ``lane_setup.LaneSetupFailed`` when the checkout's setup fails.
     """
     from sky_tower_orchestrator.fsm.gates.command import _get_setting, _resolve_timeout
     from sky_tower_orchestrator.proof.command import run_command
@@ -38,6 +55,13 @@ def build(integrate: str, merged: str) -> Optional[str]:
         made = lane_git.checkout_tree(integrate, merged, scratch)
         if made is None or made.returncode != 0:
             return f"Checking out the merge for `verify.build` failed:\n{stderr(made)}"
+        links = _links_out(scratch)
+        if links:
+            return (
+                "`verify.build` was not run and the merge was undone: the merged tree holds "
+                "symlinks that point outside its checkout. Remove them or make them relative "
+                "links inside the project:\n" + "\n".join(links[:20])
+            )
         setup = lane_setup.command()
         if setup:
             lane_setup.execute(scratch, setup)

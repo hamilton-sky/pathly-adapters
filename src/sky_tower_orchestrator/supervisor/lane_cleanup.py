@@ -22,7 +22,7 @@ import logging
 import os
 import re
 
-from . import lane_git, lane_registry
+from . import lane_git, lane_land, lane_registry
 from .worktree_isolation import WorktreeIsolation, short
 
 logger = logging.getLogger("tower.lane_cleanup")
@@ -110,6 +110,7 @@ def finish_run(
     keep = keep_integration or lane_registry.vouched(integrate) is None
     if not keep:
         lane_registry.landed(str(goal_id))
+        lane_land.forget(integrate)
     return end_goal(project_root, goal_id, keep_integration=keep)
 
 
