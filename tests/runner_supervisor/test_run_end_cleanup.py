@@ -304,3 +304,35 @@ def test_a_worktree_task_is_not_merged_once_the_run_is_aborted(tmp_path: Path):
     assert outcome.get("outcome") == "failed"
     assert "run was aborted" in outcome["error"]
     assert lane_registry.merge_history(GOAL) == []
+
+
+def test_an_aborted_run_whose_spawn_was_refused_ends_aborted(
+    tmp_path: Path, monkeypatch
+):
+    from sky_tower_orchestrator.supervisor import orchestrator
+    from sky_tower_orchestrator.supervisor.api import start_run
+    from sky_tower_orchestrator.supervisor.registry import _lock, _registry
+
+    topic = "refused-ends-aborted"
+    seen: list = []
+
+    def fake_loop(state, broadcast_fn):
+        state._abort_flag = True
+        state.status, state.error_kind = "error", "spawn_failed"
+
+    monkeypatch.setattr(orchestrator, "_loop", fake_loop)
+    try:
+        state = start_run(
+            topic,
+            "goal-loop",
+            str(tmp_path),
+            smoke_base=False,
+            on_done=lambda _run_id, result: seen.append(result),
+        )
+        _join(topic)
+
+        assert state.status == "aborted"
+        assert seen[0]["status"] == "aborted"
+    finally:
+        with _lock:
+            _registry.pop(topic, None)
