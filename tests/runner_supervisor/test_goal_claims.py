@@ -285,3 +285,40 @@ def test_a_goal_running_as_single_is_refused_a_second_start_as_loop(held):
     assert dup.get("ok") is False and dup.get("reason") == "board_busy", dup
     assert not started
     assert file_claims.active() == {goal: ["src/x.py"]}
+
+
+@pytest.mark.parametrize("executor", ["single", "loop"])
+def test_two_simultaneous_starts_of_a_goal_give_only_one_the_claim(
+    monkeypatch, executor
+):
+    from sky_tower_orchestrator.db.queries import comms_tasks
+    from sky_tower_orchestrator.supervisor import goal_claims
+
+    goal = _goal(["src/a.py"])
+    both_passed_the_check = threading.Barrier(2)
+    read = comms_tasks.feature_task_files
+
+    def slow_read(*args):
+        both_passed_the_check.wait(10)
+        return read(*args)
+
+    monkeypatch.setattr(comms_tasks, "feature_task_files", slow_read)
+    releases: list = []
+
+    def start() -> None:
+        refusal, release = goal_claims.claim(_conn(), goal, SCOPE, "", executor)
+        assert refusal is None
+        releases.append(release)
+
+    threads = [threading.Thread(target=start) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+
+    dropped = []
+    for release in releases:
+        file_claims.register(goal, ["src/a.py"])
+        release()
+        dropped.append(goal not in file_claims.active())
+    assert sorted(dropped) == [False, True]

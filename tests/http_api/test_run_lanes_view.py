@@ -55,15 +55,20 @@ class Run:
         self.keys.append(key)
         return key
 
+    @property
+    def queue_key(self) -> str:
+        """``lane_merge`` queues a goal-less run's tasks under the run."""
+        return self.goal or f"run:{self.id}"
+
     def queue(self, task_id: str, *, merging: bool = False) -> None:
-        lane_registry.join_merge_queue(self.goal, task_id)
+        lane_registry.join_merge_queue(self.queue_key, task_id)
         if merging:
-            lane_registry.merging(self.goal, task_id)
+            lane_registry.merging(self.queue_key, task_id)
         self.queued.append(task_id)
 
     def end(self) -> None:
         for task_id in self.queued:
-            lane_registry.leave_merge_queue(self.goal, task_id, "merged")
+            lane_registry.leave_merge_queue(self.queue_key, task_id, "merged")
         for key in self.keys:
             lane_registry.remove(key)
         lane_registry.landed(self.goal)
@@ -221,8 +226,7 @@ def test_mixed_isolation_records_its_worker_cap_for_the_run(client, make_run, tm
 
 
 def test_two_goal_less_runs_never_show_each_others_merge_queue(client, make_run):
-    """Review round 1: goal-less runs share the merge queue keyed ``""``; each run shows only
-    its own tasks there."""
+    """Goal-less runs each have their own merge queue, keyed by the run."""
     one, two = make_run(), make_run()
     one.goal = two.goal = ""
     one.place("a111", worktree=True)

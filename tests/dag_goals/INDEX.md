@@ -4,7 +4,7 @@
 
 Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals read-model, PRD import.
 
-36 test file(s).
+38 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_feature_decompose.py` | Feature-decompose ladder (planner-hierarchy T5): route dispatch, goal-count gate, flow, skill | 9 |
 | `test_flow_decompose.py` | Tests for flow decompose/assemble round-trip and DB idempotency | 19 |
 | `test_goal_verify.py` | Tests for supervisor/goal_verify.py — ground truth for the loop executor's DAG | 14 |
+| `test_goalless_merge_queue.py` | Goal-less runs queue their merges under their own run, not under one shared "" goal, so one | 2 |
 | `test_goals_readmodel.py` | Goals read-model (GET /comms/goals): goals enriched with a task-DAG rollup | 5 |
 | `test_goals_share_no_tree.py` | Goals of one feature never share files in the shared tree (parallel-lanes Story 6, Part B) | 5 |
 | `test_lane_cleanup.py` | A goal's lane worktrees and branches are removed when it ends (parallel-lanes, Story 5) | 13 |
@@ -31,6 +32,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_loop_role_questions.py` | chief-autopilot-round-two 06: a loop task parks on its role question and runs again with the answer | 10 |
 | `test_loop_task_waits.py` | chief-autopilot 12: a loop task parks on its question in the scheduler and gets the answer | 7 |
 | `test_mixed_isolation.py` | `isolation: mixed` — the shared tree or an own worktree per task (parallel-lanes, Story 2) | 9 |
+| `test_mixed_without_worktrees.py` | `isolation: mixed` on a project with no worktrees (not a git repo): a task with no `files` | 4 |
 | `test_parallel_lanes_acceptance.py` | The parallel-lanes bar: several builders at once, merged and landed by the supervisor | 7 |
 | `test_prd_import_new.py` | Board-native PRD import contract (planner-hierarchy G3) | 8 |
 | `test_project_decompose.py` | Project-decompose ladder (planner-hierarchy G2): route dispatch, feature-count gate, flow, skill | 11 |
