@@ -76,3 +76,13 @@ def test_files_that_name_the_root_claim_everything():
 
     for root in ("/", "./", "."):
         assert file_claims.overlaps([root], ["src/a.py"]), root
+
+
+@pytest.mark.parametrize("entry", ["././", "./.", ".//"])
+def test_a_repeated_dot_prefix_still_names_the_root(entry):
+    assert file_claims.claims_everything([entry])
+    assert file_claims.overlaps([entry], ["src/a.py"])
+
+
+def test_a_dot_prefixed_file_overlaps_the_plain_one():
+    assert file_claims.overlaps(["././src/a.py"], ["src/a.py"])

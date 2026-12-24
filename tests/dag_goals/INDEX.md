@@ -16,7 +16,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_drain_shared.py` | ONE drain — `supervisor/drain.py` (fan-out convergence) | 10 |
 | `test_feature_decompose.py` | Feature-decompose ladder (planner-hierarchy T5): route dispatch, goal-count gate, flow, skill | 9 |
 | `test_flow_decompose.py` | Tests for flow decompose/assemble round-trip and DB idempotency | 19 |
-| `test_footprint_edge_cases.py` | Footprint edge cases (parallel-lanes cleanup 23) | 6 |
+| `test_footprint_edge_cases.py` | Footprint edge cases (parallel-lanes cleanup 23) | 8 |
 | `test_goal_verify.py` | Tests for supervisor/goal_verify.py — ground truth for the loop executor's DAG | 14 |
 | `test_goalless_merge_queue.py` | Goal-less runs queue their merges under their own run, not under one shared "" goal, so one | 2 |
 | `test_goals_readmodel.py` | Goals read-model (GET /comms/goals): goals enriched with a task-DAG rollup | 5 |
@@ -28,7 +28,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_lane_partition.py` | `lane` + `files` have a write path, and the partition is checkable (fan-out C.5) | 13 |
 | `test_lane_seal.py` | Merges and proofs are sealed end to end (parallel-lanes, cleanup 22) | 10 |
 | `test_lane_setup.py` | `lanes.setup` runs once in each new lane worktree and in the integration worktree before | 10 |
-| `test_lane_setup_edge_cases.py` | `lanes.setup` edge cases (parallel-lanes cleanup 23): it runs outside the worktree lock and | 5 |
+| `test_lane_setup_edge_cases.py` | `lanes.setup` edge cases (parallel-lanes cleanup 23): it runs outside the worktree lock and | 6 |
 | `test_loop_drains_goal_board.py` | chief-autopilot 14: a loop goal's tasks drain from the goal's own board | 2 |
 | `test_loop_is_an_fsm_flow.py` | fsm-fan-out Phase E — `executor: loop` stops being a second engine | 18 |
 | `test_loop_park_gaps.py` | chief-autopilot-round-two 05: round one's gaps around a parked task are closed | 12 |

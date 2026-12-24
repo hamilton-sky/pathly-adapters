@@ -180,3 +180,45 @@ def test_a_setting_that_hides_files_is_charged_even_when_setup_wrote_it(tmp_path
 
     assert result["outcome"] == "failed"
     assert "git config core.excludesfile" in result["error"]
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [
+        ("core.attributesFile", "/tmp/agents-attributes"),
+        ("filter.hide.clean", "cat"),
+        ("core.autocrlf", "true"),
+        ("core.hooksPath", "/tmp/agents-own-hooks"),
+        ("core.hooksPath", "../outside"),
+        ("core.hooksPath", "~/hooks"),
+    ],
+)
+def test_only_a_hooks_path_inside_the_repo_is_excused_while_a_setup_runs(
+    tmp_path, key, value
+):
+    from sky_tower_orchestrator.supervisor import setup_config
+
+    def agent_writes_during_a_setup(repo):
+        with setup_config.running(str(_worktree(tmp_path, repo))):
+            _git(repo, "config", key, value)
+
+    _, result = _attempt(tmp_path, ["src/app.py"], agent_writes_during_a_setup)
+
+    assert result["outcome"] == "failed", result
+    assert "git config %s" % key.lower() in result["error"]
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("filter.hide.clean", "cat"), ("core.hooksPath", "/tmp/shared-hooks")],
+)
+def test_other_config_a_setup_wrote_is_charged(tmp_path, key, value):
+    from sky_tower_orchestrator.supervisor import lane_setup
+
+    def setup_runs_elsewhere(repo):
+        lane_setup.execute(str(_worktree(tmp_path, repo)), _setup_writes((key, value)))
+
+    _, result = _attempt(tmp_path, ["src/app.py"], setup_runs_elsewhere)
+
+    assert result["outcome"] == "failed", result
+    assert "git config %s" % key.lower() in result["error"]

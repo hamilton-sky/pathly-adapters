@@ -6,6 +6,7 @@ not set up a worktree again.
 from __future__ import annotations
 
 import json
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -169,3 +170,32 @@ def test_a_changed_setup_command_runs_again(tmp_path, project, goal):
         iso.release(ws, success=False)
 
     assert _ran(log).count(_lane(project, goal, "aaaaaaaa")) == 2, _ran(log)
+
+
+def test_what_a_stopped_setup_left_is_refused_by_the_next_run(tmp_path, project, goal):
+    from sky_tower_orchestrator.supervisor import lane_setup
+
+    folder = tmp_path / "stopped-lane"
+    subprocess.run(
+        ["git", "worktree", "add", "-q", "--detach", str(folder)],
+        cwd=project,
+        check=True,
+        capture_output=True,
+    )
+    junk = folder / "junk.txt"
+    script = tmp_path / "half.py"
+    script.write_text(
+        "import pathlib, time\n"
+        "junk = pathlib.Path('junk.txt')\n"
+        "if not junk.exists():\n"
+        "    junk.write_text('half')\n"
+        "    time.sleep(60)\n",
+        encoding="utf-8",
+    )
+    set_app_setting("lanes.setup", json.dumps([PYTHON, str(script)]))
+
+    assert lane_setup.run_setup(str(folder), stop=junk.exists) is False
+    with pytest.raises(lane_setup.LaneSetupFailed) as refused:
+        lane_setup.run_setup(str(folder))
+
+    assert "junk.txt" in refused.value.output
