@@ -353,3 +353,27 @@ def test_claims_everything_says_whether_a_file_list_claims_all_files():
     for files in (None, [], ["  "], ["."], ["/"], ["src/a.py", "./"], ["*"]):
         assert file_claims.claims_everything(files), files
     assert not file_claims.claims_everything(["src/a.py", "src/api/"])
+
+
+def test_a_restart_of_a_goal_whose_run_just_ended_waits_for_its_claim(
+    held, monkeypatch
+):
+    """A run shows ``parked`` before its ``on_done`` releases the claim: a restart in that
+    window is no duplicate."""
+    from sky_tower_orchestrator.supervisor import registry
+
+    goal = _goal(["src/x.py"])
+    one = HeldTeam(goal)
+    held.append(one)
+    assert one.out.get("ok"), one.out
+    ended = types.SimpleNamespace(goal_id=goal, status="parked")
+    monkeypatch.setitem(registry._registry, f"features/{SCOPE}/goals/ended", ended)
+
+    release = threading.Timer(0.3, one.end)
+    release.start()
+    two = HeldTeam(goal)
+    held.append(two)
+    release.join(10)
+
+    assert two.out.get("ok"), two.out
+    assert file_claims.active() == {goal: ["src/x.py"]}
