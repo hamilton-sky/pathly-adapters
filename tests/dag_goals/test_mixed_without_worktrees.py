@@ -4,6 +4,7 @@ goal's earlier file claim waits for it instead of sharing the tree."""
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 import uuid
@@ -136,3 +137,32 @@ def test_a_disjoint_task_does_not_wait_and_a_stopped_or_released_one_gives_up(
     thread.join(10)
     assert released.result == [False]
     assert lane_registry.running(second) == []
+
+
+def test_a_task_waiting_on_an_earlier_goals_claim_logs_the_wait_once(tmp_path, caplog):
+    first, second = _ids()
+    file_claims.register(first, ["src/x.py"])
+    file_claims.register(second, ["src/x.py"])
+    later = Goal(tmp_path, second)
+
+    with caplog.at_level(logging.INFO, logger="tower.mixed_isolation"):
+        thread = later.start(["src/x.py"])
+        thread.join(1.6)  # several polls
+        assert thread.is_alive()
+        file_claims.release(first)
+        thread.join(10)
+
+    waits = [r for r in caplog.records if "earlier goal" in r.getMessage()]
+    assert len(waits) == 1, [r.getMessage() for r in caplog.records]
+    assert str(later.ws.lease_id) in waits[0].getMessage()
+    later.finish()
+
+
+def test_a_task_that_waits_for_no_claim_logs_no_wait(tmp_path, caplog):
+    only = Goal(tmp_path, _ids()[0])
+
+    with caplog.at_level(logging.INFO, logger="tower.mixed_isolation"):
+        only.start(["src/x.py"]).join(10)
+
+    assert not [r for r in caplog.records if "earlier goal" in r.getMessage()]
+    only.finish()

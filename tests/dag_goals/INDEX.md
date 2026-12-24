@@ -24,7 +24,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_lane_cleanup.py` | A goal's lane worktrees and branches are removed when it ends (parallel-lanes, Story 5) | 13 |
 | `test_lane_groups.py` | supervisor/lane_groups.py — lanes derived on the server from the tasks' declared files | 16 |
 | `test_lane_land.py` | The goal lands in the person's tree when the drain ends (parallel-lanes, Story 4) | 4 |
-| `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 26 |
+| `test_lane_merge.py` | Proven worktree tasks merge into the goal's integration branch one at a time, behind | 25 |
 | `test_lane_partition.py` | `lane` + `files` have a write path, and the partition is checkable (fan-out C.5) | 13 |
 | `test_lane_seal.py` | Merges and proofs are sealed end to end (parallel-lanes, cleanup 22) | 10 |
 | `test_lane_setup.py` | `lanes.setup` runs once in each new lane worktree and in the integration worktree before | 10 |
@@ -35,7 +35,7 @@ Goal/DAG decomposition & scheduling — feature/flow/project decompose, goals re
 | `test_loop_role_questions.py` | chief-autopilot-round-two 06: a loop task parks on its role question and runs again with the answer | 10 |
 | `test_loop_task_waits.py` | chief-autopilot 12: a loop task parks on its question in the scheduler and gets the answer | 7 |
 | `test_mixed_isolation.py` | `isolation: mixed` — the shared tree or an own worktree per task (parallel-lanes, Story 2) | 9 |
-| `test_mixed_without_worktrees.py` | `isolation: mixed` on a project with no worktrees (not a git repo): a task with no `files` | 4 |
+| `test_mixed_without_worktrees.py` | `isolation: mixed` on a project with no worktrees (not a git repo): a task with no `files` | 6 |
 | `test_parallel_lanes_acceptance.py` | The parallel-lanes bar: several builders at once, merged and landed by the supervisor | 7 |
 | `test_prd_import_new.py` | Board-native PRD import contract (planner-hierarchy G3) | 8 |
 | `test_project_decompose.py` | Project-decompose ladder (planner-hierarchy G2): route dispatch, feature-count gate, flow, skill | 11 |

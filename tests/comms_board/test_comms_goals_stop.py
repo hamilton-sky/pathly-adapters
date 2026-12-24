@@ -158,3 +158,68 @@ def test_stop_goal_missing_goal_id(client):
 def test_stop_goal_empty_goal_id(client):
     r = client.post("/comms/goals/stop", json={"goal_id": "   "})
     assert r.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# (6) The board lock may be another goal's: stop only the goal's own run
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def single_beside(monkeypatch):
+    """A ``single`` goal holding its board's lock, and a second goal of that board."""
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.supervisor import board_lock, goal_claims
+
+    conn = get_db()
+    scope = "gs_beside"
+    single, other = _make_goal(conn, scope), _make_goal(conn, scope, executor="loop")
+    run_id = "single-run-id-1234567890"
+    monkeypatch.setattr(goal_claims, "_board_runs", {})
+    goal_claims.record_board_run(single, run_id)
+    board_lock.acquire("feature", scope, run_id)
+    yield scope, single, other, run_id
+    board_lock.release("feature", scope, run_id)
+
+
+def test_stop_leaves_another_goals_board_run_alone(client, single_beside):
+    from sky_tower_orchestrator.supervisor import board_lock
+
+    scope, _single, other, run_id = single_beside
+
+    body = client.post("/comms/goals/stop", json={"goal_id": other}).get_json()
+
+    assert body["stopped"] is False and body["reason"] == "not_running", body
+    assert board_lock.holder("feature", scope) == run_id
+
+
+def test_stop_of_a_loop_goal_beside_a_single_goal_stops_the_loop_goal(
+    client, single_beside, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from sky_tower_orchestrator.supervisor import api, board_lock, registry
+
+    scope, _single, other, run_id = single_beside
+    topic = f"features/{scope}/goals/loop"
+    state = SimpleNamespace(goal_id=other, status="running")
+    monkeypatch.setitem(registry._registry, topic, state)
+    aborted: list = []
+    monkeypatch.setattr(api, "abort_run", lambda t, **k: aborted.append(t))
+
+    body = client.post("/comms/goals/stop", json={"goal_id": other}).get_json()
+
+    assert body["stopped"] is True and body["how"] == "fsm", body
+    assert aborted == [topic]
+    assert board_lock.holder("feature", scope) == run_id
+
+
+def test_stop_of_the_single_goal_releases_its_own_board_run(client, single_beside):
+    from sky_tower_orchestrator.supervisor import board_lock
+
+    scope, single, _other, run_id = single_beside
+
+    body = client.post("/comms/goals/stop", json={"goal_id": single}).get_json()
+
+    assert body["how"] == "board_run" and body["run_id"] == run_id, body
+    assert board_lock.holder("feature", scope) is None

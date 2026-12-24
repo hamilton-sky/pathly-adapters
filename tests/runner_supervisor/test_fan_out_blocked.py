@@ -102,3 +102,14 @@ def test_a_task_held_behind_a_failed_dependency_starts_no_builder(spawns):
 
     assert spawns == []
     assert result["result"]["deadlocked"]
+
+
+@pytest.mark.parametrize("flow, built", [("goal-loop", 0), ("team-build", 1)])
+def test_an_empty_frontier_spawns_one_agent_except_in_goal_loop(spawns, flow, built):
+    """``goal-loop``'s DRAINING has no agent of its own; team-build's BUILDING does."""
+    state = _State()
+    state.flow = flow
+
+    _run(state)
+
+    assert len(spawns) == built

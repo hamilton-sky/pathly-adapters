@@ -305,9 +305,11 @@ def test_two_simultaneous_starts_of_a_goal_give_only_one_the_claim(
     monkeypatch.setattr(comms_tasks, "feature_task_files", slow_read)
     releases: list = []
 
+    refusals: list = []
+
     def start() -> None:
         refusal, release = goal_claims.claim(_conn(), goal, SCOPE, "", executor)
-        assert refusal is None
+        refusals.append(refusal and refusal["reason"])
         releases.append(release)
 
     threads = [threading.Thread(target=start) for _ in range(2)]
@@ -316,9 +318,38 @@ def test_two_simultaneous_starts_of_a_goal_give_only_one_the_claim(
     for thread in threads:
         thread.join(30)
 
+    assert sorted(refusals, key=str) == [None, "board_busy"]
     dropped = []
     for release in releases:
         file_claims.register(goal, ["src/a.py"])
         release()
         dropped.append(goal not in file_claims.active())
     assert sorted(dropped) == [False, True]
+
+
+@pytest.mark.parametrize("executor", ["team", "loop"])
+def test_a_duplicate_start_of_a_running_goal_never_runs_without_a_claim(held, executor):
+    """The duplicate wins the board lock (no run holds it), so only the claim can stop it."""
+    from sky_tower_orchestrator.supervisor.goal_executor import start_goal_run
+
+    goal = _goal(["src/x.py"])
+    one = HeldTeam(goal)
+    held.append(one)
+    assert one.out.get("ok"), one.out
+
+    started: list = []
+
+    def start(**kwargs):
+        started.append(kwargs)
+        return types.SimpleNamespace(run_id="dup", status="running")
+
+    dup = start_goal_run(goal, executor_override=executor, start_fn=start)
+    assert dup.get("ok") is False and dup.get("reason") == "board_busy", dup
+    assert not started
+    assert file_claims.active() == {goal: ["src/x.py"]}
+
+
+def test_claims_everything_says_whether_a_file_list_claims_all_files():
+    for files in (None, [], ["  "], ["."], ["/"], ["src/a.py", "./"], ["*"]):
+        assert file_claims.claims_everything(files), files
+    assert not file_claims.claims_everything(["src/a.py", "src/api/"])

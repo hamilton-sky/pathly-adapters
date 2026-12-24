@@ -103,8 +103,8 @@ def _busy_run(make_run) -> Run:
     run.place("aaaa", text="Add the parser endpoint\nwith more detail below")
     run.place("bbbb", text="x" * 120)
     run.place("cccc", worktree=True, text="Rename shared helpers")
-    run.place("dddd", worktree=True)
-    run.place("eeee", worktree=True)
+    run.place("dddd", worktree=True, text="Split the parser\nwith notes")
+    run.place("eeee", worktree=True, text="y" * 120)
     run.queue("dddd", merging=True)
     run.queue("eeee")
     return run
@@ -138,8 +138,8 @@ def test_a_live_fan_out_run_shows_running_tasks_and_the_merge_queue(client, make
         },
     ]
     assert view["merge_queue"] == [
-        {"task_id": "dddd", "state": "merging"},
-        {"task_id": "eeee", "state": "waiting"},
+        {"task_id": "dddd", "text": "Split the parser", "state": "merging"},
+        {"task_id": "eeee", "text": "y" * 80, "state": "waiting"},
     ]
 
 

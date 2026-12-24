@@ -50,7 +50,14 @@ function detail(lanes: RunDetailLanes | null): RunDetail {
 }
 
 const page = (): JSX.Element => <RunDetailPage runId="run-1" onBack={() => {}} />
-const lanesTab = (): HTMLElement | null => screen.queryByRole('button', { name: /^Lanes/ })
+const lanesTab = (): HTMLElement | null => screen.queryByRole('tab', { name: /^Lanes/ })
+
+const stagesTab = (): HTMLElement => screen.getByRole('tab', { name: /^Stages/ })
+const selected = (): (string | null)[] =>
+  screen
+    .getAllByRole('tab')
+    .filter((tab) => tab.getAttribute('aria-selected') === 'true')
+    .map((tab) => tab.textContent)
 
 describe('RunDetailPage lanes tab', () => {
   beforeEach(() => {
@@ -82,6 +89,50 @@ describe('RunDetailPage lanes tab', () => {
 
     expect(lanesTab()).toBeNull()
     expect(screen.queryByText('2 of 4 workers')).toBeNull()
-    expect(screen.getByRole('button', { name: /^Stages/ }).hasAttribute('data-active')).toBe(true)
+    expect(stagesTab().hasAttribute('data-active')).toBe(true)
+  })
+
+  it('says which tab is selected', () => {
+    render(page())
+
+    expect(screen.getByRole('tablist')).toBeTruthy()
+    expect(selected()).toEqual(['Stages'])
+    fireEvent.click(lanesTab() as HTMLElement)
+
+    expect(selected()).toEqual(['Lanes2'])
+  })
+
+  it('moves focus to Stages when the focused Lanes tab goes away', () => {
+    const view = render(page())
+    lanesTab()?.focus()
+    fireEvent.click(lanesTab() as HTMLElement)
+
+    state.detail = detail(null)
+    view.rerender(page())
+
+    expect(document.activeElement).toBe(stagesTab())
+  })
+
+  it('moves focus to the tab still selected when an unselected Lanes tab goes away', () => {
+    const view = render(page())
+    fireEvent.click(screen.getByRole('tab', { name: /^Cost/ }))
+    lanesTab()?.focus()
+
+    state.detail = detail(null)
+    view.rerender(page())
+
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: /^Cost/ }))
+  })
+
+  it('leaves focus where it is when the lanes end and their tab was not focused', () => {
+    const view = render(page())
+    fireEvent.click(lanesTab() as HTMLElement)
+    const back = screen.getByRole('button', { name: /Monitor/ })
+    back.focus()
+
+    state.detail = detail(null)
+    view.rerender(page())
+
+    expect(document.activeElement).toBe(back)
   })
 })
