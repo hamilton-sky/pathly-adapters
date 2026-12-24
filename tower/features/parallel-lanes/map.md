@@ -146,3 +146,4 @@ no:cacheprovider` passes in full.
 - 18 — `lanes.setup` (`supervisor/lane_setup.py`) runs in each new task and integration worktree and in `verify.build`'s temporary checkout (`lane_build.py`); a failure or a git-visible leftover parks `lane_setup`; `lane_registry.refused` returns `{kind, reason, ...}`
 - 17 (Part A) — the living docs describe parallel lanes; (Part B) stays open on three bugs: the supervisor's info/exclude write is charged to a shared task, and two lane-isolation serialisations (ticket Answer, Attempt 1)
 - 17 (bug fixes) — every drain writes the `info/exclude` line before any task starts; in `lane` a task with no `files` runs alone (`lane_groups.derive_exclusive`) and `max_concurrency` counts running lanes; Part B passes (full suite left to CI)
+- 20 resolved: resumed and retried runs remove their lanes; an aborted run spawns, cuts, proves and merges nothing new (abort_gate); lanes never `git worktree prune`.
