@@ -21,7 +21,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_consult_start_for_real.py` | chief-autopilot-round-two 19: a server-routed consult starts for real, on the asking run's | 8 |
 | `test_fan_out.py` | supervisor/fan_out.py — the DAG scheduler as an FSM stage executor (fan-out Phase C) | 19 |
 | `test_fan_out_blocked.py` | A parallel state whose tasks are all parked or blocked has nothing ready: it drains, and | 3 |
-| `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 9 |
+| `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 10 |
 | `test_fsm_port_config.py` | SKY_TOWER_FSM_HTTP_PORT reaches every caller, so Sky Tower can run beside another server on 8765 | 7 |
 | `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 9 |
 | `test_isolation.py` | Tests for supervisor/isolation.py — LaneIsolation workspace seam | 11 |
