@@ -11,8 +11,9 @@ supervisor, not an agent:
    worktree), less the board home and the builder's own writes it does not declare, with the
    integration commit the worktree was cut from as parent, and points the branch
    ``tower/<goal>/<task>`` at it (nothing changed: nothing to merge, the task succeeds);
-3. joins the goal's merge queue (``waiting``) and takes the goal's merge lock (``merging``), so
-   one task of a goal merges at a time;
+3. joins the goal's merge queue (``waiting``) and takes the goal's merge lock and the
+   integration worktree's (``merging``), so one task of a goal merges at a time; a run with no
+   goal has a queue and lock of its own (:func:`queue_key`);
 4. checks, under the drain's worktree lock, that the integration head is the one it last
    vouched for (``lane_registry.head_moved``; else the run parks at once);
 5. merges with plumbing (``lane_git.sealed``: no hook or merge driver an agent planted runs):
@@ -37,6 +38,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from contextlib import nullcontext
 from typing import Any, Callable, Optional
 
@@ -62,6 +64,18 @@ MOVED = (
     "the run is parked for a person to look at it."
 )
 _TRIES = 3  # merges redone on a head an acquire refreshed during ``verify.build``
+# realpath(integration worktree) -> its merge lock. Goal-less runs queue per run but share the
+# ``nogoal`` integration worktree of their project.
+_folder_locks: dict[str, threading.Lock] = {}
+
+
+def queue_key(goal_id: str, run_id: str) -> str:
+    """The merge queue and lock of ``goal_id``; of the FSM run when it has no goal."""
+    return goal_id or f"run:{run_id}"
+
+
+def _folder_lock(integrate: str) -> threading.Lock:
+    return _folder_locks.setdefault(os.path.realpath(integrate), threading.Lock())
 
 
 def _branch(goal_id: str, task_id: str) -> str:
@@ -218,8 +232,9 @@ def _merge(state: Any, run_id: str, placement: dict, outcome: Any, isolation) ->
         why = "the merge did not finish"
         # The drain's worktree lock also guards the integration worktree's refresh.
         lock = getattr(worktree, "_lock", None) or nullcontext()
-        with lane_registry.join_merge_queue(goal_id, task_id):
-            lane_registry.merging(goal_id, task_id)
+        queue = queue_key(goal_id, _run_id_of(state, placement))
+        with lane_registry.join_merge_queue(queue, task_id), _folder_lock(integrate):
+            lane_registry.merging(queue, task_id)
             try:
                 why, moved = _into(
                     integrate, target, base_ref, lock, commit, branch, task_id
@@ -232,7 +247,7 @@ def _merge(state: Any, run_id: str, placement: dict, outcome: Any, isolation) ->
                 )
             finally:
                 result = "merged" if why is None else "failed"
-                lane_registry.leave_merge_queue(goal_id, task_id, result)
+                lane_registry.leave_merge_queue(queue, task_id, result)
     if why is None:
         lane_registry.merge_passed(goal_id, task_id)
         return outcome

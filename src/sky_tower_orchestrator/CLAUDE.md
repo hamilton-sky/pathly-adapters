@@ -1740,8 +1740,10 @@ sky_tower_orchestrator/
                            #   `waiting` keeps only still_waiting tasks; a waiting task freed during the
                            #   deadlock check is restored and drained (chief-autopilot-round-two 06).
     fan_out_frontier.py    # which board/scope a stage drains, and nothing_to_drain (a parallel
-                           #   state with no ready task and no unlanded merged work runs its
-                           #   one agent; never goal-loop)
+                           #   state with no ready, blocked or pending task and no unlanded
+                           #   merged work runs its one agent; never goal-loop); parked_waits
+                           #   adds tasks parked earlier to a drain's `waiting`, so the run ends
+                           #   waiting_for_answer instead of handing them to a builder
     fan_out_isolation.py   # _resolve_isolation: parallel_states entry -> isolation strategy
     spawn_window.py        # observe — wraps the single-path spawns (run_stage's and the feedback
                            #   spawn): a SPAWN_WINDOW event (role, tree + HEAD before/after) when
@@ -1788,7 +1790,8 @@ sky_tower_orchestrator/
     isolation.py           # the Isolation protocol, TaskWorkspace, LaneIsolation and
                            #   SerialIsolation; WorktreeIsolation / MixedIsolation resolve lazily
     file_claims.py         # file-claim registry keyed by goal id: goals of one project check
-                           #   each other (goal_claims); MixedIsolation reads the active claims
+                           #   each other (goal_claims; claim_if_absent: one of two simultaneous
+                           #   starts wins); MixedIsolation reads the active claims and ahead_of
     goal_claims.py         # the goal claim gate and the goal run's end hook (lane_cleanup) —
                            #   see "Parallel lanes"
     lane_partition.py      # AuditedLaneIsolation (server-derived lanes) and
@@ -3552,7 +3555,7 @@ task builds in its own worktree when it declares no `files`, its text has a line
 worktree`, its `files` overlap a ready or running task or another goal's active claim or a path
 the integration branch changed and has not landed, or it depends on a worktree task that has not
 landed. A project that is not a git repository with a commit has no worktrees: overlapping tasks
-then run in the shared tree one group at a time.
+then run in the shared tree one group at a time (a task with no `files` alone).
 
 | Module | Job |
 |---|---|
@@ -3570,7 +3573,9 @@ then run in the shared tree one group at a time.
 | `lane_view.py` | the `lanes` field of `GET /runs/<run_id>` |
 
 **Proof and merge.** A worktree task is proven in its worktree, then `lane_merge` merges it, one
-task of a goal at a time. The supervisor builds the task commit from the proven tree (never the
+task of a goal at a time. A run with no goal has a merge queue and lock of its own
+(`lane_merge.queue_key`); merges into one integration worktree (which the goal-less runs of a
+project share) still go one at a time. The supervisor builds the task commit from the proven tree (never the
 agent's refs), checks that the integration head is the one it last vouched for (`lane_registry`;
 `lane_merge.guard` watches each acquire, so a head moved outside the supervisor parks the run),
 merges with sealed plumbing and runs `verify.build` (when set) in a fresh `tower-build-*` checkout
@@ -3599,7 +3604,10 @@ escalation on the goal's board); resume with `POST /runner/resume-parked {"topic
 `serialize_feature_builds: false` turns the gate off). `single`/`team` goals that overlap are
 refused `project_busy` with `holder` = the other goal; `loop` goals register without the check,
 are never refused for overlap (their tasks go to worktrees instead), and may start beside another
-goal's running `single` board run.
+goal's running `single` board run. On a project with no worktrees, a task that overlaps the claim of
+a goal that claimed earlier waits until that claim is released (only earlier claims, so two goals
+never wait on each other) and is not recorded as running until then; lanes there come from
+`derive_exclusive`, as in `lane`.
 
 **Cleanup.** A clean landing, and a run that ends `done`, `error` or `aborted`, removes the goal's
 lane worktrees, `tower/<goal>/*` branches and base ref (a resumed or retried run does the same,

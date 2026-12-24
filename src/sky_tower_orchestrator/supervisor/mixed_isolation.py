@@ -13,9 +13,12 @@ worktree and has not landed. Else it builds in the shared tree
 Worktrees let overlapping tasks run at once, so :meth:`assign_lanes` gives every task its own lane.
 When the project cannot have worktrees (not a git repo with a commit, or git failing to make one:
 ``WorktreeUnavailable``), the reason is logged once and the overlap groups of ``lane_groups`` take
-over for the rest of the drain, so tasks that would have needed a worktree run in the shared tree
-one group at a time; a task already placed in the shared tree beside an overlapping one (the round
-the failure showed up, or another goal's task) waits in :meth:`wait_turn` until that one is done.
+over for the rest of the drain (``derive_exclusive``: a task with no ``files`` runs alone), so tasks
+that would have needed a worktree run in the shared tree one group at a time; a task already placed
+in the shared tree beside an overlapping one (the round the failure showed up, or another goal's
+task) waits in :meth:`wait_turn` until that one is done. There, a task that overlaps the file claim
+of a goal that claimed before this one (``file_claims.ahead_of``) is not placed at all until that
+claim is released; :meth:`wait_turn` waits for that first.
 The shared-tree decision is recorded atomically (``lane_registry.claim_shared``), so two goals'
 schedulers never both place overlapping tasks there.
 When the integration refresh conflicts (``LaneMergeConflict``) or ``lanes.setup`` fails
@@ -29,6 +32,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from typing import Any, Optional
 
 from . import file_claims, lane_groups, lane_registry, lane_setup
@@ -82,6 +86,8 @@ class MixedIsolation:
         self._leases: dict[str, tuple[str, str]] = (
             {}
         )  # task id -> (registry key, place)
+        # registry key -> the shared placement not yet recorded: it waits for a claim
+        self._claimed_away: dict[str, dict] = {}
 
     # ── lanes and concurrency ────────────────────────────────────────────────
 
@@ -104,7 +110,7 @@ class MixedIsolation:
                 f"{self._root} is not a git repository with a commit"
             )
         if self._unavailable is not None:
-            return lane_groups.derive(ready, running)
+            return lane_groups.derive_exclusive(ready, running)
         lanes = {t["id"]: t["id"] for t in ready}
         for task in running:
             lanes[task["id"]] = str(task.get("run_lane") or task["id"])
@@ -124,6 +130,10 @@ class MixedIsolation:
         # Every other goal's active claim is a running footprint in the shared tree (Story 6).
         footprints += list(file_claims.active(exclude_key=self._goal_id).values())
         return any(file_claims.overlaps(files, other) for other in footprints)
+
+    def _claim_blocks(self, files: list[str]) -> bool:
+        ahead = file_claims.ahead_of(self._goal_id)
+        return any(file_claims.overlaps(files, other) for other in ahead)
 
     def _worktree_reason(self, task: dict, root: str) -> str:
         """Why ``task`` needs its own worktree, or "" for the shared tree."""
@@ -159,7 +169,7 @@ class MixedIsolation:
         key = sched_run_id(task_id, int(task.get("attempts") or 0))
         if self._worktree is None:
             self._worktree = WorktreeIsolation(self._goal_id, root, self._max_workers)
-        placement = {
+        placement: dict[str, Any] = {
             "run_id": run_id,
             "project_root": root,
             "goal_id": self._goal_id,
@@ -173,7 +183,10 @@ class MixedIsolation:
         reason = "" if self._unavailable else self._worktree_reason(task, root)
         # Deciding "the shared tree" and recording it is one atomic step in the registry, so
         # another goal's scheduler cannot place an overlapping task there in between.
-        if not reason and lane_registry.claim_shared(key, placement):
+        blocked = self._unavailable is not None and self._claim_blocks(
+            placement["files"]
+        )
+        if not reason and not blocked and lane_registry.claim_shared(key, placement):
             return self._lease(task_id, key, lane_registry.SHARED, task, state)
         if self._unavailable is None:
             try:
@@ -192,7 +205,12 @@ class MixedIsolation:
                 return ws
         # The shared tree without a worktree to fall back on: the task waits in ``wait_turn``
         # (on its worker thread) until every overlapping task placed there before it is done.
-        lane_registry.add(key, placement)
+        # One that another goal's claim blocks is recorded only once that claim is gone, so
+        # that goal's own tasks never wait on it.
+        if self._unavailable is not None and self._claim_blocks(placement["files"]):
+            self._claimed_away[key] = placement
+        else:
+            lane_registry.add(key, placement)
         return self._lease(task_id, key, lane_registry.SHARED, task, state)
 
     def _lease(
@@ -202,14 +220,38 @@ class MixedIsolation:
         return self._shared.acquire(task, state)
 
     def wait_turn(self, ws: TaskWorkspace, stop=None) -> bool:
-        """Called on the task's worker thread before the spawn: wait while an overlapping task
-        placed in the shared tree before it runs. False when ``stop()`` asked to stop.
+        """Called on the task's worker thread before the spawn: wait while an earlier goal's
+        claim overlaps it, then while an overlapping task placed in the shared tree before it
+        runs. False when ``stop()`` asked to stop or the lease was released meanwhile.
         """
         key, _place = self._leases.get(ws.lease_id, ("", ""))
+        if key in self._claimed_away and not self._wait_claims(ws.lease_id, key, stop):
+            return False
         return lane_registry.wait_turn(key, stop) if key else True
+
+    def _wait_claims(self, task_id: str, key: str, stop, poll: float = 0.5) -> bool:
+        """Wait until no earlier claim overlaps the task, then record its placement."""
+        placement = self._claimed_away.get(key)
+        while placement is not None:
+            if stop is not None and stop():
+                return False
+            if self._leases.get(task_id, ("", ""))[0] != key:
+                return False
+            if not self._claim_blocks(placement["files"]):
+                break
+            time.sleep(poll)
+        if placement is None:
+            return False
+        lane_registry.add(key, placement)
+        # A release between the check above and the add would leave the placement behind.
+        if self._leases.get(task_id, ("", ""))[0] != key:
+            lane_registry.remove(key)
+            return False
+        return True
 
     def release(self, ws: TaskWorkspace, *, success: bool) -> None:
         key, place = self._leases.pop(ws.lease_id, ("", lane_registry.SHARED))
+        self._claimed_away.pop(key, None)
         if key:
             lane_registry.remove(key)
         if place == lane_registry.WORKTREE and self._worktree is not None:

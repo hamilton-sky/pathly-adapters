@@ -72,6 +72,37 @@ def register(key: str, files) -> None:
         _claims[key] = want
 
 
+def claim_if_absent(key: str, files, *, check_overlap: bool) -> tuple[bool, str | None]:
+    """:func:`try_claim` (``check_overlap``) or :func:`register` for a ``key`` that holds no
+    claim yet, as one step: of two simultaneous starts of one goal only one gets ``True``.
+
+    ``(True, None)`` the claim is registered; ``(False, None)`` ``key`` already holds one,
+    which is left as it is; ``(False, holder)`` ``holder``'s claim overlaps.
+    """
+    want = _norm(files)
+    with _lock:
+        if key in _claims:
+            return False, None
+        if check_overlap:
+            for other, ofiles in _claims.items():
+                if any(_pair_overlap(x, y) for x in want for y in ofiles):
+                    return False, other
+        _claims[key] = want
+        return True, None
+
+
+def ahead_of(key: str) -> list[list[str]]:
+    """The files of each claim registered before ``key``'s (of every claim when ``key`` holds
+    none). Waiting only for these keeps two goals from waiting on each other."""
+    with _lock:
+        found: list[list[str]] = []
+        for other, files in _claims.items():
+            if other == key:
+                break
+            found.append(sorted(files))
+        return found
+
+
 def release(key: str) -> None:
     """Drop ``key``'s claim (a key is a goal id; idempotent)."""
     with _lock:

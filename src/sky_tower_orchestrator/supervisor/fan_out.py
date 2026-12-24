@@ -37,7 +37,12 @@ from __future__ import annotations
 import logging
 from typing import Callable, Optional
 
-from .fan_out_frontier import _frontier_scope, _goal_board, nothing_to_drain
+from .fan_out_frontier import (
+    _frontier_scope,
+    _goal_board,
+    nothing_to_drain,
+    parked_waits,
+)
 from .fan_out_isolation import (
     _resolve_isolation,
 )  # re-exported: tests import it from here
@@ -246,6 +251,8 @@ def _drain(
         )
 
     drained, tracker = _drain_once()
+    known = list(drained.get("waiting") or [])
+    drained["waiting"] = known + [t for t in parked_waits(state) if t not in known]
     # A task freed by an answer during the drain's deadlock check is pending, not deadlocked.
     restored = _restore_freed(drained, drained.get("waiting") or [], board, scope)
     while (drained.get("waiting") or restored) and not tracker.exceeded():

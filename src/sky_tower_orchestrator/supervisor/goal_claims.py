@@ -102,11 +102,11 @@ def claim(
         # The goal is already running (a duplicate start): its claim belongs to that run.
         return None, _noop
     files = feature_task_files(conn, scope, goal_id) if scope else set()
-    if executor == "loop":
-        file_claims.register(goal_id, files)
-        holder = None
-    else:
-        holder = file_claims.try_claim(goal_id, files)
+    claimed, holder = file_claims.claim_if_absent(
+        goal_id, files, check_overlap=executor != "loop"
+    )
+    if not claimed and holder is None:
+        return None, _noop  # another start of this goal claimed in between
     if holder is not None:
         where = f" in {project_root!r}" if project_root else ""
         return {
