@@ -336,3 +336,53 @@ def test_an_aborted_run_whose_spawn_was_refused_ends_aborted(
     finally:
         with _lock:
             _registry.pop(topic, None)
+
+
+def test_an_abort_before_the_first_claim_deadlocks_nothing(tmp_path: Path):
+    """Review round 1: an abort that lands between the loop's top check and the first claim
+    ends the loop as aborted; it never runs deadlock detection, which would block the
+    goal's pending tasks."""
+    state = _state(tmp_path / "project", "feat-early")
+    first = _task("feat-early", "first")
+    second = _task("feat-early", "second")
+    calls = {"n": 0}
+
+    def abort_check() -> bool:
+        calls["n"] += 1
+        if calls["n"] > 1:  # false at the top of the loop, true at the first claim
+            state._abort_flag = True
+        return state._abort_flag
+
+    result = scheduler_loop(
+        state,
+        "feature",
+        "feat-early",
+        isolation=LaneIsolation(),
+        spawn_fn=lambda *a: {},
+        abort_check=abort_check,
+    )
+
+    assert not result.get("deadlocked"), result
+    assert {_status(first), _status(second)} == {"pending"}
+
+
+def test_a_spawn_refused_by_the_abort_settles_its_row_as_error(tmp_path: Path):
+    """Review round 1: the refused spawn's run_history row is not left reading done."""
+    from sky_tower_orchestrator.db.connection import get_db
+    from sky_tower_orchestrator.db.queries.run_history import upsert_run
+    from sky_tower_orchestrator.supervisor import abort_gate
+
+    state = _state(tmp_path / "project", "feat-row")
+    state._abort_flag = True
+    run_id = "sched-row#1"
+    upsert_run(get_db(), state.project_root, "feat-row", run_id, "running")
+
+    with pytest.raises(RuntimeError):
+        abort_gate.claim_tab(state, run_id, "tab-row", ("feature", "feat-row"))
+
+    row = (
+        get_db()
+        .execute("SELECT status FROM run_history WHERE run_id=?", (run_id,))
+        .fetchone()
+    )
+    assert row is not None and row[0] == "error", row and tuple(row)
