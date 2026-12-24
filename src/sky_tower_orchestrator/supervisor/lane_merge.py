@@ -48,7 +48,7 @@ from sky_tower_orchestrator.proof import tree
 
 from . import abort_gate, lane_git, lane_refresh, lane_registry, lane_setup
 from . import lane_workspace
-from .file_claims import WILDCARD, _norm
+from .file_claims import claims_everything
 from .lane_build import build, stderr
 from .scheduler import _outcome_is_failure
 from .spawn_window import _storage_path
@@ -277,7 +277,7 @@ class _Watch:
         if since is None or not self.before:
             return []
         declared = self.running + since
-        if any(WILDCARD in _norm(files) for files in declared):
+        if any(claims_everything(files) for files in declared):
             return []
         covering = {path for files in declared for path in files}
         after = tree.snapshot(self.root)

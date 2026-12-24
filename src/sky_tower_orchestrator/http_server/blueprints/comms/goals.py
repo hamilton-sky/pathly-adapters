@@ -184,7 +184,7 @@ def comms_goals_refs_coverage():
 def comms_goals_stop():
     """Stop the executor running for a goal."""
     try:
-        from sky_tower_orchestrator.supervisor import board_lock, get_run
+        from sky_tower_orchestrator.supervisor import board_lock, get_run, goal_stop
         from sky_tower_orchestrator.db.connection import get_db as _get_db
         from ....runner.provenance import post_system as _post_message
 
@@ -207,9 +207,9 @@ def comms_goals_stop():
         scope = row["scope"] or ""
         stopped = False
         how = None
-        run_id = None
+        kind, target = goal_stop.own_run(goal_id, board, scope)
+        run_id = target if kind == "board_run" else None
 
-        run_id = board_lock.holder(board, scope)
         if run_id:
             tab_id = f"runner-{run_id[-10:]}"
             try:
@@ -229,19 +229,13 @@ def comms_goals_stop():
             board_lock.release(board, scope, run_id)
             stopped = True
             how = "board_run"
-        else:
-            from sky_tower_orchestrator.supervisor import registry as _reg
+        elif kind == "fsm":
+            from sky_tower_orchestrator.supervisor.api import abort_run
 
-            # By GOAL, not by scope: a goal's FSM run is registered under its own
-            # board-nested topic (features/<f>/goals/<slug>), so a scope lookup misses it.
-            topic, st = _reg.find_active_run_for_goal(goal_id, scope)
-            if st is not None and st.status in _reg.ACTIVE_STATUSES:
-                from sky_tower_orchestrator.supervisor.api import abort_run
-
-                # announced=True: this route posts "stopped" itself — no double-announce.
-                abort_run(topic, announced=True)
-                stopped = True
-                how = "fsm"
+            # announced=True: this route posts "stopped" itself — no double-announce.
+            abort_run(target, announced=True)
+            stopped = True
+            how = "fsm"
 
         if stopped:
             try:

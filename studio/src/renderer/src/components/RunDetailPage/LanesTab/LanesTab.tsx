@@ -56,6 +56,7 @@ export function LanesTab({ lanes }: Props): JSX.Element {
               <li key={entry.task_id} className={s.item}>
                 <span className={s.badge} data-state={entry.state}>{entry.state}</span>
                 <span className={s.id}>{shortId(entry.task_id)}</span>
+                <span className={s.text}>{entry.text}</span>
               </li>
             ))}
           </ul>

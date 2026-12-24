@@ -150,3 +150,4 @@ no:cacheprovider` passes in full.
 - 21 resolved: without worktrees mixed uses derive_exclusive and waits for an earlier goal's claim; goal claim is atomic; goal-less merges queue per run; parked or blocked tasks start no builder.
 - 22 resolved: refresh merge sealed (`lane_refresh`), verify.build refuses outside symlinks, a restart parks unlanded work `lane_landing`.
 - 23 resolved: files naming the root mean everything; lanes.setup runs off the scheduler thread without the worktree lock, once per worktree, and its git config is not charged to footprints.
+- 24 resolved: a duplicate goal start is refused `board_busy`, goals/stop stops only the goal's own run (`goal_stop`), merge-queue rows carry text, run page tabs are ARIA tabs, CI runs the acceptance folder.

@@ -470,7 +470,7 @@ POST /comms/run/stop        ← stop a board run
 POST /comms/agent-context   ← board context block for prompt injection
 GET  /comms/goals           ← list goals + per-goal task-DAG rollup (read-model; symmetric partner to the goals write routes)
 POST /comms/goals/run       ← dispatch a goal's task-DAG to its executor (single|loop|team)
-POST /comms/goals/stop      ← stop a running goal (releases lock / aborts FSM run)
+POST /comms/goals/stop      ← stop the goal's own run, never another goal's (supervisor/goal_stop.py): releases its board lock / aborts its FSM run
 POST /comms/goals/decompose ← decompose a goal into a task-DAG (planner|consultation)
 GET  /comms/goals/refs-coverage ← per-goal context_refs coverage stats
 POST /comms/features/decompose ← decompose a feature board into a goal task-DAG (feature-consultation flow)
@@ -1794,6 +1794,7 @@ sky_tower_orchestrator/
                            #   starts wins); MixedIsolation reads the active claims and ahead_of
     goal_claims.py         # the goal claim gate and the goal run's end hook (lane_cleanup) —
                            #   see "Parallel lanes"
+    goal_stop.py           # which run /comms/goals/stop stops for a goal (its own)
     lane_partition.py      # AuditedLaneIsolation (server-derived lanes) and
                            #   audit_lane_partition, now a read-only report
     task_footprint.py, lane_groups.py, lane_workspace.py, lane_git.py, worktree_isolation.py,
@@ -3223,13 +3224,13 @@ and joins — `BUILDING` fans out over the ready tasks, waits for all, then tran
 `fsm_state.current` stays the scalar `"BUILDING"` throughout, so the DB stays the authority and
 the gates keep running exactly where they do now, at the transition.
 
-Most of the machinery for that is already built and merely pinned off: `scheduler.py` has real
+*(As of that design. Parallelism is on since Phase D, below, and "Parallel lanes".)* Most of the
+machinery for that was already built and merely pinned off: `scheduler.py` has real
 thread fan-out with a completion queue, `isolation.py` has `LaneIsolation`
 (`max_concurrency = len(ready_lanes)`), `file_claims.py` guards collisions, `depends_on` is the
-graph, and `task_retry.py` handles per-task retry and deadlocks. **`LaneIsolation` is
-instantiated nowhere in production** — every caller uses `SerialIsolation`, whose only job is to
-force `max_concurrency` to 1, and whose own docstring says flipping to parallel is just swapping
-it back.
+graph, and `task_retry.py` handles per-task retry and deadlocks. **`LaneIsolation` was then
+instantiated nowhere in production** — every caller used `SerialIsolation`, whose only job is to
+force `max_concurrency` to 1.
 
 So the real gap is architectural, not capability: `scheduler_loop` is wired as a rival ENGINE
 (`goal_executor._run_loop`, a peer of `orchestrator._loop`) instead of as the fan-out executor
@@ -3318,18 +3319,16 @@ executing a stage:
 check, the `STATE.json` export, the `tower-*` CLI and Studio's flow editor are all untouched. The
 FSM keeps flow, states, gates and transitions; the scheduler owns only "run these N ready tasks".
 
-**Behaviour is byte-identical, deliberately.** `_resolve_isolation` pins `SerialIsolation`
-*regardless* of the YAML's `isolation:` value — an `isolation: lane` entry is honoured as intent
-and **logged**, not obeyed — so a parallel state still drains one task at a time. Turning
-concurrency on is Phase D's single swap, gated on a real Phase-C run and on tasks declaring
-accurate file footprints (`file_claims.py` only guards collisions it can see).
+**At Phase C behaviour was byte-identical, deliberately:** `_resolve_isolation` pinned
+`SerialIsolation` whatever the YAML's `isolation:` value, so a parallel state drained one task at a
+time. Phase D (below) replaced the pin; today the YAML value is obeyed.
 
 Fan-out semantics, as implemented:
 
 | Concern | Behaviour |
 |---|---|
 | Frontier | `get_ready_tasks(board="feature", scope=state.topic, goal_id=state.goal_id or None)` — the SAME `(board, scope)` pair `orchestrator_stage.py` posts to `complete_stage`, so the fan-out and `require_tasks_done` cannot disagree about which tasks are this stage's |
-| Isolation | `SerialIsolation()` always (Phase C); the requested strategy is logged |
+| Isolation | from the YAML (`fan_out_isolation`, table under Phase D); `SerialIsolation()` only for `isolation: serial` |
 | Spawn | `_run_stage_via_terminal` wrapped by `cost_cap.CostCapTracker.wrap`, exactly as `goal_executor._run_loop` does; `session=None`, `autonomy` threaded from the stage |
 | Abort | the FSM's own `_abort_flag` **or** `tracker.exceeded()`, folded into `scheduler_loop`'s existing `abort_check` |
 | Merge | summed `cost_usd` (from the tracker's new `total` property — never re-summed), `session_id=None`, `outcome="failed"` if any task escalated **or** deadlocked |
@@ -3618,10 +3617,13 @@ escalation on the goal's board); resume with `POST /runner/resume-parked {"topic
 `serialize_feature_builds: false` turns the gate off). `single`/`team` goals that overlap are
 refused `project_busy` with `holder` = the other goal; `loop` goals register without the check,
 are never refused for overlap (their tasks go to worktrees instead), and may start beside another
-goal's running `single` board run. On a project with no worktrees, a task that overlaps the claim of
+goal's running `single` board run. A second start of a goal that is already running is refused
+`board_busy` (a restart in the moment between a run's end and the release of its claim waits for the
+release instead). Stopping a goal stops only its own run (`goal_stop.own_run`), even while another
+goal's `single` run holds the board lock. On a project with no worktrees, a task that overlaps the claim of
 a goal that claimed earlier waits until that claim is released (only earlier claims, so two goals
 never wait on each other) and is not recorded as running until then; lanes there come from
-`derive_exclusive`, as in `lane`.
+`derive_exclusive`, as in `lane`. Such a wait is logged once per task.
 
 **Cleanup.** A clean landing, and a run that ends `done`, `error` or `aborted`, removes the goal's
 lane worktrees, `tower/<goal>/*` branches and base ref (a resumed or retried run does the same,
@@ -3646,7 +3648,7 @@ run's `lane_registry.workers` entry is dropped when the run ends.
 
 **Read model.** `GET /runs/<run_id>` has `lanes`: `null` with no live fan-out, else
 `{max_workers, running: [{task_id, text, place: "shared"|"worktree", path, branch}], merge_queue:
-[{task_id, state: "waiting"|"merging"}]}`; a chief's run token may read it. A task that is
+[{task_id, text, state: "waiting"|"merging"}]}`; a chief's run token may read it. A task that is
 merging, waiting its turn or refused is not in `running`.
 
 ## Visible runner (supervisor/)

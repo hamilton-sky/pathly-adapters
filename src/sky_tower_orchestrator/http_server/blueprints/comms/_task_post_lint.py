@@ -79,11 +79,11 @@ def decompose_refusal(
 
 def _declares_files(files) -> bool:
     """True when ``files`` is a list that, normalised like the scheduler's claims
-    (``file_claims._norm``), is not the WILDCARD: no non-blank string, or any ``*``
+    (``file_claims.claims_everything``), is not everything: no non-blank string, or any ``*``
     entry, claims every file and so overlaps every other task."""
-    from sky_tower_orchestrator.supervisor.file_claims import WILDCARD, _norm
+    from sky_tower_orchestrator.supervisor.file_claims import claims_everything
 
-    return isinstance(files, list) and WILDCARD not in _norm(files)
+    return isinstance(files, list) and not claims_everything(files)
 
 
 def edit_refusal(conn, identity, message_id: str, text: str) -> dict | None:

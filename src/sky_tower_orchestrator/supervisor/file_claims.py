@@ -32,6 +32,12 @@ def _norm(files) -> set[str]:
     return out or {WILDCARD}
 
 
+def claims_everything(files) -> bool:
+    """True when a claim of ``files`` overlaps every other claim: no file is declared (absent,
+    empty or blank), or an entry names the root or is the WILDCARD."""
+    return WILDCARD in _norm(files)
+
+
 def _pair_overlap(a: str, b: str) -> bool:
     if a == WILDCARD or b == WILDCARD or a == b:
         return True

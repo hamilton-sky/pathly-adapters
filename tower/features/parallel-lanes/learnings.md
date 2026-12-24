@@ -30,3 +30,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (18) `verify.build` runs in a `tower-build-*` checkout, not the integration worktree: whatever must be present for the build has to be put there (`lane_build.py`). The `integrate` folder name is 9 characters, so do not cut it to 8 in a test helper.
 - (17) The lanes fixtures must stub `runner.embeddings.embed` too (no network here); `.git/info/exclude` pre-seeded with `.sky-tower/lanes/` hides the supervisor's own footprint bug, so do not seed it in a test.
 - (23) `scheduler_loop` blocks on its completion queue, so an abort is seen only when a worker returns: anything slow on a worker thread must watch the `stop` it is handed.
+- (24) A run's status reads ended before its `on_done` has released the goal claim; anything that restarts a goal must allow for that window.

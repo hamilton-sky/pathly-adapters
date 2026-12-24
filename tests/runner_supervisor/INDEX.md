@@ -23,7 +23,7 @@ Runner control loop, supervisor, spawn channel, lane/worktree isolation, file-cl
 | `test_fan_out_blocked.py` | A parallel state whose tasks are all parked or blocked has nothing ready: it drains, and | 4 |
 | `test_file_claims.py` | Unit tests for the cross-feature file-claim overlap registry | 10 |
 | `test_fsm_port_config.py` | SKY_TOWER_FSM_HTTP_PORT reaches every caller, so Sky Tower can run beside another server on 8765 | 7 |
-| `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 11 |
+| `test_goal_claims.py` | Goal file claims are keyed by the goal, not the feature (parallel-lanes Story 6, Part A) | 12 |
 | `test_isolation.py` | Tests for supervisor/isolation.py — LaneIsolation workspace seam | 11 |
 | `test_no_live_fsm_server.py` | The test process never reaches the developer's FSM server, nor starts one | 5 |
 | `test_park_resume.py` | Tests for the human-checkpoint "parked" status and its resume path | 8 |

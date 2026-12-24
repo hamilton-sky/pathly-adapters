@@ -257,6 +257,10 @@ class MixedIsolation:
     def _wait_claims(self, task_id: str, key: str, stop, poll: float = 0.5) -> bool:
         """Wait until no earlier claim overlaps the task, then record its placement."""
         placement = self._claimed_away.get(key)
+        if placement is not None and self._claim_blocks(placement["files"]):
+            logger.info(
+                "mixed lanes: task %s waits for an earlier goal's claim", task_id
+            )
         while placement is not None:
             if stop is not None and stop():
                 return False
