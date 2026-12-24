@@ -127,6 +127,23 @@ def test_untracked_noise_does_not_stop_the_refresh(tmp_path, goal):
     assert _git(root, "show", f"{_integration(goal)}:src/later.py") == "later = 1\n"
 
 
+def test_a_tracked_file_rewritten_unchanged_does_not_stop_the_refresh(tmp_path, goal):
+    """Review round 1: a setup or generator that re-writes a committed file with the same bytes
+    (new mtime) is not a conflict: the sealed switch refreshes the index first, as merge did.
+    """
+    root, wt, state = _unit(tmp_path, goal)
+    _first_merge(wt, state, goal)
+    shared = Path(wt.integrate_dir) / "src" / "shared.py"
+    shared.write_bytes(shared.read_bytes())
+    later = shared.stat().st_mtime + 5
+    os.utime(shared, (later, later))
+    project = root / "src" / "shared.py"
+    project.write_text(project.read_text(encoding="utf-8") + "# project edit\n")
+
+    assert _second(wt, state, goal) == {"outcome": "success"}
+    assert "# project edit" in _git(root, "show", f"{_integration(goal)}:src/shared.py")
+
+
 # ── verify.build's checkout ──────────────────────────────────────────────────
 
 
