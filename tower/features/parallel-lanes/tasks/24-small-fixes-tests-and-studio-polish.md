@@ -17,6 +17,11 @@ Parallel-lanes cleanup round (person: "clean up", 2026-12-24). Items come from
 - 14a/14b: run page tabs say which is selected (aria-selected) and focus moves sensibly when the Lanes tab goes away.
 - 14d: merge-queue rows carry the task text.
 - 17d: stale "SerialIsolation is always used" lines in the orchestrator CLAUDE.md.
+- 21 review: a duplicate start of a running goal is refused `board_busy` instead of continuing unclaimed (`goal_claims.claim` returns `(None, noop)` today, so a duplicate that wins the board lock runs with no claim).
+- 21 review: `/comms/goals/stop` stops the goal's own run, not `board_lock.holder` (stopping a loop goal waiting beside a single goal stopped the single goal).
+- 21 review: a task waiting on an earlier goal's claim (`mixed_isolation._wait_claims`) logs the wait once.
+- 21 review: the `team-build.flow.yaml` opt-in comment says a stage with blocked or pending tasks starts no builder.
+- 22: drop `lane_git.merge`, `conflicts`, `merge_abort`, `commit_merge` if nothing calls them.
 
 ## Done when
 
