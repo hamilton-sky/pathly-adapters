@@ -59,8 +59,9 @@ def build(integrate: str, merged: str) -> Optional[str]:
         if links:
             return (
                 "`verify.build` was not run and the merge was undone: the merged tree holds "
-                "symlinks that point outside its checkout. Remove them or make them relative "
-                "links inside the project:\n" + "\n".join(links[:20])
+                "symlinks that point outside its checkout. A link the project already had is "
+                "for a person to decide on; do not delete it to pass:\n"
+                + "\n".join(links[:20])
             )
         setup = lane_setup.command()
         if setup:

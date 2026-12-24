@@ -295,6 +295,8 @@ def switch_tree(folder: str, old: str, new: str) -> Done:
     """Make the index and files of the worktree ``folder`` go from the commit or tree ``old``
     to ``new`` (``read-tree -m -u``, :func:`sealed`); its ``HEAD`` is not moved."""
     index = git_path(folder, "index")
+    # Refresh stat info first, as merge does: a file re-written with the same bytes is clean.
+    sealed(folder, "update-index", "-q", "--refresh", index=index, work_tree=folder)
     return sealed(
         folder, "read-tree", "-m", "-u", old, new, index=index, work_tree=folder
     )

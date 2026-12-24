@@ -3597,7 +3597,8 @@ tree with `git apply --check` then `git apply`: uncommitted changes, `HEAD`, ind
 untouched. The `DRAINING->DONE` gates then judge the project tree. A patch that does not apply
 parks `lane_landing` and keeps the integration branch. So does a restart that forgot what was
 merged (the record is memory only) while the branch holds changes the tree lacks: the supervisor
-applies nothing from it, the escalation says to apply it by hand and resume.
+applies nothing from it at landing, the escalation says to apply it by hand and resume (a resumed
+run that cuts a worktree first vouches the branch head read from the refs and lands it).
 
 **`lanes.setup`** (app setting, next to `verify.build`; `PUT /db/settings/lanes.setup
 {"value": "npm ci"}`; unset or blank = skip). Runs with `command_gate`'s runner and

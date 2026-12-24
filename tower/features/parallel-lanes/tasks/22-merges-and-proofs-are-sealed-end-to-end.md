@@ -62,3 +62,11 @@ Parallel-lanes cleanup round (person: "clean up", 2026-12-24). Items come from
   parks "moved outside the supervisor".
 - `lane_git.merge`, `conflicts`, `merge_abort`, `commit_merge` now have no caller in `src/`
   (`merge` and `commit_merge` are still tested).
+
+Review round 1 fixes (direct, by the lead): `lane_git.switch_tree` refreshes the index
+(`update-index -q --refresh`, sealed) before `read-tree -m -u`, as `git merge` did, so a tracked
+file re-written with the same bytes (setup, generators, `touch`) no longer fails the sealed refresh
+as a false conflict (test `test_a_tracked_file_rewritten_unchanged_does_not_stop_the_refresh`).
+The lost-landing park text now says a resume parks again after a 3-way merge or later edit (then
+abort and delete the branch), the outside-symlink report tells the agent not to delete a link the
+project already had, and the orchestrator CLAUDE.md names the resume-cuts-first exception.

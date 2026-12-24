@@ -225,8 +225,10 @@ def park_text(state: Any, record: dict) -> str:
             f"the run is parked. {record.get('reason') or ''}\n\nBranch: "
             f"`{record.get('branch')}` (kept)\n\nPaths it changes:\n{paths}\n\nCheck the "
             f"branch, apply it by hand (`git diff --binary {base} {head} | git apply --3way`) "
-            f"and resume this run (`{resume}`): work already in the tree is not applied "
-            f"again. To drop the work instead, delete the branch and `refs/tower/.../base`."
+            f"and resume this run (`{resume}`). A resume skips the work only when it is in "
+            f"the tree exactly as on the branch; after a 3-way merge or a later edit it parks "
+            f"again, so then abort the run and delete the branch and `refs/tower/.../base` "
+            f"(that also drops the work if you did not apply it)."
         )
     return (
         f"The goal's work could not be applied to the project tree, so nothing was applied "
