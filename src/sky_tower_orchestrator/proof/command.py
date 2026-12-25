@@ -130,7 +130,8 @@ def _run_stoppable(
         if group:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
+                # macOS answers EPERM when only the zombie leader is left in the group.
                 pass
         proc.kill()
         out, err = _drain(proc)

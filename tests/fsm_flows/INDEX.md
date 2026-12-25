@@ -34,7 +34,7 @@ FSM engine, gates, transitions, flow definitions, feedback protocol & fix-routin
 | `test_parallel_states_schema.py` | The `parallel_states` flow-YAML key — fsm-fan-out Phase B (schema only, inert) | 11 |
 | `test_proof_base.py` | build-proof 15: the run-wide ``proof_base`` and the ``TASK_PROOF`` records | 28 |
 | `test_proof_checks.py` | Task check blocks (``proof/checks.py``) and the shared command runner (``proof/command.py``) | 16 |
-| `test_proof_command_stop.py` | `proof.command.run_command` with a child that leaves the process group and keeps the output | 2 |
+| `test_proof_command_stop.py` | `proof.command.run_command` with a child that leaves the process group and keeps the output | 3 |
 | `test_proof_floor.py` | The floor scan over two working-tree snapshots (``proof/floor.py``) | 30 |
 | `test_proof_tree.py` | Git working-tree snapshots and the diffs between them (``proof/tree.py``) | 17 |
 | `test_proof_tree_vanishing_file.py` | ``proof/tree.snapshot`` survives a file that vanishes while ``git add -A`` runs | 5 |
