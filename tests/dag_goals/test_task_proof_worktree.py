@@ -185,6 +185,26 @@ def test_a_builder_file_under_the_runs_storage_in_the_worktree_is_not_charged(
     assert proof["floor"] == "clean"
 
 
+def _record_git_failures(monkeypatch) -> list:
+    """Each ``proof.tree`` git run that failed, as ``(folder, args, code, stderr)``, so a
+    snapshot that comes back None says which git step refused and why."""
+    from sky_tower_orchestrator.proof import tree
+
+    failures: list = []
+    real = tree._git_run
+
+    def spy(root, *args, **kwargs):
+        done = real(root, *args, **kwargs)
+        if done is None or done.returncode != 0:
+            code = None if done is None else done.returncode
+            err = b"" if done is None else done.stderr[:300]
+            failures.append((str(root), args[:4], code, err))
+        return done
+
+    monkeypatch.setattr(tree, "_git_run", spy)
+    return failures
+
+
 def _side_by_side(state: State, shared_spawn, worktree_spawn, shared_tid, tree_tid):
     """Run a shared-tree attempt and a worktree attempt at the same time."""
     results: dict = {}
@@ -227,7 +247,9 @@ def test_a_shared_task_and_a_worktree_task_running_at_once_are_not_charged_with_
     assert not (repo / "src" / "w.py").exists()
 
 
-def test_a_worktree_task_does_not_borrow_the_shared_tasks_declared_files(tmp_path):
+def test_a_worktree_task_does_not_borrow_the_shared_tasks_declared_files(
+    tmp_path, monkeypatch
+):
     """Windows in different folders do not overlap: a worktree task that writes the path a
     shared-tree task running at the same time declared is charged with it, and the shared-tree
     task is not charged with the worktree task's change."""
@@ -236,6 +258,7 @@ def test_a_worktree_task_does_not_borrow_the_shared_tasks_declared_files(tmp_pat
     shared_tid = _claimed("Shared work.", ["src/api.py"])
     tree_tid = _claimed("Worktree work.", ["src/w.py"])
     barrier = threading.Barrier(2)
+    git_failures = _record_git_failures(monkeypatch)
 
     results = _side_by_side(
         state,
@@ -250,6 +273,7 @@ def test_a_worktree_task_does_not_borrow_the_shared_tasks_declared_files(tmp_pat
     assert results["worktree"]["outcome"] == "failed", (
         results,
         [p for p in proofs(state) if p.get("task_id") == tree_tid],
+        git_failures,
     )
     assert "## Footprint" in results["worktree"]["error"]
     assert "src/api.py" in results["worktree"]["error"]
