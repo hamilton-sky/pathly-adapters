@@ -47,3 +47,21 @@ def test_stop_does_not_wait_for_an_escaped_child(tmp_path, command):
     run_command(command, tmp_path, 120, stop=lambda: time.monotonic() - started > 2)
 
     assert time.monotonic() - started < 20
+
+
+def test_a_group_left_with_only_a_zombie_still_times_out(
+    tmp_path, command, monkeypatch
+):
+    """macOS refuses ``killpg`` with EPERM when the group's only member is the zombie leader
+    (the command exited, its escaped child left the group): that is still a timeout, not an
+    error."""
+    import sky_tower_orchestrator.proof.command as proof_command
+
+    def refused(pid, sig):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(proof_command.os, "killpg", refused)
+    result = run_command(command, tmp_path, 3, stop=lambda: False)
+
+    assert result.code is None and result.timed_out, result
+    assert "started" in result.output
