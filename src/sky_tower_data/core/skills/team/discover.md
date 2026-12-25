@@ -131,13 +131,13 @@ Call `tower-fsm-call complete-stage --flow team --topic [FEATURE] --project-root
 Route to `explore [FEATURE]`.
 
 The explore skill frames the question, runs the explorer + scout agent pipeline, and
-writes `tower/explorations/[FEATURE]/CONCLUSIONS.md`.
+writes `tower/project/explorations/[FEATURE]/CONCLUSIONS.md`.
 
 After the explore skill returns control (user chose "Done" or "Graduate"), read
-`tower/explorations/[FEATURE]/CONCLUSIONS.md` and print:
+`tower/project/explorations/[FEATURE]/CONCLUSIONS.md` and print:
 
 ```
-[Explore complete] Findings in tower/explorations/[FEATURE]/CONCLUSIONS.md.
+[Explore complete] Findings in tower/project/explorations/[FEATURE]/CONCLUSIONS.md.
 
 What next?
   [A] Plan — go to planning (planner gets CONCLUSIONS.md as context)
@@ -149,7 +149,7 @@ Reply with A, B, or C:
 
 **A** → Call `tower-fsm-call complete-stage --flow team --topic [FEATURE] --project-root <project_root>`.
 Route to `team/plan [FEATURE] [rigor] [autoFlow]`.
-(`team/plan` reads `tower/explorations/[FEATURE]/CONCLUSIONS.md` automatically — no extra injection needed.)
+(`team/plan` reads `tower/project/explorations/[FEATURE]/CONCLUSIONS.md` automatically — no extra injection needed.)
 
 **B** → Route back to `team [FEATURE] nano`. (Orchestrator will run nano mode.)
 

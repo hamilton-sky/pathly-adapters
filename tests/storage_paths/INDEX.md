@@ -4,10 +4,11 @@
 
 Feature/goal storage layout, slugs, canonical artifact paths, storage migrations.
 
-13 test file(s).
+14 test file(s).
 
 | File | Covers | Tests |
 | --- | --- | --- |
+| `test_bare_topic_runs_on_project_board.py` | A debug, explore or quick-fix run started with a bare topic lands on the project board | 1 |
 | `test_canonical_artifact_path.py` | covers windows absolute path; posix absolute path; relative path passthrough; … | 4 |
 | `test_goal_slug.py` | Tests for supervisor/slug.py — _slugify and ensure_goal_slug | 7 |
 | `test_goal_slug_readable.py` | Goal slugs must be short + human-readable — goals/backend-api-<id>/, not | 4 |

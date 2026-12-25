@@ -1,6 +1,6 @@
 version: 1
 flow: debug
-storage_path: tower/debugs/{topic}/
+storage_path: tower/project/debugs/{topic}/
 states:
   - INVESTIGATING
   - REPRODUCING

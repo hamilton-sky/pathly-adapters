@@ -23,7 +23,7 @@ Do NOT use when you already know the fix — just fix it directly.
 ## File structure
 
 ```
-tower/debugs/<symptom-name>/
+tower/project/debugs/<symptom-name>/
   SYMPTOM.md       ← what broke, how it manifests, environment
   REPRO.md         ← minimal steps to reproduce
   ROOT_CAUSE.md    ← what the root cause is (written by scout/builder)

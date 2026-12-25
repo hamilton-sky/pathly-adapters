@@ -1,6 +1,6 @@
 version: 1
 flow: explore
-storage_path: "tower/explorations/{topic}/"
+storage_path: "tower/project/explorations/{topic}/"
 
 states:
   - FRAMING

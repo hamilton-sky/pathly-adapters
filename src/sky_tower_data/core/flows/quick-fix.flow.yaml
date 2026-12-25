@@ -1,6 +1,6 @@
 version: 1
 flow: quick-fix
-storage_path: tower/fixes/{topic}/
+storage_path: tower/project/fixes/{topic}/
 states:
   - SCOPING
   - FIXING
