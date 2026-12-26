@@ -4,7 +4,10 @@ on:
   push:
     branches: [master, main]
   pull_request:
-    branches: [master, main]
+    branches: [master]
+
+permissions:
+  contents: read
 
 # Do not spend runner time on a superseded commit of the same PR.
 concurrency:
